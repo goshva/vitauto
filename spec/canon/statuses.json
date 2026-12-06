@@ -1,0 +1,266 @@
+{
+  "meta": {
+    "census_control": {
+      "statuses": 15
+    }
+  },
+  "statuses": [
+    {
+      "id": "new",
+      "title": "Новый",
+      "order": 1,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:304",
+      "onec_values": {
+        "value": [
+          "Черновик"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.new"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "in_work",
+      "title": "В работе",
+      "order": 2,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:305",
+      "onec_values": {
+        "value": [
+          "ВРаботе"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.in_work"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "partially_ordered",
+      "title": "Частично заказано",
+      "order": 3,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:306",
+      "onec_values": {
+        "value": [
+          "ЧастичноЗаказано"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.partially_ordered"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "ordered",
+      "title": "Заказано у поставщика",
+      "order": 4,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:307",
+      "onec_values": {
+        "value": [
+          "Заказано"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.ordered"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "paid",
+      "title": "Оплачено",
+      "order": 5,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:308",
+      "onec_values": {
+        "value": [
+          "Оплачено"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.paid"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "in_transit",
+      "title": "В пути",
+      "order": 6,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:309",
+      "onec_values": {
+        "value": [
+          "ТоварВПути"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.in_transit"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "awaiting_receipt",
+      "title": "Ожидаем поступление",
+      "order": 7,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:310",
+      "onec_values": {
+        "value": [
+          "ОжидаемПоступление"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.awaiting_receipt"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "acceptance",
+      "title": "Приемка",
+      "order": 8,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:311",
+      "onec_values": {
+        "value": [
+          "Приходуется"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.acceptance"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "to_stock",
+      "title": "На склад",
+      "order": 9,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:312",
+      "onec_values": {
+        "value": [
+          "НаСкладе"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.to_stock"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "reserve",
+      "title": "Резервирование",
+      "order": 10,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:313",
+      "onec_values": {
+        "value": [
+          "Резервирование"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.reserve"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "assembly",
+      "title": "Комплектация",
+      "order": 11,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:314",
+      "onec_values": {
+        "value": [
+          "Комплектуется"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.assembly"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "ready_to_ship",
+      "title": "Готово к отгрузке",
+      "order": 12,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:315",
+      "onec_values": {
+        "value": [
+          "Подготовлено",
+          "Собран"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.ready_to_ship"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "shipped",
+      "title": "Отгружено",
+      "order": 13,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:316",
+      "onec_values": {
+        "value": [
+          "Отгружено"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.shipped"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "return",
+      "title": "Возврат",
+      "order": 14,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:317",
+      "onec_values": {
+        "value": [
+          "Возврат"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.return"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    },
+    {
+      "id": "closed",
+      "title": "Закрыт",
+      "order": 15,
+      "source": "index.html#STATUSES + pwa/src/odata/matrix.json#/statuses",
+      "source_locator": "index.html:318",
+      "onec_values": {
+        "value": [
+          "Выполнено",
+          "Завершено"
+        ],
+        "confidence": "EXPLICIT",
+        "evidence": [
+          "pwa/src/odata/matrix.json#/statusEnum.closed"
+        ]
+      },
+      "confidence": "EXPLICIT"
+    }
+  ]
+}

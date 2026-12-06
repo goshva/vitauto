@@ -1,0 +1,53 @@
+{
+  "name": "vitauto-proto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Прототип АРМ ВИТАВТО: Bun + Hono + Drizzle + Zod + HTMX + Playwright",
+  "scripts": {
+    "dev": "bun run --watch src/server.ts",
+    "start": "bun run src/server.ts",
+    "build": "bun build src/server.ts --target node --outdir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests --parallel=1 --timeout=300000",
+    "test:unit": "bun test tests/unit --timeout=300000",
+    "test:integration": "bun test tests/integration --parallel=1 --timeout=300000",
+    "test:pg": "VITAUTO_RESET_PREFLIGHT=1 bun test ./tests/integration/migration-integrity.test.ts ./tests/integration/migration-reset-preflight.test.ts --timeout=600000",
+    "test:pg:reset": "VITAUTO_RESET_PREFLIGHT=1 bun test ./tests/integration/migration-reset-preflight.test.ts --timeout=600000",
+    "lint": "bun run scripts/lint.ts",
+    "generate": "bun run scripts/map.ts",
+    "db:migrate": "bun run db/migrate.ts",
+    "db:verify": "bun run scripts/db-verify.ts",
+    "db:seed": "bun run db/seed.ts",
+    "db:seed:all": "bun run db/seed.ts --all",
+    "db:reset": "bun run db/reset.ts",
+    "db:generate": "drizzle-kit generate",
+    "verify:architecture": "bun run scripts/arch.ts",
+    "verify:contract": "bun run scripts/verify-contract.ts",
+    "verify:generated": "bun run scripts/verify-generated.ts",
+    "verify:migration": "bun run scripts/verify-migration-artifacts.ts",
+    "openapi": "bun run scripts/openapi.ts",
+    "verify:nodes": "bun run scripts/verify-nodes.ts",
+    "verify:walkthrough": "bun run scripts/verify-walkthrough.ts",
+    "backup": "bun run scripts/backup.ts",
+    "backup:verify": "bun run scripts/backup-verify.ts",
+    "backup:restore": "bun run scripts/restore.ts",
+    "e2e": "bunx playwright test",
+    "e2e:mutation": "bunx playwright test --grep @mutation --workers=1",
+    "e2e:ui": "bunx playwright test --ui"
+  },
+  "dependencies": {
+    "@hono/zod-openapi": "^1.6.3",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.18",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "@types/bun": "^1.4.4",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^7.0.2"
+  }
+}

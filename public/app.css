@@ -1,0 +1,679 @@
+/* АРМ — дизайн-система прототипа.
+ *
+ * Перенесено из legacy (`pwa/src/style.css`): токены, оболочка «боковая панель +
+ * верхняя панель + контент», карточки, чипы, таблицы. Перенесён ВИЗУАЛЬНЫЙ ЯЗЫК,
+ * а не пиксели: раскладка та же (сетка 232px + 1fr, панель 56px), но классы и
+ * разметка — свои, потому что прототип на HTMX, а не на Vue.
+ *
+ * Что сохранено намеренно:
+ *   — токены цветов и тёмная тема (системная и по выбору);
+ *   — липкая шапка таблицы и липкая верхняя панель;
+ *   — «пилюля» пункта меню и подсветка активного пункта.
+ */
+
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #f0f3f8;
+  --surface-3: #e4e9f1;
+  --fg: #141a26;
+  --fg-2: #5a6474;
+  --fg-3: #8a93a3;
+  --line: #dde3ec;
+  --accent: #2563eb;
+  --accent-2: #dbe7ff;
+  --accent-fg: #ffffff;
+  --ok: #15803d;
+  --ok-2: #dcfce7;
+  --warn: #b45309;
+  --warn-2: #fef3c7;
+  --err: #dc2626;
+  --err-2: #fee2e2;
+  --info-2: #e0f2fe;
+  --marked: #fff7d6;
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .08);
+  --shadow-2: 0 8px 28px rgba(15, 23, 42, .18);
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 18px;
+  --bar-h: 56px;
+  --nav-w: 232px;
+  --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.4;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0f16; --surface: #131a24; --surface-2: #19212d; --surface-3: #232d3b;
+    --fg: #e8edf4; --fg-2: #a1abba; --fg-3: #6f7a8b; --line: #283242;
+    --accent: #5b8cff; --accent-2: #1c2b4d; --accent-fg: #0b0f16;
+    --ok: #4ade80; --ok-2: #10291a; --warn: #fbbf24; --warn-2: #33270b;
+    --err: #f87171; --err-2: #3a1414; --info-2: #0f2a3a; --marked: #2f2a12;
+    --shadow-2: 0 8px 28px rgba(0, 0, 0, .55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0f16; --surface: #131a24; --surface-2: #19212d; --surface-3: #232d3b;
+  --fg: #e8edf4; --fg-2: #a1abba; --fg-3: #6f7a8b; --line: #283242;
+  --accent: #5b8cff; --accent-2: #1c2b4d; --accent-fg: #0b0f16;
+  --ok: #4ade80; --ok-2: #10291a; --warn: #fbbf24; --warn-2: #33270b;
+  --err: #f87171; --err-2: #3a1414; --info-2: #0f2a3a; --marked: #2f2a12;
+  --shadow-2: 0 8px 28px rgba(0, 0, 0, .55);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { min-height: 100dvh; }
+a { color: var(--accent); text-decoration: none; }
+h1 { font-size: 22px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -.01em; }
+h2 { font-size: 17px; margin: 16px 0 8px; }
+code, pre { font-family: var(--mono); }
+
+/* ---------- оболочка: боковая панель + верхняя панель + контент ---------- */
+.app { min-height: 100dvh; }
+
+.appbar {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px;
+  height: var(--bar-h); padding: 0 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.appbar .title { font-weight: 700; font-size: 18px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.main { padding: 16px; }
+/* ОГРАНИЧЕНИЯ ШИРИНЫ НЕТ. Реестр строк — рабочая таблица, и в ней пятнадцать колонок:
+ * на 1280 пикселях они ужимаются, а «Комментарий» переносится по слогам. Экран занимает
+ * всю доступную ширину, а таблица растягивается по содержимому.
+ *
+ * Поля по краям оставлены небольшими: строка во всю ширину монитора без отступов читается
+ * хуже, чем с ними. */
+.page { display: flex; flex-direction: column; gap: 12px; max-width: none; }
+
+.navbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: space-around;
+  background: var(--surface); border-top: 1px solid var(--line); padding: 4px;
+}
+.navbar a, .navbar button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0;
+  font: inherit; font-size: 11px; font-weight: 600; color: var(--fg-2);
+  background: none; border: 0; padding: 6px 2px; cursor: pointer; text-align: center;
+}
+.navbar .pill { display: grid; place-items: center; width: 40px; height: 28px; border-radius: 14px; }
+.navbar a.active, .navbar a:hover { color: var(--fg); }
+.navbar a.active .pill { background: var(--accent-2); color: var(--accent); }
+.navbar .label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navbar .brand, .navbar .who, .navbar .spacer { display: none; }
+.main { padding-bottom: 96px; }
+
+@media (min-width: 900px) {
+  .app { display: grid; grid-template-columns: var(--nav-w) 1fr; }
+  .navbar {
+    position: sticky; top: 0; height: 100dvh; flex-direction: column; justify-content: flex-start;
+    gap: 2px; padding: 12px 10px; border-top: 0; border-right: 1px solid var(--line); overflow-y: auto;
+  }
+  .navbar a, .navbar button {
+    flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 12px;
+    font-size: 14px; font-weight: 500; padding: 0 12px; height: 42px; border-radius: 10px;
+  }
+  .navbar .pill { width: 20px; height: 20px; background: none; color: inherit; }
+  .navbar a:hover, .navbar button:hover { background: var(--surface-2); }
+  .navbar a.active { background: var(--accent-2); color: var(--accent); }
+  .navbar .spacer { flex: 1; display: block; }
+  .navbar .brand { display: flex; align-items: center; gap: 10px; padding: 8px 10px 16px; font-weight: 800; font-size: 17px; color: var(--fg); }
+  .navbar .brand .logo { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-size: 15px; }
+  .navbar .who { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); margin-top: 8px; font-size: 13px; }
+  .navbar .who-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); flex: none; }
+  .navbar .who-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .navbar .who-text b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .appbar { padding: 0 24px 0 24px; }
+  .main { padding: 16px 24px 48px; }
+}
+
+/* ---------- свёрнутая панель ----------
+ * Состояние ставится на <html> ДО отрисовки (скрипт в <head>), поэтому селектор
+ * от атрибута, а не от класса на .app: иначе при каждой загрузке панель успевала
+ * бы развернуться и «прыгнуть».
+ *
+ * Ширина 64px — как в legacy. Подписи скрываются, но у пунктов уже стоят `title`
+ * и `aria-label`, поэтому они остаются названными и с подсказкой.
+ */
+/* Селектор с `.navbar` обязателен: у `.navbar button` специфичность выше, чем у
+ * одиночного `.nav-toggle`, и без него кнопка осталась бы видимой на телефоне,
+ * где сворачивать нечего. */
+.navbar .nav-toggle { display: none; }
+@media (min-width: 900px) {
+  .navbar .nav-toggle { display: flex; }
+  html[data-nav="collapsed"] { --nav-w: 64px; }
+  html[data-nav="collapsed"] .navbar { padding: 12px 8px; }
+  html[data-nav="collapsed"] .navbar .label { display: none; }
+  html[data-nav="collapsed"] .navbar a,
+  html[data-nav="collapsed"] .navbar button { justify-content: center; gap: 0; padding: 0; }
+  html[data-nav="collapsed"] .navbar .brand { justify-content: center; padding: 8px 0 16px; }
+  html[data-nav="collapsed"] .navbar .who { justify-content: center; gap: 0; padding: 10px 0; }
+  html[data-nav="collapsed"] .navbar .who-text { display: none; }
+}
+
+/* ---------- кнопки ---------- */
+button, .btn {
+  font: inherit; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--fg); cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled), .btn:hover { background: var(--surface-2); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.sm { min-height: 28px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- чипы и статусы ---------- */
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 11px;
+  background: var(--surface-3); color: var(--fg-2); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.chip.ok { background: var(--ok-2); color: var(--ok); }
+.chip.err { background: var(--err-2); color: var(--err); }
+.chip.warn { background: var(--warn-2); color: var(--warn); }
+.chip.info { background: var(--accent-2); color: var(--accent); }
+
+/* Состояние строки: тот же язык, что у чипов legacy, но классы свои —
+   `s-{status}` приходит из данных и не может называться по-русски. */
+.s-new, .s-ordered, .s-paid, .s-in_transit, .s-acceptance, .s-to_stock,
+.s-reserve, .s-assembly, .s-ready_to_ship, .s-shipped, .s-closed, .s-return,
+.s-on_line, .s-in_repair, .s-written_off, .s-draft, .s-sent,
+.s-in_work, .s-partially_ordered, .s-cancelled, .s-refused {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px;
+  border: 1px solid currentColor;   /* ← рамка цветом текста */
+  background: var(--surface-3); color: var(--fg-2); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.s-new, .s-on_line { background: var(--info-2); color: var(--accent); }
+.s-ordered, .s-paid, .s-in_transit { background: var(--warn-2); color: var(--warn); }
+.s-acceptance, .s-to_stock, .s-reserve, .s-in_repair { background: var(--accent-2); color: var(--accent); }
+.s-assembly, .s-ready_to_ship { background: var(--ok-2); color: var(--ok); }
+.s-shipped, .s-closed, .s-sent { background: var(--ok-2); color: var(--ok); }
+.s-return, .s-written_off, .s-draft { background: var(--err-2); color: var(--err); }
+.s-in_work { background: var(--accent-2); color: var(--accent); }
+.s-partially_ordered { background: var(--warn-2); color: var(--warn); }
+.s-cancelled, .s-refused { background: var(--err-2); color: var(--err); }
+
+td.c-status {
+  text-align: center;
+  vertical-align: middle;   /* перебивает `vertical-align: top` из `th, td` */
+  white-space: nowrap;
+}
+/* ---------- карточки и панели ---------- */
+.card {
+  border: 1px solid var(--line); border-radius: var(--r-m); padding: 16px;
+  background: var(--surface); box-shadow: var(--shadow-1); margin-bottom: 12px;
+}
+.card-actions { margin: 12px 0; }
+.props { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 8px; }
+.props dt { color: var(--fg-2); font-size: 13px; font-weight: 600; }
+.props dd { margin: 0; }
+
+.hint { color: var(--fg-2); font-size: 13px; margin: 0 0 10px; }
+.hint-partial {
+  background: var(--warn-2); color: var(--warn); border-radius: var(--r-s);
+  padding: 8px 12px; margin: 0 0 10px; font-size: 13px;
+}
+.muted { color: var(--fg-2); }
+.grow { flex: 1; min-width: 0; }
+
+.empty, .empty-row td, .empty-row { text-align: center; padding: 32px 16px; color: var(--fg-2); }
+
+.filter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.marked-count { font-weight: 600; color: var(--accent); }
+.buttons { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.print-links { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- всплывающее сообщение снизу ----------
+ * ВСПЛЫВАЕТ, А НЕ ЗАНИМАЕТ МЕСТО. Сообщение появляется и исчезает при каждой отметке
+ * строки; в потоке оно двигало бы строки при каждом появлении, а на коротком списке —
+ * дёргало бы полосу прокрутки.
+ *
+ * ШИРИНА СВОЯ, ПО СОДЕРЖИМОМУ: растянутое на весь экран сообщение закрывает таблицу. И
+ * предел по ширине окна — чтобы на узком экране оно не уехало за край.
+ *
+ * СТОИТ ВЫШЕ ПАНЕЛИ ДЕЙСТВИЙ (60): обе всплывают снизу, и сообщение должно читаться
+ * поверх панели, а не под ней.
+ */
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: 72px; z-index: 70;
+  width: fit-content; max-width: calc(100vw - 24px);
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  padding: 9px 12px; font-size: 13px;
+  background: var(--surface); color: var(--fg);
+  border: 1px solid var(--line); border-left: 3px solid var(--warn, #b7791f);
+  border-radius: var(--r-m); box-shadow: var(--shadow-1);
+  animation: toast-rise 160ms ease-out;
+}
+@keyframes toast-rise {
+  from { transform: translate(-50%, 120%); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+.toast button { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+/* НИЖНИЕ ПАНЕЛИ ПЕРЕЕХАЛИ НАВЕРХ, НАД СТРОКУ ОТБОРА.
+ *
+ * БЫЛО `position: fixed` снизу — и это убрало прыжок полосы прокрутки, но закрывало нижнюю
+ * часть таблицы. Заказчик решил иначе: панель должна стоять ВВЕРХУ, НАД отбором. Это её
+ * законное место: кнопки действуют на отмеченные строки, а отбор — над списком.
+ *
+ * `fixed` снят: наверху панель В ПОТОКЕ, и это уже не прыжок полосы прокрутки, а обычное
+ * появление блока на своём месте. Ширина по содержимому осталась.
+ */
+.floating-bottom {
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  width: fit-content; max-width: 100%;
+  margin: 0 0 10px;
+  animation: chain-rise 160ms ease-out;
+}
+/* Подъём теперь сверху: панель опускается на своё место, а не выезжает из-за края. */
+@keyframes chain-rise {
+  from { transform: translateY(-12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+/* Уважение к настройке «меньше движения»: анимация выключается, появление остаётся. */
+@media (prefers-reduced-motion: reduce) {
+  .floating-bottom { animation: none; }
+}
+
+/* `.chain` — ТОЛЬКО ОФОРМЛЕНИЕ, БЕЗ ПОЛОЖЕНИЯ. Класс используется и в панели ссылок на
+ * печатные формы, которой закрепление снизу не нужно вовсе. */
+.chain {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m);
+  padding: 8px 12px; box-shadow: var(--shadow-1);
+}
+.chain-label { font-weight: 700; font-size: 13px; color: var(--fg-2); }
+.chain-cell { display: flex; gap: 6px; align-items: center; }
+
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 12px; padding: 3px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--line); width: fit-content; }
+.tabs a { padding: 6px 14px; border-radius: 9px; color: var(--fg-2); font-weight: 600; font-size: 14px; }
+.tabs a:hover { background: var(--surface); }
+.tabs a.tab-active { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-1); }
+
+/* ---------- таблицы ---------- */
+.table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; background: var(--surface); }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { position: sticky; top: 0; background: var(--surface-2); z-index: 2; font-weight: 600; font-size: 12px; color: var(--fg-2); }
+tbody tr:hover td { background: var(--surface-2); }
+td.c-num, .c-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.c-code { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+/* Комментарий: предел 280px СНЯТ. Он ужимал колонку на широком экране, и текст уходил
+ * в перенос по слогам — при том, что рядом было пустое место. Теперь колонка занимает
+ * столько, сколько нужно, а таблица тянется по содержимому. */
+.c-comment { color: var(--fg-2); }
+.c-mark { width: 32px; text-align: center; }
+
+table.docs, table.fleet, table.invoices, table.stats, table.lines {
+  border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden;
+}
+
+/* Срочность — ТОЛЬКО МЕТКА (ФТ v2 п. 9): подсвечивает строку цветом, но не меняет
+ * порядок формирования заказа поставщику. Правило идёт ПОСЛЕ `tbody tr:hover`,
+ * иначе подсветка пропадала бы при наведении — а по ней метку и ищут. */
+tr.row-urgent td { background: var(--marked); }
+tr.row-urgent:hover td { background: color-mix(in srgb, var(--marked) 75%, var(--surface-3)); }
+
+/* ---------- дашборд ---------- */
+.dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.dash-card {
+  display: flex; flex-direction: column; gap: 2px; padding: 16px;
+  border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface);
+  box-shadow: var(--shadow-1); color: inherit;
+}
+a.dash-card:hover { border-color: var(--accent); }
+.dash-card strong { font-size: 28px; line-height: 1.1; }
+.dash-title { font-weight: 600; }
+.dash-hint { color: var(--fg-2); font-size: 12px; }
+
+/* ---------- автопарк ---------- */
+.due { color: var(--fg-2); font-size: 12px; }
+.due-alert { color: var(--warn); font-weight: 600; }
+
+/* ---------- карта процессов ---------- */
+.stats { margin-bottom: 12px; }
+.stats caption { text-align: left; padding: 6px 10px; color: var(--fg-2); }
+.proc-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.proc-card {
+  display: flex; flex-direction: column; gap: 2px; padding: 6px 11px;
+  background: var(--surface); color: inherit; border: 1px solid var(--line); border-radius: var(--r-s);
+}
+.proc-card:hover { border-color: var(--accent); }
+.proc-active { border-color: var(--accent); background: var(--accent-2); }
+.proc-title { font-weight: 600; font-size: 13px; }
+.proc-steps { font-size: 12px; color: var(--fg-2); }
+
+ol.scheme { list-style: none; margin: 0; padding: 0; }
+.step { display: flex; align-items: flex-start; gap: 10px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-bottom: 0; }
+.step:last-child { border-bottom: 1px solid var(--line); }
+.step-n { min-width: 24px; text-align: right; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.step-body { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.step-title { font-weight: 600; }
+.step-role { font-size: 12px; color: var(--accent); }
+.step-note { font-size: 12px; color: var(--fg-2); }
+.step-state { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.step-count { min-width: 24px; padding: 1px 8px; text-align: center; font-weight: 600; color: var(--fg-2); background: var(--surface-3); border-radius: 11px; }
+.step-count-live { color: var(--accent-fg); background: var(--accent); }
+
+/* ---------- отчёты ----------
+ * УБЫТОК ВЫДЕЛЕН ЦВЕТОМ И НЕ СПРЯТАН. Отчёт, в котором продажа ниже себестоимости
+ * выглядит как обычная строка, опаснее отсутствующего: по нему принимают решения.
+ * Поэтому отрицательные прибыль и наценка красные, а число убыточных строк стоит
+ * отдельной цифрой в итоге.
+ */
+.report { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 14px; }
+.report th, .report td { padding: 6px 9px; border-bottom: 1px solid var(--line); text-align: left; }
+.report th { color: var(--fg-2); font-weight: 500; }
+.report tbody tr:hover { background: var(--surface-2); }
+.report-loss { color: var(--danger, #c0392b); font-weight: 600; }
+
+.report-total {
+  display: flex; flex-wrap: wrap; gap: 18px 28px;
+  margin: 10px 0; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface-2);
+}
+.report-figure { display: flex; flex-direction: column; gap: 2px; }
+.report-figure strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+/* ---------- сопоставление позиций (п. 2) ----------
+ * ПОЛОСА ПОХОЖЕСТИ ВИДНА СРАЗУ, а не только по числу: полоса и есть решение — подставить
+ * самим, показать список или сказать «в справочнике нет». Оценка рядом с названием, но
+ * мельче: она объясняет выбор, а не заменяет его.
+ */
+.match { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); }
+.match-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.match-band { padding: 1px 8px; font-size: 12px; border-radius: 10px; }
+.match-band-auto { color: #fff; background: var(--ok, #1e8449); }
+.match-band-choose { color: #fff; background: #b7791f; }
+.match-band-none { color: var(--fg-2); background: var(--surface-2); border: 1px solid var(--line); }
+.match-list { margin: 4px 0 0; padding: 0; list-style: none; }
+.match-option { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; }
+.match-option form { display: inline; }
+.match-option button { display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.match-score { font-weight: 600; font-variant-numeric: tabular-nums; }
+.match-article { font-size: 12px; color: var(--fg-2); }
+
+/* ---------- регламентные задания ----------
+ * Просроченное задание выделено рамкой и подписью, а не только цветом: цвет не
+ * читается при печати и на части экранов, а пропущенная копия — это то, что должно
+ * бросаться в глаза при первом же взгляде.
+ */
+.job {
+  margin: 10px 0; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface-2);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.job-alarm { border-color: var(--danger, #c0392b); border-width: 2px; }
+.job-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.job-badge {
+  padding: 2px 8px; font-size: 12px; font-weight: 600;
+  color: #fff; background: var(--danger, #c0392b); border-radius: 10px;
+}
+.job-badge-run { background: var(--fg-2); }
+.job form { display: flex; align-items: center; gap: 10px; }
+
+/* ---------- журнал действий ----------
+ * «Было → стало» выделено цветом и стрелкой: при разборе читают именно переход, а не
+ * строку целиком. Стрелка не украшение — без неё два значения рядом читаются как
+ * «два разных факта».
+ */
+.audit { width: 100%; border-collapse: collapse; font-size: 13px; }
+.audit th, .audit td { padding: 6px 9px; border-bottom: 1px solid var(--line); text-align: left; }
+.audit th { color: var(--fg-2); font-weight: 500; }
+.audit-old { color: var(--danger, #c0392b); text-decoration: line-through; }
+.audit-new { color: var(--ok, #1e8449); font-weight: 500; }
+.audit-arrow { color: var(--fg-2); }
+.c-nowrap { white-space: nowrap; }
+
+/* ---------- движение по шагам процесса ----------
+ * Панель стоит ПОД кнопками действий и отделена рамкой: это другой способ движения —
+ * не «в состояние», а «на соседний шаг». Смешивать их в одном ряду нельзя, оператор читал
+ * бы два набора кнопок как выбор и жал наугад.
+ */
+.steps-panel {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-top: 8px; padding: 8px 10px;
+  border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: var(--r-s); background: var(--surface-2);
+}
+.steps-panel .hint { font-size: 12px; }
+.steps-panel .buttons { display: flex; gap: 8px; margin-left: auto; }
+
+/* ---------- отбор по клику на ячейку реестра ----------
+ * ЯЧЕЙКА ДОЛЖНА ВЫГЛЯДЕТЬ НАЖИМАЕМОЙ, иначе о ней не догадаются. Подсветка — только
+ * при наведении и слабая: строки в реестре плотные, и яркая заливка на каждой ячейке
+ * превратила бы таблицу в мозаику.
+ *
+ * Курсор `pointer` стоит НЕ на всей ячейке, а только на тех, у которых есть отбор:
+ * `data-filter` — признак того, что клик что-то сделает. Ячейки без него (остаток,
+ * цена, сумма) остаются обычными, и это честно: обещать клик, который ничего не
+ * делает, нельзя.
+ */
+table.lines td[data-filter] { cursor: pointer; }
+table.lines td[data-filter]:hover {
+  background: var(--accent-2);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* ---------- меню пользователя и модальное окно ----------
+ * Кнопка в шапке открывает МОДАЛЬНОЕ ОКНО ПО ЦЕНТРУ ЭКРАНА.
+ *
+ * РАНЬШЕ БЫЛ РАСКРЫВАЮЩИЙСЯ СПИСОК В УГЛУ, и заказчик его не видел: он появлялся сбоку, в
+ * узкой колонке навигации, и выход в нём приходилось искать.
+ *
+ * Взят НАТИВНЫЙ `<dialog>`: он даёт окно по центру, подложку, закрытие по ESC и top layer —
+ * слой поверх всей страницы, независимый от того, где окно лежит в разметке. Своё модальное
+ * окно пришлось бы писать руками, с ловушкой фокуса и блокировкой прокрутки.
+ */
+.who {
+  display: flex; align-items: center; gap: 8px;
+  background: none; border: 0; padding: 6px 8px; cursor: pointer;
+  font: inherit; color: var(--fg-2); text-align: left;
+}
+.who:hover { color: var(--fg); }
+
+.modal {
+  /* `dialog` по умолчанию по центру; задаём ширину и вид. */
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px 22px;
+  border: 1px solid var(--line); border-radius: var(--r-m);
+  background: var(--surface); color: var(--fg);
+  box-shadow: var(--shadow-1);
+}
+/* РАСКЛАДКА ТОЛЬКО У ОТКРЫТОГО ОКНА.
+ *
+ * Здесь стояло `display: flex` без условия — и оно ПЕРЕБИЛО браузерное правило
+ * `dialog:not([open]) { display: none }`. Закрытое окно оставалось видимым и висело на
+ * странице постоянно: выход был бы виден всегда, а не по нажатию.
+ *
+ * Поймал это тест, проверяющий, что до открытия выхода не видно.
+ */
+.modal[open] { display: flex; flex-direction: column; gap: 12px; }
+.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
+.modal h2 { margin: 0; font-size: 16px; }
+.modal .hint { margin: 0; font-size: 13px; }
+.modal form { margin: 0; }
+.modal button, .modal a {
+  display: block; width: 100%; box-sizing: border-box; text-align: center;
+  padding: 9px 12px; font: inherit; font-size: 14px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--r-s);
+  background: var(--surface); color: var(--fg); text-decoration: none;
+}
+/* ВЫХОД — ГЛАВНОЕ ДЕЙСТВИЕ В ЭТОМ ОКНЕ, и оно выделено: остальное здесь служебное. */
+.modal .modal-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.modal .modal-primary:hover { opacity: 0.9; }
+.modal .modal-secondary:hover { border-color: var(--accent); color: var(--accent); }
+.modal .modal-close button { border-color: transparent; color: var(--fg-2); }
+
+/* ---------- демонстрационный вход ----------
+ * Кнопки по ролям: прототип показывают заказчику и проверяющему, и каждый раз набирать
+ * логин с паролем руками — потеря времени и повод ошибиться.
+ *
+ * Логин и пароль НАПИСАНЫ НА САМОЙ КНОПКЕ, а не спрятаны: смысл кнопки в том, чтобы было
+ * видно, под кем входишь. Мелким шрифтом — чтобы не спорить с названием роли.
+ */
+.demo-logins { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.demo-login { margin: 0; }
+.demo-login button {
+  width: 100%; display: flex; justify-content: space-between; align-items: baseline;
+  gap: 12px; text-align: left;
+}
+.demo-creds { font-size: 11px; font-weight: 400; color: var(--fg-2); font-family: ui-monospace, monospace; }
+
+/* ---------- бланк: возврат и печать ----------
+ * Кнопки стоят НАД бланком и слева: так они читаются как «служебное», а не как часть формы.
+ * `no-print` обязателен — на бумаге они бессмысленны, а место занимают.
+ */
+.print-actions { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; }
+.print-back { margin: 0; font-size: 13px; }
+.print-back a, .print-back button {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-s);
+  background: var(--surface); color: var(--fg); text-decoration: none;
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.print-back a:hover, .print-back button:hover { border-color: var(--accent); color: var(--accent); }
+/* Печать — ГЛАВНОЕ действие на бланке, и оно выделено: остальные здесь служебные. */
+.print-back button[data-testid="print-go"] {
+  background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+}
+.print-back button[data-testid="print-go"]:hover { color: #fff; opacity: 0.9; }
+
+/* ---------- выпадающие списки — ОДИН вид на всей странице ----------
+ * Раньше их было два вида: в панели отбора поля оформлены, а в строке списка список
+ * варианта поставки оставался почти системным. Разница видна на одном экране, и выглядит
+ * это как недоделка.
+ *
+ * СТРЕЛКА РИСУЕТСЯ СВОЯ (`appearance: none` + фоновая картинка). Системная стрелка в
+ * разных браузерах разной высоты и цвета, и подогнать её под оформление нельзя — она
+ * часть системы, а не страницы.
+ */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 5px 26px 5px 8px;
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background-color: var(--surface);
+  color: var(--fg);
+  /* Стрелка — своим значком, а не картинкой из сети: страница работает без интернета. */
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 13px center, right 8px center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+select:hover { border-color: var(--fg-2); }
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Отключённый список виден как отключённый, а не как обычный: иначе по нему кликают. */
+select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor: default; }
+
+/* ---------- вариант поставки в строке (ФТ v2 п. 12) ----------
+ * Поле узкое и без лишней рамки: строка списка и без него плотная, а вариант — не
+ * главное в ней. Цена и срок стоят В САМОЙ ПОДПИСИ варианта: «выбрал АвтооптТорг»
+ * без цены ничего не решает.
+ */
+/* Вариант поставки: предел 210px снят по той же причине — на широком экране он резал
+ * подпись «АвтооптТорг · 395.00 ₽ · 21 дн.» на три строки. */
+.c-offer { min-width: 180px; }
+.c-offer select {
+  max-width: 100%; padding: 3px 22px 3px 5px; font-size: 12px;
+  background-position: right 11px center, right 6px center;
+}
+.offer-one { font-size: 12px; color: var(--fg-2); }
+
+/* ---------- панель отбора (ФТ v2 п. 14) ----------
+ * Поля идут СТРОКОЙ с переносом: «панель отбора по каждому полю сверху» — значит все
+ * поля видны сразу, а не спрятаны за кнопкой «фильтр». Прятать пришлось бы только
+ * потому, что их много; перенос решает это честнее.
+ */
+.filters {
+  margin: 10px 0; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface-2);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.filters-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
+.filters .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--fg-2); }
+.filters .f.wide { flex: 1 1 200px; }
+.filters input, .filters select {
+  padding: 5px 7px; font-size: 13px; min-width: 96px;
+  border: 1px solid var(--line); border-radius: var(--r-s);
+  background: var(--surface); color: var(--fg);
+}
+/* У списка справа оставлено место ПОД СТРЕЛКУ: иначе текст заезжает под неё, и последние
+ * буквы выбранного состояния не видны. */
+.filters select { padding-right: 26px; min-width: 130px; }
+.filters .f.wide input { width: 100%; min-width: 0; }
+.filters-actions { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+
+/* ---------- вставка заявки (ФТ v2 п. 8) ----------
+ * Поле вставки большое и моноширинное: в него вставляют ТАБЛИЦУ, и в пропорциональном
+ * шрифте колонки не выстроить — оператор не увидит, что вставилось криво.
+ */
+#paste-panel:empty { display: none; }
+#paste-panel { margin: 10px 0; display: flex; flex-direction: column; gap: 10px; }
+.paste-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.paste-field textarea {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12.5px; line-height: 1.5; white-space: pre;
+  width: 100%; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: var(--r-s);
+  background: var(--surface); color: var(--fg); resize: vertical;
+}
+.paste-hint pre {
+  margin: 6px 0; padding: 8px 10px; overflow-x: auto;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12.5px; line-height: 1.5;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-s);
+}
+#paste-panel ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* ---------- форма закупки (ФТ v2 п. 16) ----------
+ * «У кого и по какой цене» и «Аналоги» стоят РЯДОМ с выбором поставщика: снабженец
+ * решает по ним, и разносить их по разным местам экрана значило бы заставить его
+ * переключаться между вкладками ради одного решения.
+ */
+#purchase-panel:empty { display: none; }
+#purchase-panel {
+  margin-top: 10px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface-2);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.purchase-history ul, .purchase-analogs ul { margin: 4px 0 0; padding-left: 18px; }
+.purchase-history li, .purchase-analogs li { font-size: 13px; color: var(--fg-2); }
+.purchase-analogs li { color: var(--fg); }
+.purchase-form { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.purchase-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+
+/* ---------- печать ----------
+ * На бумаге — только бланк: навигация, верхняя панель и кнопки убираются.
+ * Правило нужно и построчным формам (они живут внутри оболочки), иначе на листе
+ * печатается меню АРМ.
+ */
+@media print {
+  .navbar, .appbar, button, .chain, .tabs { display: none !important; }
+  /* Кнопка «назад» на бланке — СЛУЖЕБНАЯ: на бумаге она бессмысленна, а место занимает. */
+  .no-print { display: none !important; }
+  .app { display: block; }
+  .main { padding: 0; }
+  .page { max-width: none; gap: 0; }
+  body { background: #fff; }
+  .card, .table-wrap { border-color: #000; box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

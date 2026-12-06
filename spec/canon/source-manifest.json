@@ -1,0 +1,113 @@
+{
+  "task": "10.16-A2",
+  "base_sha": "e8eaf393cd8ce87a9534b9bcb7a81e825f3b0288",
+  "head_sha": "e8eaf393cd8ce87a9534b9bcb7a81e825f3b0288",
+  "branch": "master",
+  "tree_state": "HEAD = BASE_SHA задания (e8eaf393…); рабочее дерево содержало незакоммиченные артефакты 10.16-A/A2 в proto/spec/canon + proto/tests/canon (коммит/отправка не выполнялись; reset/clean запрещены)",
+  "sources": [
+    {
+      "path": "index.html",
+      "role": "CANON_SOURCE",
+      "git_commit_sha": "HISTORY_UNKNOWN",
+      "git_blob_sha": "HISTORY_UNKNOWN",
+      "sha256": "43b886b3739eafeb95167926409dc7b30a07ac22fd7308c23022c51e1d9cd12a",
+      "size": 101052,
+      "kind": "file",
+      "status": "CANON_SOURCE",
+      "verified_at": "2026-12-05T09:30+03:00"
+    },
+    {
+      "path": "process.html",
+      "role": "CANON_SOURCE",
+      "git_commit_sha": "HISTORY_UNKNOWN",
+      "git_blob_sha": "HISTORY_UNKNOWN",
+      "sha256": "17081d9386e2aef175b6e05e150e7cafec2fd414919ded9c0bdf7b5cc1efadbf",
+      "size": 103396,
+      "kind": "file",
+      "status": "CANON_SOURCE",
+      "verified_at": "2026-12-05T09:30+03:00"
+    },
+    {
+      "path": "pwa/src/odata/matrix.json",
+      "role": "CANON_SOURCE",
+      "git_commit_sha": "HISTORY_UNKNOWN",
+      "git_blob_sha": "HISTORY_UNKNOWN",
+      "sha256": "46d3d4ca493cbf618a592593095536265f5c6d5628f6dbf03d16b6d2cd8b00b4",
+      "size": 91582,
+      "kind": "file",
+      "status": "CANON_SOURCE",
+      "verified_at": "2026-12-05T09:30+03:00"
+    },
+    {
+      "path": "backend/internal/arm/matrix.json",
+      "role": "DERIVED_SOURCE",
+      "git_commit_sha": "HISTORY_UNKNOWN",
+      "git_blob_sha": "HISTORY_UNKNOWN",
+      "sha256": "46d3d4ca493cbf618a592593095536265f5c6d5628f6dbf03d16b6d2cd8b00b4",
+      "size": 91582,
+      "kind": "file",
+      "status": "DERIVED_SOURCE",
+      "verified_at": "2026-12-05T09:30+03:00"
+    },
+    {
+      "path": "backend/internal/domain/matrix.json",
+      "role": "DERIVED_SOURCE",
+      "git_commit_sha": "HISTORY_UNKNOWN",
+      "git_blob_sha": "HISTORY_UNKNOWN",
+      "sha256": "46d3d4ca493cbf618a592593095536265f5c6d5628f6dbf03d16b6d2cd8b00b4",
+      "size": 91582,
+      "kind": "file",
+      "status": "DERIVED_SOURCE",
+      "verified_at": "2026-12-05T09:30+03:00"
+    },
+    {
+      "path": "docs/migration/ddd/domain-model.json",
+      "role": "GENERATED",
+      "git_commit_sha": "HISTORY_UNKNOWN",
+      "git_blob_sha": "HISTORY_UNKNOWN",
+      "sha256": "f2c93bb1fe2e83701120cb7d613a738c45cfc1e1984f9bec583a2ec6d00e8ea3",
+      "size": 109954,
+      "kind": "file",
+      "status": "GENERATED",
+      "verified_at": "2026-12-05T09:30+03:00"
+    }
+  ],
+  "matrix_identity_sha256_16": "46d3d4ca493cbf61",
+  "matrix_files_identical": true,
+  "mov_reality": "MOV — реальный узел process.html#NODES (id MOV, role admin, title «Колонки движения»); включён в processes.json; НЕ выдуман",
+  "node_map": {
+    "path": "docs/migration/ddd/node-map.json",
+    "exists": true,
+    "keys": 46,
+    "has_mov": true,
+    "note": "tools/migration/node-map.json не существует; реальная карта — docs/migration/ddd/node-map.json (45 ключей без MOV — дефект контракта миграции, CANON-A2-008)"
+  },
+  "domain_model_nodes": 46,
+  "extraction_control": {
+    "roles": 7,
+    "statuses": 15,
+    "columns": 58,
+    "nodes": 46,
+    "zones": 13,
+    "scenarios": 11,
+    "acl_rows": 406,
+    "documents": 14,
+    "column_refs": 120,
+    "source_edges_total": 66,
+    "empty_step_objects_dropped": 0
+  },
+  "extra_flag": {
+    "id": "extra_flag",
+    "position": 58,
+    "group": "comment",
+    "type": "bool",
+    "verdict": "полноценная колонка реестра (позиция 58), group=comment, type=bool; подтверждена литералом index.html COLUMNS (type присутствует) + 58-й элемент matrix.json"
+  },
+  "two_c23c05": {
+    "reachable_as_head_ancestor": true,
+    "parent_sha": "5ef125d947bd5b5d1e8ec1645bda736be4d7e6c7",
+    "message": "matrix: канон 57×7×15 и ограничение «только автор» (creator)",
+    "git_show_stat_in_window": true,
+    "note": "содержимое коммита раскрыто (git show --stat + --format=fuller в окне); соответствие канона коммиту не заявлено — канон сверяется с текущими источниками HEAD"
+  }
+}
