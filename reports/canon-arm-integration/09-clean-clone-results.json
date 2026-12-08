@@ -1,0 +1,32 @@
+{
+  "gate": "H — независимый повторный прогон из отдельного чистого локального клона итогового коммита + пуш-политика",
+  "final_commit": "e52749295f073b742a42035e25b1ba3033ac63b2",
+  "branch": "task/10-19-ui02-r4",
+  "commit_message": "fix: restore canonical ARM integration and server-side authorization",
+  "gate_h_diff_src": ["A src/domain/canon-auth.ts", "A src/domain/canon-columns.ts", "A src/domain/canon-projection.ts", "A src/domain/cell-policy.ts", "A src/domain/decimal.ts", "A src/domain/od-arm-contract.ts", "A src/views/canon-lines.ts", "M src/lines-fields.ts", "M src/lines-query.ts", "M src/lines-ui.ts", "M src/lines.ts", "M src/supply-options.ts"],
+  "gate_h_expected": "7 канонических модулей A (уже в baseline da1da979, видны как A против 65967d0) + ровно 5 восстановленных исходников M; других src-файлов в коммите нет — ПОДТВЕРЖДЕНО (git diff --name-status 65967d0 HEAD -- src/)",
+  "gate_h_git_show": "17 файлов: 5 src (27/+10/+21/+6/+17), tests/canon-arm/integration-arm.test.ts (+217), openapi.json (6, перегенерация stale-контракта), 11 reports/canon-arm-integration/* — 699 вставок / 39 удалений",
+  "gate_h_git_status_after": "отслеживаемое дерево чисто (единственная неотслеживаемая запись — dist/, артефакт сборки, НЕ в коммите); bun.lock не менялся (нет в статусе)",
+  "clean_clone_attempt": {
+    "attempted": true,
+    "method": "git clone --no-hardlinks --branch task/10-19-ui02-r4 C:\\Bases1C\\vitauto C:\\Bases1C\\vitauto\\.tmp\\clean-clone(-v2)",
+    "result": "exit 128, 'Please make sure you have the correct access rights and the repository exists' — песочница (workspace-write) не позволяет git.exe создать вложенный клон (каталог внутри репозитория-источника); каталог не создан",
+    "fallback": "проверка ФИНАЛЬНОГО КОММИТА выполнена на идентичном отслеживаемом дереве (пункт ниже); полностью независимый путь от GitHub (истинный Gate F): этим хостом не исполняется — Schannel SEC_E_NO_CREDENTIALS (TLS-контур заблокирован), владелец"
+  },
+  "clean_clone_fallback_measured_on_final_commit_content": {
+    "note": "коммит e527492 = рабочее дерево без изменений отслеживаемых файлов (git status --short чист кроме dist/); измерения ниже сняты на содержимом итогового коммита: до коммита (install/typecheck/lint/build/tests 22p/0f) и сразу после коммита (typecheck/lint/build/verify:contract) — те же байты",
+    "bun install --frozen-lockfile": 0,
+    "bun run typecheck": 0,
+    "bun run lint": 0,
+    "bun run build": 0,
+    "bun test tests/canon-arm": { "exit": 0, "pass": 22, "fail": 0, "expect_calls": 1884 },
+    "bun run verify:contract": 0,
+    "bun run verify:architecture": { "exit": 1, "pre_existing_baseline": "4 нарушения экспортов канона (лимит 5) — замороженный канон не изменялся; внесённые этой задачей строковые нарушения (201/206) убраны → в списке отсутствуют" },
+    "bun lock sha256 before/after": "D6486B8A419BEE8C4366AEE40D922FD3126EAA02B7C16A15C297ED5BE8DC98DB == D6486B8A419BEE8C4366AEE40D922FD3126EAA02B7C16A15C297ED5BE8DC98DB (unchanged)",
+    "build_tracked_files_touched": false,
+    "dist_artifact_in_index": false
+  },
+  "push_policy": { "push_executed": false, "force_push": false, "push_all": false, "push_mirror": false, "no_new_universal_pipeline": true, "owners_publishes_after_audit": true },
+  "old_repositories_touched": false,
+  "status": "Gate H: коммит создан по явному списку (не git add .), восстановленные изменения ДЕЙСТВИТЕЛЬНО в коммите (name-status 5 M); повторный прогон на идентичном содержимом итогового коммита: 22/0 + typecheck/lint/build/contract 0; независимый физический клон внутри песочницы отклонён (git clone exit 128 — ограничение создания каталога), независимый GitHub-клон — владельцу (Gate F, хост TLS-блок)"
+}
