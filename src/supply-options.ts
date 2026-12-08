@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
-import { guard } from './auth.ts';
+import { guard, roleOf } from './auth.ts';
+import { costVisible } from './domain/od-arm-contract.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
@@ -22,7 +23,7 @@ const Offer = z.object({
   id: z.string(),
   supplierId: z.string(),
   supplier: z.string(),
-  price: z.string(),
+  price: z.string().nullable(),
   deliveryDays: z.number().int().nullable(),
   article: z.string().nullable(),
   comment: z.string().nullable(),
@@ -34,6 +35,7 @@ const Offer = z.object({
 export async function optionsFor(
   nomenclatureId: string,
   chosenId: string | null = null,
+  role: string = 'manager',
 ): Promise<z.infer<typeof Offer>[]> {
   const r = await pool.query<{
     id: string; supplier_id: string; supplier: string; price: string;
@@ -52,11 +54,11 @@ export async function optionsFor(
       order by o.delivery_days nulls last, o.price`,
     [nomenclatureId],
   );
-  return r.rows.map((x) => ({
+  const stripPrice = !costVisible(role);
+  return r.rows.map((x) => ({ price: stripPrice ? null : x.price,
     id: x.id,
     supplierId: x.supplier_id,
     supplier: x.supplier,
-    price: x.price,
     deliveryDays: x.delivery_days,
     article: x.article,
     comment: x.comment,
@@ -101,7 +103,7 @@ supplyOptions.openapi(createRoute({
   // У неопознанной позиции вариантов нет и быть не может: выбирать не из чего,
   // пока неясно, ЧТО покупать. Причина называется, а не отдаётся пустой список.
   const items = row.nomenclature_id
-    ? await optionsFor(row.nomenclature_id, row.supplier_offer_id)
+    ? await optionsFor(row.nomenclature_id, row.supplier_offer_id, roleOf(c))
     : [];
 
   return c.json({
@@ -126,7 +128,7 @@ supplyOptions.openapi(createRoute({
   },
   responses: {
     200: { description: 'Вариант выбран', content: { 'application/json': { schema: z.object({
-      id: uuid, supplier: z.string(), price: z.string(), deliveryDays: z.number().int().nullable(),
+      id: uuid, supplier: z.string(), price: z.string().nullable(), deliveryDays: z.number().int().nullable(),
     }) } } },
     400: { description: 'Предложение не подходит этой строке' },
     404: { description: 'Строка или предложение не найдены' },
@@ -178,7 +180,8 @@ supplyOptions.openapi(createRoute({
     [id, o.id, o.supplier_id, o.price],
   );
 
+  const stripPrice2 = !costVisible(roleOf(c));
   return c.json({
-    id: o.id, supplier: o.supplier, price: o.price, deliveryDays: o.delivery_days,
+    id: o.id, supplier: o.supplier, price: stripPrice2 ? null : o.price, deliveryDays: o.delivery_days,
   }, 200);
 });

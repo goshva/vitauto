@@ -45,6 +45,16 @@ export const LIST_SQL = `
  * `where` из `buildFilter` НИКОГДА не пуст: условие по операции там обязательное.
  * Поэтому подстановка простая — без ветки «а если отбора нет».
  */
+// GATE E/H: каноническая загрузка полной строки view (58 колонок проекции; один пакетный запрос, без N+1 (E.4)).
+export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100): Promise<Record<string, unknown>[]> {
+  const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
+  const { where, params } = buildFilter(all);
+  params.push(limit);
+  const sql = LIST_SQL.replace('%WHERE%', where).replace('%LIMIT%', `${params.length}`);
+  const r = await pool.query<Record<string, unknown>>(sql, params);
+  return r.rows;
+}
+
 export async function loadRows(
   operation: string,
   filters: FilterValues = {},

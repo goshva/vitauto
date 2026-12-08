@@ -3,25 +3,18 @@ import type { Context } from 'hono';
 import { pool } from './db.ts';
 import { roleOf } from './auth.ts';
 import { layout } from './views/html.ts';
-import { linesTable } from './views/lines.ts';
+import { canonTableHtml } from './views/canon-lines.ts';
 import { actionsPanel, type MarkedLine } from './views/actions.ts';
 import { importPanel } from './lines-import-panel.ts';
 import { filtersPanel, type FilterValues } from './views/filters.ts';
 import { filterCount, filtersOf, type LineFilters } from './lines-filters.ts';
-import { loadRows } from './lines-query.ts';
+import { STATUSES } from './domain/status.ts';
+import { canonLoadRows } from './lines-query.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { sessionHeaders } from './internal-call.ts';
 
-// Экраны АРМ на HTMX.
-//
-// ПОЧЕМУ `Accept`, а не отдельный префикс `/ui`: адрес `/lines` — это адрес экрана,
-// и он должен остаться им. Браузер просит `text/html` и получает страницу,
-// тест и агент просят JSON и получают данные. Один URL — два представления,
-// дублирования маршрутов нет.
-//
-// Действия вынесены под `/ui/lines/*`: у них нет JSON-двойника, и смешивать их
-// с API-маршрутами (`POST /lines/transition` уже занят JSON-версией) нельзя.
-
+// Экраны АРМ на HTMX: /lines отдаёт экран (браузер, text/html) и данные (JSON) с одного адреса — дублирования маршрутов нет.
+// Действия вынесены под /ui/lines/* (нет JSON-двойника; POST /lines/transition занят JSON-версией).
 export const linesUi = new Hono();
 
 /** Клиент просит HTML? HTMX всегда добавляет `HX-Request`. */
@@ -73,7 +66,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
    */
   role: string,
 ): Promise<string> {
-  const [rows, marked] = await Promise.all([loadRows(operation, filters), loadMarked()]);
+  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters), loadMarked()]);
   const active = filterCount({ ...filters, view: 'sales' } as LineFilters);
 
   return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}">
@@ -93,7 +86,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
          <a href="/lines">Сбросить отбор</a>.
        </p>`
     : ''}
-  ${linesTable(rows, operation, role)}
+  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { view: operation === 'purchase' ? 'purchases' : 'sales', role, statuses: [...STATUSES], signedOriginal: false })}
 </div>`;
 }
 

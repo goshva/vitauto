@@ -5,6 +5,7 @@ import { Problem, problemResponse, ProblemSchema } from './problem.ts';
 import { STATUSES } from './domain/status.ts';
 import { uuid } from './domain/uuid.ts';
 import { hideColumns } from './domain/columns.ts';
+import { stripRestrictedRow } from './domain/canon-projection.ts';
 import { roleOf } from './auth.ts';
 import { buildFilter, LineFilters } from './lines-filters.ts';
 
@@ -102,11 +103,14 @@ lines.openapi(listRoute, async (c) => {
     params,
   );
 
+  const role = roleOf(c);
+  const strippedRows = (rows.rows as Record<string, unknown>[]).map((r) => stripRestrictedRow(r, role));
+
   const next = cursor + rows.rowCount! < Number(total.rows[0]!.n) ? cursor + rows.rowCount! : null;
   // Закрытые колонки убираются ПЕРЕД отдачей (ФТ v2 п. 5): кладовщик законно
   // открывает список строк, но себестоимости в ответе быть не должно.
   return c.json({
-    items: hideColumns(roleOf(c), rows.rows) as never[],
+    items: hideColumns(role, strippedRows) as never[],
     nextCursor: next,
     total: Number(total.rows[0]!.n),
   }, 200);

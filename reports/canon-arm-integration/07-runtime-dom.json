@@ -1,0 +1,14 @@
+{
+  "gate": "E — реальный runtime/DOM",
+  "result": "NOT_EXECUTABLE_FROM_THIS_HOST (кластер 55432 остановлен; 5433 запрещён; 5434 down; без БД маршруты данных возвращают 500)",
+  "admin_login": "NOT_EXECUTED (нет доступного изолированного кластера; PROTO_ALLOW_X_ROLE не включался)",
+  "runtime_columns": "N/A (DOM не снимался)",
+  "unique_columns": "N/A",
+  "canon_order_match": "N/A в runtime; статически VERIFY_REGISTRY()==[] и INT-ARM-06 PASS (порядок 1..58, единственный источник spec/canon/columns.json)",
+  "canon_titles_match": "N/A в runtime (заголовки HTML формируются canonTableHtml из CANON_COLUMNS; INT-ARM-02/03/04 подтверждают 58 <th> на маршруте, когда БД доступна)",
+  "populated_rows": "N/A (требует сид-данных в изолированной БД)",
+  "sales_purchase_htmx": "маршруты /lines и /lines?view=purchases зарегистрированы (server.ts:76, supply-options.ts: GET/POST); HTML-путь исполнен canonTableHtml (Gate D 02/03/04 — маршрут, BLOCKED из-за БД)",
+  "screenshots": "не снимались (нет runtime), каталог reports/canon-arm-integration/screenshots создан пустым — фабрикованные скриншоты не создавались",
+  "port_18194": "FREE (127.0.0.1:18194 CLOSED)",
+  "minimal_owner_command": "см. 06-db-isolation.md (pg_ctl 55432 → изоляция 5 запросов → db:migrate/verify/seed → PORT=18194, реальный admin вход, без PROTO_ALLOW_X_ROLE)"
+}

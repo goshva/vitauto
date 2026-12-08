@@ -1,0 +1,37 @@
+{
+  "gate": "B — восстановление пяти исходников",
+  "source1_patch": "C:\\Bases1C\\vitauto1c\\vitauto-standalone\\recovery-ui02\\tracked.patch",
+  "expected_sha256": "27AEC89BEEDA307ADD1455B3FC4185968BBD64BBFAA6056BAA924E871092F542",
+  "actual_sha256": "27AEC89BEEDA307ADD1455B3FC4185968BBD64BBFAA6056BAA924E871092F542",
+  "sha_match": true,
+  "apply_exit": 0,
+  "reverse_check_exit": 0,
+  "name_status_after": ["M src/lines-fields.ts", "M src/lines-query.ts", "M src/lines-ui.ts", "M src/lines.ts", "M src/supply-options.ts"],
+  "files_other_than_5": [],
+  "source2_comparison": {
+    "path": "C:\\Bases1C\\vitauto-standalone",
+    "mode": "read-only",
+    "head": "65967d0bc09a1c306336b858756d0ebdbb62e0df",
+    "working_tree_diff_hunks": 142,
+    "patch_hunks": 142,
+    "hunk_diff_after_normalization": 0,
+    "extra_src_changes_in_copy": "none (вне src: echo/else/fi/iniClaster.sh — мусор, не переносился)",
+    "seven_canon_modules_present_in_copy": true
+  },
+  "corrections_beyond_patch": [
+    "lines-query.ts:1 BOM U+FEFF удалён (патч внёс)",
+    "lines-ui.ts: дублирующий import canonTableHtml удалён (TS2300)",
+    "lines-ui.ts: canonLoadRows из мёртвого импорта превращён в реальный вызов в linesPanel (достижимость через маршрут)",
+    "lines-ui.ts: импорт STATUSES (тип — строковые литералы, .id отсутствовал)",
+    "lines.ts: блок stripRestrictedRow перемещён после объявления rows (TS2448/2454); убран неиспользуемый CanonCell",
+    "lines-fields.ts: arity problemResponse 3→2 (TS2554); импорт DIRECT_FORBIDDEN_FIELDS",
+    "supply-options.ts: optionsFor(role), дублирующий ключ price удалён (TS1117), stripPrice2 используется (TS6133), без :any",
+    "lines-ui.ts/lines-fields.ts: обрезка комментариев ≤200 строк (arch rule; патч дал 201/206)"
+  ],
+  "frozen_canon_untouched": true,
+  "migrations_0000_0036_untouched": true,
+  "no_recovery_package_created": true,
+  "old_repositories_untouched": true,
+  "head_before": "da1da979aa7d8454b43a26f04d92138057b4a361",
+  "head_after_commit": "см. Gate H (git show --stat HEAD)"
+}

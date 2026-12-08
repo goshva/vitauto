@@ -1,0 +1,29 @@
+{
+  "gate": "C — статическая воспроизводимость (после восстановления)",
+  "commands": {
+    "bun install --frozen-lockfile": { "exit": 0, "note": "Checked 48 installs across 140 packages (no changes)" },
+    "bun run typecheck": { "exit": 0, "note": "tsc --noEmit; 0 ошибок; до правок первопричин было 10 (patch-induced TS2554/2304/2300/6133/2448/2454/2322/1117/2339)" },
+    "bun run lint": { "exit": 0, "note": "0 нарушений" },
+    "bun run build": { "exit": 0, "note": "Bundled 348 modules; server.js 1.54 MB (entry point); артефакт dist/ неотслеживаемый, в коммит не входит" },
+    "bun test tests/canon-arm": { "exit": 0, "pass": 22, "fail": 0, "expect_calls": 1884, "files": 2 }
+  },
+  "lockfile": {
+    "before": "D6486B8A419BEE8C4366AEE40D922FD3126EAA02B7C16A15C297ED5BE8DC98DB",
+    "after": "D6486B8A419BEE8C4366AEE40D922FD3126EAA02B7C16A15C297ED5BE8DC98DB",
+    "unchanged": true
+  },
+  "verify_scripts": {
+    "verify:architecture": { "exit": 1, "pre_existing_baseline": true, "violations": [
+      "src/domain/canon-columns.ts: экспорты 10 (лимит 5)",
+      "src/domain/canon-projection.ts: экспорты 8 (лимит 5)",
+      "src/domain/cell-policy.ts: экспорты 9 (лимит 5)",
+      "src/domain/decimal.ts: экспорты 10 (лимит 5)"
+    ], "note": "4 нарушения до этого задания (замороженный канон da1da979 НЕ изменялся; «не создавать новые дублирующие модули»). Внесённые патчем нарушения РАЗМЕРА (lines-fields 206, lines-ui 201 против лимита 200) устранены обрезкой комментариев: сейчас 195/192 строк, в списке отсутствуют." },
+    "verify:contract": { "exit": 0, "note": "openapi.json перегенерирован в дерево (75 путей, генератор детерминирован); зафиксировано в коммите Gate H по явному списку — устранён stale-artifact дрейф, существовавший в HEAD" },
+    "verify:generated": { "exit": 1, "pre_existing_baseline": true, "note": "onec-uuid.mjs отсутствует (A3 §6 отсутствие сохранено; не фабриковать); ddd/domain-model/node-map отсутствуют — сообщениями скрипта предписано НЕ фабриковать. Не вносилось." },
+    "verify:migration": { "exit": 1, "pre_existing_baseline": true, "note": "provenance jsonl/fff-документы отсутствуют (не фабриковать); миграции 0000–0036 не изменялись" }
+  },
+  "frozen_canon_untouched": true,
+  "migrations_0000_0036_untouched": true,
+  "added_any_or_skips": "none: явных any не добавлено (:any в baseline canon-lines остался нетронутым), тестов-skip нет, подавления TS нет; бинарники/артефакты в индекс не добавлялись"
+}

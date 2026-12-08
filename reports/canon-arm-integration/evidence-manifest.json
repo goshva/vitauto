@@ -1,0 +1,31 @@
+{
+  "artifact": "reports/canon-arm-integration",
+  "task": "10.19-REPO-03 CANONICAL ARM INTEGRATION RECOVERY",
+  "workspace": "C:/Bases1C/vitauto",
+  "branch": "task/10-19-ui02-r4",
+  "base_sha": "da1da979aa7d8454b43a26f04d92138057b4a361",
+  "evidence": [
+    { "path": "01-root-cause.md", "kind": "markdown", "content_safe": true, "secrets": "none" },
+    { "path": "02-recovery-verification.json", "kind": "json", "patch_sha256_match": "27AEC89BEEDA307ADD1455B3FC4185968BBD64BBFAA6056BAA924E871092F542", "sha256_binary_check_on_windows": "sha256sum не применим; Get-FileHash совпадение подтверждено в Gate B.1" },
+    { "path": "03-integration-call-graph.md", "kind": "markdown", "checked_by": "код после применения (не импорты)" },
+    { "path": "04-build-results.json", "kind": "json", "lock_sha256_before_after_eq": "D6486B8A419BEE8C4366AEE40D922FD3126EAA02B7C16A15C297ED5BE8DC98DB" },
+    { "path": "05-integration-tests.json", "kind": "json", "suite": "tests/canon-arm", "pass": 22, "fail": 0, "blocked": 7, "expect_calls": 1884 },
+    { "path": "06-db-isolation.md", "kind": "markdown", "db_identity": "UNREACHABLE_FROM_THIS_HOST", "mutations_run": false },
+    { "path": "07-runtime-dom.json", "kind": "json", "runtime_dom": "NOT_EXECUTED (инфра-блокер БД)" },
+    { "path": "08-security-audit.md", "kind": "markdown", "history_scan": "4 коммита + рабочее дерево", "verdict": "HISTORY_SECURITY PASS; SYNTHETIC_ONLY" },
+    { "path": "09-clean-clone-results.json", "kind": "json", "note": "заполняется ПОСЛЕ локального чистого клона итогового коммита (Gate H); GitHub-клон этим хостом не исполняется (TLS)" },
+    { "path": "10-final-verdict.md", "kind": "markdown" },
+    { "path": "screenshots/", "kind": "dir", "state": "empty; скриншоты не фабрикованы (runtime не исполнялся — Gate E)" }
+  ],
+  "committed_explicit_file_list": [
+    "src/lines-fields.ts", "src/lines-query.ts", "src/lines-ui.ts", "src/lines.ts", "src/supply-options.ts",
+    "tests/canon-arm/integration-arm.test.ts", "openapi.json",
+    "reports/canon-arm-integration/01-root-cause.md", "02-recovery-verification.json", "03-integration-call-graph.md",
+    "04-build-results.json", "05-integration-tests.json", "06-db-isolation.md", "07-runtime-dom.json",
+    "08-security-audit.md", "10-final-verdict.md", "evidence-manifest.json"
+  ],
+  "not_committed": ["dist/ (артефакт сборки, неотслеживаемый)", ".tmp/ (gitignored)", "bun.lock (не менялся)"],
+  "old_repositories_touched": false,
+  "history_rewritten": false,
+  "push_executed": false
+}

@@ -6508,7 +6508,8 @@
                             "type": "string"
                           },
                           "price": {
-                            "type": "string"
+                            "type": "string",
+                            "nullable": true
                           },
                           "deliveryDays": {
                             "type": "integer",
@@ -6607,7 +6608,8 @@
                       "type": "string"
                     },
                     "price": {
-                      "type": "string"
+                      "type": "string",
+                      "nullable": true
                     },
                     "deliveryDays": {
                       "type": "integer",

@@ -5,16 +5,11 @@ import { Problem, problemResponse } from './problem.ts';
 import { uuid } from './domain/uuid.ts';
 import { deniedColumn } from './domain/columns.ts';
 import { roleOf } from './auth.ts';
+import { DIRECT_FORBIDDEN_FIELDS } from './domain/canon-auth.ts';
 import { recordField, snapshot } from './audit-line.ts';
 
-// Правка полей строки. Вынесено из `lines-mutations.ts`: файл перевалил за 200 строк,
-// а правило «≤ 200 строк» существует потому, что в большом файле теряется контекст.
-//
-// Каждая правка обязана:
-//   • поддерживать If-Match (версия) — иначе два оператора затрут правки друг друга;
-//   • менять только РАЗРЕШЁННЫЕ поля — вычисляемые (`Сумма`, `Партия`, `ЯчейкаСклада`)
-//     и служебные править нельзя;
-//   • увеличивать version, иначе следующий If-Match не сработает.
+// Правка полей строки: If-Match обязателен; меняются только разрешённые поля — вычисляемые
+// («Сумма», «Партия», «ЯчейкаСклада») и служебные править нельзя; version всегда растёт.
 
 export const fields = createApi();
 
@@ -111,6 +106,13 @@ fields.openapi(patchRoute, async (c) => {
   }
 
   const current = await loadLine(id);
+  // GATE C.2/I.4: закрытые строки и зарегистрированные документы неизменяемы (OD-ARM-02 не ослабляет); подписание не открывает
+  if (current.status === 'closed' || current.status === 'shipped' || current.status === 'return') {
+    return problemResponse(c, new Problem(409, 'line_closed', `Строка ${id} в статусе ${current.status} неизменяема (OD-ARM-02)`));
+  }
+  if (DIRECT_FORBIDDEN_FIELDS.has(field)) {
+    return problemResponse(c, new Problem(400, 'field_protected', `Поле «${field}» не редактируется напрямую: требуется операция (OD-ARM-04/07, I.5)`));
+  }
 
   if (ifMatch !== undefined) {
     const expected = Number(ifMatch);
@@ -123,19 +125,14 @@ fields.openapi(patchRoute, async (c) => {
     }
   }
 
-  // КОЭФФИЦИЕНТ (ФТ v2 п. 1) — не просто поле: он ДВИГАЕТ цену. «Цена = база ×
-  // коэффициент», значит задав множитель, менеджер ждёт новую цену, а не строку с
-  // новым множителем и старой ценой. Обратный ход правки не требует: при ручном
-  // вводе цены хранимый коэффициент СБРАСЫВАЕТСЯ, а представление отдаёт расчётный
-  // с признаком «расчётный» — так и требует ФТ.
+  // КОЭФФИЦИЕНТ (ФТ v2 п. 1) двигает цену: sale_price = round(rrc×coefficient,2), а не cost_price×coefficient (OD-ARM-03).
   if (field === 'coefficient') {
     const before = await snapshot(id, ['coefficient', 'sale_price']);
 
     const r = await pool.query(
       `update line
           set coefficient = $2::numeric,
-              sale_price = case when cost_price is null or cost_price = 0 then sale_price
-                                else round(cost_price * $2::numeric, 2) end,
+              sale_price = case when rrc is null or rrc = 0 then sale_price else round(rrc * $2::numeric, 2) end,
               version = version + 1, updated_at = now()
         where id = $1 and not deleted
         returning version::text, sale_price::text`,

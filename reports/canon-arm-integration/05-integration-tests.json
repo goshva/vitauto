@@ -1,0 +1,27 @@
+{
+  "gate": "D — реальные тесты подключения канонических модулей",
+  "file": "tests/canon-arm/integration-arm.test.ts (новый; только явный список в Gate H)",
+  "harness": "app.request с настоящей кукой сессии (encodeSession, роли из tests/helpers/request USERS); БД-зависимые маршрутные проверки через gate checkDb() (5 identity-запросов: current_database/current_user/inet_server_addr/inet_server_port/data_directory)",
+  "db_gate_on_host": "UNREACHABLE (кластер 55432 остановлен; 5433 запрещён; 5434 down; DATABASE_URL не задан; .env отсутствует) → маршрутные проверки помечены BLOCKED, НЕ PASS",
+  "cases": {
+    "INT-ARM-01": { "kind": "route", "result": "BLOCKED", "reason": "БД недоступна (checkDb UNREACHABLE)", "evidence": "GET /lines JSON под storekeeper: cost_price/cost_sum ключи запрещены" },
+    "INT-ARM-02": { "kind": "route", "result": "BLOCKED", "reason": "БД недоступна", "evidence": "HTML /lines: <th> == 58 (canonTableHtml по маршруту)" },
+    "INT-ARM-03": { "kind": "route", "result": "BLOCKED", "reason": "БД недоступна", "evidence": "HTML /lines?view=purchases: <th> == 58" },
+    "INT-ARM-04": { "kind": "route", "result": "BLOCKED", "reason": "БД недоступна", "evidence": "HX-Request: 58 заголовков + канонический контейнер" },
+    "INT-ARM-05": { "kind": "pure", "result": "PASS", "evidence": "projectCanonLine(fullRow,'admin').cells.length === 58" },
+    "INT-ARM-06": { "kind": "pure", "result": "PASS", "evidence": "VERIFY_REGISTRY() == []; CANON_COLUMNS 58/unique/order 1..58 (единственный источник spec/canon/columns.json)" },
+    "INT-ARM-07": { "kind": "pure", "result": "PASS", "evidence": "canonTableHtml(costRow,{storekeeper|mechanic}) НЕ содержит 1164.49; costVisible(storekeeper)=false, costVisible(mechanic)=false, costVisible(admin)=true" },
+    "INT-ARM-08": { "kind": "pure", "result": "PASS", "evidence": "stripRestrictedRow(costRow,'storekeeper') = [nomenclature,sale_price] (сортировка); mechanic без cost_price/cost_sum; admin сохраняет cost_price/cost_sum" },
+    "INT-ARM-09": { "kind": "route", "result": "BLOCKED", "reason": "БД недоступна", "evidence": "GET /lines/:id/supply-options: storekeeper price null, admin price string" },
+    "INT-ARM-10": { "kind": "route", "result": "BLOCKED", "reason": "БД недоступна", "evidence": "POST /lines/:id/supply-option: тело ответа storekeeper без \"price\":\"...\"" },
+    "INT-ARM-11": { "kind": "pure", "result": "PASS", "evidence": "DIRECT_FORBIDDEN_FIELDS реально содержит sum/stock_qty/reserve_qty/ordered_in_transit_qty/line_status/assembly_sent_date/delivery_term (серверный guard lines-fields.ts + закрытые статусы)" },
+    "INT-ARM-12": { "kind": "route", "result": "BLOCKED", "reason": "БД недоступна (нет открытой строки без БД)", "evidence": "PATCH coefficient на открытой строке → 200/409 (не по себестоимости; rrc×coef)" },
+    "INT-ARM-13": { "kind": "pure", "result": "PASS", "evidence": "effectiveCell({storekeeper,signedOriginal:true,price}) → VISIBLE_RESTRICTED (подписание НЕ отменяет ACL); admin cell в допустимых состояниях" },
+    "INT-ARM-14": { "kind": "pure", "result": "PASS", "evidence": "projectCanonLine(factRow): name NULL_VALUE, name_fact VALUE, article NULL_VALUE — ФАКТ сохраняется после идентификации раздельно" },
+    "INT-ARM-15": { "kind": "pure", "result": "PASS", "evidence": "stock_qty AGGREGATE/stockQty vs ordered_in_transit_qty DERIVED/inTransitQty — разные id/source/viewField, не смешиваются" }
+  },
+  "totals": { "pass": 8, "fail": 0, "blocked": 7, "blocked_list": ["INT-ARM-01","INT-ARM-02","INT-ARM-03","INT-ARM-04","INT-ARM-09","INT-ARM-10","INT-ARM-12"], "expect_calls": 1884, "suite_exit": 0 },
+  "unit_baseline": "tests/canon-arm/registry-finance-policy-projection.test.ts: 6 pass / 0 fail / 1850 expect() — ОЖИДАЕМЫХ 6, НЕ 12 (MISSING_TEST_EVIDENCE зафиксирован в 10.19-REPO-02; фиктивных тестов не создано)",
+  "rule": "маршрутные проверки идут через реальные маршруты app.request (не islolated pure-функции); чистые проверки — поддержка (дополняют, не заменяют; они идут БЕЗ маршрута и не помечаются PASS для маршрутных утверждений)",
+  "no_skip_added": true
+}
