@@ -1,0 +1,48 @@
+// GATE E — каноническая проекция строки: 58 ячеек, состояния VALUE/NULL_VALUE/ZERO_VALUE/RESTRICTED_VALUE/SOURCE_NOT_IMPLEMENTED/SOURCE_UNAVAILABLE (OD-ARM-01, E.3).
+// ЕДИНСТВЕННЫЙ источник канона — spec/canon/columns.json (через canon-columns). line_view camelCase-ключи + line_fact/каталоги уже в строке view.
+// Закрытые значения удаляются СЕРВЕРНОЙ границей (не CSS) и НЕ сохраняются в .row проекции при ограниченном роли (OD-ARM-01: «не передавать исходное значение вместе с признаком RESTRICTED»).
+import { CANON_COLUMNS } from './canon-columns.ts';
+import type { CanonicalColumn } from './canon-columns.ts';
+import { COST_HIDDEN_ROLES } from './od-arm-contract.ts';
+
+export type CellState = 'VALUE' | 'NULL_VALUE' | 'ZERO_VALUE' | 'RESTRICTED_VALUE' | 'SOURCE_NOT_IMPLEMENTED' | 'SOURCE_UNAVAILABLE';
+export interface CanonCell { id: string; order: number; title: string; group: string; state: CellState; value: unknown; sourceStatus: string; writeOperation: string; editor: string; policyHint: string; }
+export interface CanonLine { id: string; row: Record<string, unknown>; cells: CanonCell[]; }
+
+const NOT_IMPLEMENTED_IDS = new Set(['assembly_sent_date','payment_form','paid_status','invoice_number','invoice_date','receipt_date','upd_date','upd_number','supplier_ship_territory','supplier_order_date','delivery_term','extra_flag']);
+const COST_FIELDS = new Set(['cost_price', 'cost_sum', 'price', 'total', 'costPrice', 'costSum']);
+
+const costVisible = (role: string): boolean => !COST_HIDDEN_ROLES.includes(role as any);
+
+const rr = (c: CanonicalColumn, value: unknown, state: CellState, src: string, wo: string, ed: string): CanonCell =>
+  ({ id: c.id, order: c.order, title: c.title, group: c.group, state, value, sourceStatus: src, writeOperation: wo, editor: ed, policyHint: c.policyHint ?? '' });
+
+export const stripRestrictedRow = (row: Record<string, unknown>, role: string): Record<string, unknown> => {
+  if (costVisible(role)) return { ...row };
+  const out: Record<string, unknown> = { ...row };
+  for (const f of COST_FIELDS) delete out[f];
+  return out;
+};
+
+export const projectCanonLine = (row: Record<string, unknown>, role: string): CanonLine => {
+  const safeRow = costVisible(role) ? { ...row } : stripRestrictedRow(row, role);
+  const cells = CANON_COLUMNS.map((c) => {
+    const vKey = c.viewField ?? (c.id === 'cell_select' ? 'marked' : null);
+      const v = vKey ? safeRow[vKey] : safeRow[c.id];
+    let state: CellState; let out: unknown = null;
+    if (c.source === 'NOT_IMPLEMENTED' || NOT_IMPLEMENTED_IDS.has(c.id)) { state = 'SOURCE_NOT_IMPLEMENTED'; }
+    else if (!costVisible(role) && COST_FIELDS.has(c.id) && (c.viewField ? COST_FIELDS.has(c.viewField) : COST_FIELDS.has(c.id))) { state = 'RESTRICTED_VALUE'; }
+    else if (c.viewField && !Object.prototype.hasOwnProperty.call(row, c.viewField) && !Object.prototype.hasOwnProperty.call(row, c.id)) { state = 'NULL_VALUE'; }
+    else if (v === undefined || v === null) { state = 'NULL_VALUE'; }
+    else if (v === 0 || v === '0' || v === 0n) { state = 'ZERO_VALUE'; out = v; }
+    else if (typeof v === 'string' && v.trim() === '') { state = 'NULL_VALUE'; }
+    else { state = 'VALUE'; out = v; }
+    return rr(c, out, state, c.source, c.writeOperation, c.editor);
+  });
+  return { id: String(row['id'] ?? ''), row: safeRow, cells };
+};
+
+export const projectCanonLines = (rows: Record<string, unknown>[], role: string): CanonLine[] => rows.map((r) => projectCanonLine(r, role));
+
+export const cellHasValue = (line: CanonLine, id: string): boolean => line.cells.find((c) => c.id === id)?.state === 'VALUE';
+export const cellState = (line: CanonLine, id: string): CellState | undefined => line.cells.find((c) => c.id === id)?.state;

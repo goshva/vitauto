@@ -1,0 +1,12 @@
+﻿04-recovery-verification.json
+{
+ "package_dir":"recovery-ui02/", "package_files":58, "tracked_patch_lines":146, "tracked_patch_sha256":"27AEC89BEEDA307ADD1455B3FC4185968BBD64BBFAA6056BAA924E871092F542",
+ "contains":["src/domain/canon-columns.ts","src/domain/canon-projection.ts","src/domain/cell-policy.ts","src/domain/od-arm-contract.ts","src/domain/decimal.ts","src/domain/canon-auth.ts","src/views/canon-lines.ts","src/lines.ts","src/lines-ui.ts","src/lines-query.ts","src/lines-fields.ts","src/supply-options.ts","tests/canon-arm/registry-finance-policy-projection.test.ts","tools/canon-arm-audit/*","reports/*","recovery-ui02/manifest.json (56 записей путь+sha256+bytes+git_status)","recovery-ui02/apply-instructions.md","recovery-ui02/verification.md","recovery-ui02/tracked.patch"],
+ "r1_fixes_in_package":{"SV-F03_markup_unit_scale_in_decimal_ts_newfiles":true,"SV-E03_value_removed_from_row_projection_in_canon-projection_ts_newfiles":true,"suite":"bun test tests/canon-arm = 6 pass / 0 fail (2 раза зафиксировано)"},
+ "base_sha":"65967d0bc09a1c306336b858756d0ebdbb62e0df","paths_relative_only":true,"absolute_paths":false,"escapes_target_root":false,"touches_dotgit":false,"secrets":false,"pgdata":false,"binaries":false,
+ "target_apply_check":"git -C C:\\Bases1C\\vitauto-standalone apply --check tracked.patch exit=0",
+ "target_collisions":"git ls-files --others src/domain src/views/canon-lines.ts tests/canon-arm tools — пусто (коллизий нет)",
+ "manifest_matches_contents":"пересчёт Get-FileHash 56 записей → manifest.json (совпадение в момент записи; у decimal.ts unit-scale строка «const p = (n - 100n) * 100n» присутствует в new-files — проверка построчно)",
+ "verdict":"PACKAGE_VERIFIED",
+ "stale_previous_package_copies":"не удалялись; recovery-ui02 актуализирован in-place (decimal.ts пересохранён поверх старого new-files-копии, canon-projection.ts уже содержал safeRow)"
+}

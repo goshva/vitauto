@@ -1,0 +1,8 @@
+﻿evidence-manifest — R2 (в дополнение к manifest.json recovery-ui02, не заменяет)
+package: 58 файлов, tracked.patch sha256 27AEC89BEEDA307ADD1455B3FC4185968BBD64BBFAA6056BAA924E871092F542 (146 строк реального diff 5 tracked-файлов src)
+new-files: 53 (src/domain/*6 + src/views/canon-lines.ts + tests/canon-arm + tools/canon-arm-audit + reports), manifest.json 56 строк путь+sha256+bytes+git_status
+контур: _work_ui02/contour-ui02r1.txt (3 БД, каждая current_database|55432|тот же PGDATA)
+тесты: 6/0 (дважды), SV-F03 формула 2355.20/5520.00/13800.00/15.00 (decimal.ts unit-scale), 870/1740 политика, strip-граница
+git-факты: parent gitlink снят (ls-files пуст), parent .gitignore +/vitauto-standalone/ (exit0), target HEAD 65967d0 чистый diff (0), target probe ERROR5 (A.2)
+lockfile: файл 03BFF21A…108BB, blob f64b59bb…, CRLF 0, 1 commit; d6486b8a не воспроизводим → UNRESOLVED_HASH_HISTORY без авто-фикса
+запись: .git/node_modules/.pgdata/.env/secrets исключены из пакета и отчётов; коммит/push/rebase/merge/force-push/clean/reset не выполнялись; 37 миграций не тронуты
