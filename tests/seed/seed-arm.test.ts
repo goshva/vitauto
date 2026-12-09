@@ -118,7 +118,7 @@ describe('R7.2-B GATE 2–7: извлечение, план, целостнос�
   });
 
   test('B13: частично сформированный сценарий → conflict_partial (не достраиваем автоматически)', () => {
-    const fake: PresenceScan = { linePresent: new Set(['T1']), lineSame: new Set(['T1']), orderPresent: new Set(), factPresent: new Set(), markPresent: new Set(), nomenclaturePresent: new Set(), nomenclatureSame: new Set(), skipIdentical: new Set(), conflicts: new Set(), conflictPartial: new Set() };
+    const fake: PresenceScan = { linePresent: new Set(['T1']), lineSame: new Set(['T1']), orderPresent: new Set(), factPresent: new Set(), markPresent: new Set(), nomenclaturePresent: new Set(), nomenclatureSame: new Set(), orderSame: new Set(), factSame: new Set(), skipIdentical: new Set(), conflicts: new Set(), conflictPartial: new Set() };
     expect(classifyLineStep({ target_line_id: 'T1', target_fact_id: 'F1' }, fake)).toBe('conflict_partial');
   });
 

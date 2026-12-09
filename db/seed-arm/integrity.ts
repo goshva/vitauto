@@ -7,7 +7,7 @@ import { buildCatalogExpectedMap, demoNomenclatureFor } from './map-ids.ts';
 
 export interface ApplyStep {
   order: number;
-  kind: 'catalog-reuse' | 'demo-nomenclature' | 'customer-order' | 'line' | 'line-fact' | 'line-mark';
+  kind: 'catalog-reuse' | 'demo-nomenclature' | 'customer-order' | 'line' | 'line-fact' | 'line-mark' | 'supplier-offer' | 'supplier-order' | 'receipt' | 'reserve' | 'shipment' | 'write-off' | 'financial-ref';
   table: string;
   target_id: string;
   sql_text: string;
@@ -15,6 +15,17 @@ export interface ApplyStep {
   expected_status?: string;
   expected_process_id?: string;
   expected_process_step?: number;
+  expected_operation?: string;
+  expected_quantity?: string;
+  expected_name?: string;
+  expected_number?: string;
+  expected_nomenclature_id?: string;
+  expected_price?: string;
+  expected_rrc?: string;
+  expected_coefficient?: string;
+  expected_sale_price?: string;
+  expected_sale_sum?: string;
+  expected_customer_order_id?: string;
   content_hash?: string;
 }
 
@@ -30,6 +41,7 @@ export interface ApplyPlan {
 
 const ALLOWED_TARGET = 'ui02_final_ui02r1';
 const REUSE_TABLES = new Set(['counterparty','contract','organization']);
+const ORDER_COLS = ['id','number','date','operation','counterparty_id','contract_id','organization_id','total','status'];
 
 function literal(v: string): string {
   if (v === 'null') return 'null';
@@ -39,6 +51,8 @@ function literal(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
 function literals(vals: string[]): string { return vals.map(literal).join(', '); }
+function md5canon(table: string, cols: string[], vals: string[]): string { const pairs = cols.map((c, i) => `${c}=${vals[i] ?? ''}`).sort(); return createHash('md5').update(`${table}|${pairs.join('&')}`).digest('hex'); }
+import { createHash } from 'node:crypto';
 
 function reparseNodes(nodesSqlText: string): { lineRows: InsertRow[]; orderRows: InsertRow[]; factRows: InsertRow[]; markRows: InsertRow[] } {
   const lineRows: InsertRow[] = [], orderRows: InsertRow[] = [], factRows: InsertRow[] = [], markRows: InsertRow[] = [];
@@ -100,7 +114,9 @@ export function buildApplyPlan(nodesSqlText: string, refsSqlText: string | null,
     customerOrders.push({ order: 3000 + customerOrders.length, kind: 'customer-order', table: 'customer_order', target_id: rec.target_customer_order_id,
       sql_text: `insert into customer_order (id, number, date, operation, counterparty_id, contract_id, organization_id, total, status) values (${literals([
         rec.target_customer_order_id, o.num, o.date, o.operation, o.cp, o.contractId, o.org, '0', 'new',
-      ])}) on conflict (id) do nothing;` });
+      ])}) on conflict (id) do nothing;`,
+      content_hash: md5canon('customer_order', ORDER_COLS, [rec.target_customer_order_id, o.num, o.date, o.operation, o.cp, o.contractId, o.org, '0', 'new']),
+      expected_number: o.num, expected_status: 'new' });
   }
 
   const lines: ApplyStep[] = [];
