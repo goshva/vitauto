@@ -29,14 +29,22 @@ const argOf = (name: string, fallback: string): string => {
 const dir = argOf('dir', 'backups');
 const keep = Number(argOf('keep', '7'));
 const source = argOf('db', 'vitauto_proto');
+const explicitUrl = argOf('url', '');
 
 if (!Number.isInteger(keep) || keep < 1) {
   console.error('--keep должен быть целым числом не меньше 1');
   process.exit(2);
 }
+if (explicitUrl) process.env.DATABASE_URL = explicitUrl; // владелец задаёт строку в своём окружении; в логи не печатается
 
 const env = pgEnv();
-const url = dbUrl(source);
+let url: string;
+try {
+  url = dbUrl(source);
+} catch (e) {
+  console.error(String(e));
+  process.exit(2);
+}
 const stamp = stampName();
 const dumpPath = join(dir, `vitauto-${stamp}.dump`);
 const manifestPath = join(dir, `vitauto-${stamp}.json`);

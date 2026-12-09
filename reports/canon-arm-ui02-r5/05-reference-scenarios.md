@@ -1,0 +1,11 @@
+# 05 — Gate E: эталонные сценарии
+
+Контрольные значения задания (синтетика; реальных клиентских данных нет — 08). Исполнение E2/E5 E3/E4-часть чисто (домен исполняется БЕЗ БД); ветвления создания/изменения строк — БД-gated (BLOCKED, не PASS).
+
+- E1 новая строка: маршрут создания БД-gated → BLOCKED (кластер без кред). Код маршрут определения проверен (lines-fields guard + EDIT/FIELDS). Сам факт исполнения — у владельца после креда.
+- E2 товар в наличии (синтетика: ФАКТ Фонарь… РРЦ 2048.00, коэф 1.15): sale_price=rrc×coef: salePriceFromRrc('2048.00','1.15')==='2355.20' PASS (чистой decimal), goodsSaleSum('1','2355.20')==='2355.20' PASS; источник SQL: lines-fields.ts UPDATE sale_price=round(rrc * $2,2) (не cost_price×coef — OD-ARM-03) проверен текстом; stock qty 12/reserve 1/available 11 — движение резерва/отгрузки БД-gated → BLOCKED (мутация БД у владельца; проверка «дополнительный резерв 12 отклонён» в БД-контуре).
+- E3 неопознанная: projectCanonLine фактRow → name_fact VALUE / name NULL_VALUE / article NULL_VALUE PASS (кодово, INT-ARM-14); "выбор номенклатуры + сохранение ФАКТ после идентификации" маршрут БД-gated → BLOCKED.
+- E4 отгруженная: закрытые статусы guard lines-fields (closed|shipped|return 409 line_closed) проверен текстом PASS; подписание effectiveCell(signedOriginal:true,storekeeper,price→VISIBLE_RESTRICTED) PASS (INT-ARM-13); «повторное открытие окончательно закрытой строки запрещён» guard-код путь + БД-движение BLOCKED у владельца; допустимые операции после отгрузки — маршрут/БД BLOCKED.
+- E5 услуга: salePriceFromRrc('4800.00','1.15')==='5520.00' PASS, serviceSaleSum('2.50','5520.00')==='13800.00' PASS (norm_hours×price, не по наличию ненулевых норм-часов: вид операции — бизнес-признак isServiceKindLabor('repair-labor') в od-arm-contract, не "norm_hours>0"); column qty_norm_hours_client source DIRECTeditor number; строка услуги 58 ячеек projectCanonLine PASS. Неизвестный тип НЕ подменяется товаром (SOURCE_NOT_IMPLEMENTED/UNAVAILABLE состояний канона; не найдено кода подмены по presence-of-norm-hours).
+
+Итог: E2/E5 числовые формулы исполнения (домен, реальные функции); ветвления мутаций E1/E3/E4 — BLOCKED (инфра: SCRAM без кред). Фабрикации PASS нет.

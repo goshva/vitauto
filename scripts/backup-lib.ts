@@ -19,14 +19,29 @@ import type { TableFingerprint } from './backup-types.ts';
 // PostgreSQL стоит в другом месте (находка E3 аудита).
 export const PG_BIN = process.env.PG_BIN ?? 'C:\\Program Files\\PostgreSQL 1C\\18\\bin';
 
-/** Адрес базы. Пароль берётся из окружения, чтобы не дублировать его в вызовах. */
+/** Адрес базы. ПЕРВЕНСТВО — переменная окружения DATABASE_URL (одна точка настройки; пароль только
+ *  оттуда, в коде/логах/чате не живёт). `--db` переименовывает базу внутри env-URL. Затем PG-учётка
+ *  (PGUSER/PGPASSWORD/PGHOST/PGPORT) — тоже явно заданная, без угадывания. Молчаливого фолбэка на
+ *  прототипный кластер 5434 больше НЕТ (его и нет в контуре приёмки: [job:backup] падал именно так —
+ *  строка собиралась в мёртвый 5434 при пустом env). */
 export function dbUrl(name = 'vitauto_proto'): string {
-  return `postgres://postgres:${process.env.PGPASSWORD ?? 'postgres'}@127.0.0.1:5434/${name}`;
+  const envUrl = process.env.DATABASE_URL;
+  if (envUrl) {
+    try { const u = new URL(envUrl); u.pathname = `/${name}`; return u.toString(); }
+    catch { throw new Error('backup: DATABASE_URL задан, но не является URL: ' + envUrl.slice(0, 64)); }
+  }
+  if (process.env.PGUSER && process.env.PGPASSWORD) {
+    return `postgres://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST ?? '127.0.0.1'}:${process.env.PGPORT ?? '5432'}/${name}`;
+  }
+  throw new Error('backup: DATABASE_URL/PG-учётка не заданы (прототипный кластер 127.0.0.1:5434 в этом контуре недоступен; '
+    + 'кластер приёмки 127.0.0.1:55432 задаёт владелец одной переменной окружения процесса; пароль в код/чат не попадает)');
 }
 
-/** Окружение с паролем: его ждут все утилиты PostgreSQL. */
+/** Окружение с паролем: его ждут все утилиты PostgreSQL. Пароль НЕ подставляется автоматически. */
 export function pgEnv(): NodeJS.ProcessEnv {
-  return { ...process.env, PGPASSWORD: process.env.PGPASSWORD ?? 'postgres' };
+  const out = { ...process.env };
+  if (!out.PGPASSWORD) delete out.PGPASSWORD;
+  return out;
 }
 
 /**

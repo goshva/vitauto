@@ -15,7 +15,10 @@ import { join } from 'node:path';
 
 const DIR = 'backups';
 
-const env = { ...process.env, PGPASSWORD: process.env.PGPASSWORD ?? 'postgres' };
+// Окружение задания полностью наследует процесс приложения: DATABASE_URL (единственный источник
+// подключения), PGPASSWORD/PG_BIN. Пароль 'postgres' автоматически НЕ подставляется (Gate B).
+const env = { ...process.env };
+if (!env.PGPASSWORD) delete env.PGPASSWORD;
 
 function run(script: string, args: string[]): string {
   return execFileSync('bun', ['run', `scripts/${script}`, ...args], {

@@ -19,6 +19,7 @@ import { loginRateLimit } from './rate-limit.ts';
 import type { AppEnv } from './env.ts';
 import { registerRoutes } from './routes.ts';
 import { wsHub, type WsSocket } from './ws-hub.ts';
+import { decodeSession, SESSION_COOKIE } from './session.ts';
 
 // Сборка приложения: middleware, обработчик ошибок, статика и экраны.
 //
@@ -109,6 +110,16 @@ app.get('/invoices', async (c, next) => {
 // Дашборд — домашний экран администратора: GET /. Монтируется ПЕРЕД остальными, иначе / перехватил бы кто-то другой.
 registerRoutes(app);
 
+// Роль WebSocket-подключения из куки сессии — та же авторизация, что у HTTP-маршрутов (Gate G4).
+// Без входа upgrade отвергается: анонимный сокет не подписывается ни на один канал.
+export function wsRoleFromCookie(header: string | null): string | null {
+  if (!header) return null;
+  const m = header.match(new RegExp(`${SESSION_COOKIE}=([^;]*)`));
+  if (!m) return null;
+  const s = decodeSession(m[1]);
+  return s?.role ?? null;
+}
+
 export type App = typeof app;
 
 // Сервер поднимается только при прямом запуске — в тестах app импортируется и вызывается через app.request(), без открытия порта.
@@ -123,7 +134,12 @@ if (import.meta.main) {
     hostname: '127.0.0.1',
     fetch(req, server) {
       const url = new URL(req.url);
-      if (url.pathname === '/ws' && server.upgrade(req)) return undefined; // upgrade → websocket
+      if (url.pathname === '/ws') {
+      const wsRole = wsRoleFromCookie(req.headers.get('cookie'));
+      if (!wsRole) return new Response('ws: вход обязателен', { status: 401 });
+      server.upgrade(req);
+      return undefined; // upgrade → websocket с известной ролью (проверена выше; Gate G4)
+    }
       return app.fetch(req, server);
     },
     websocket: {
