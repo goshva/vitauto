@@ -45,12 +45,24 @@ export const LIST_SQL = `
  * `where` из `buildFilter` НИКОГДА не пуст: условие по операции там обязательное.
  * Поэтому подстановка простая — без ветки «а если отбора нет».
  */
-// GATE E/H: каноническая загрузка полной строки view (58 колонок проекции; один пакетный запрос, без N+1 (E.4)).
-export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100): Promise<Record<string, unknown>[]> {
+// GATE E/H: каноническая загрузка полной строки view (58 колонок проекции; один
+// пакетный запрос, без N+1 (E.4)). Композиция SQL+параметры — один источник правды
+// (composeListQuery ниже): дублированная копия loadRows в 10.19-04 потеряла «$» в
+// LIMIT-заполнителе (%LIMIT% → «limit N» литералом при values N+1) и уронила
+// GET /lines после входа HTTP 500 «bind message supplies N+1 parameters, but
+// prepared statement requires N». Возвращаемое значение помощника проверяется
+// тестом tests/lines/query-param-consistency (матрица ветвей + падающая реплика
+// исходной версии).
+export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100): { sql: string; params: unknown[] } {
   const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
   const { where, params } = buildFilter(all);
   params.push(limit);
-  const sql = LIST_SQL.replace('%WHERE%', where).replace('%LIMIT%', `${params.length}`);
+  const sql = LIST_SQL.replace('%WHERE%', where).replace('%LIMIT%', `$${params.length}`);
+  return { sql, params };
+}
+
+export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100): Promise<Record<string, unknown>[]> {
+  const { sql, params } = composeListQuery(operation, filters, limit);
   const r = await pool.query<Record<string, unknown>>(sql, params);
   return r.rows;
 }
@@ -60,17 +72,7 @@ export async function loadRows(
   filters: FilterValues = {},
   limit = 100,
 ): Promise<Row[]> {
-  const all = {
-    ...filters,
-    view: operation === 'purchase' ? 'purchases' : 'sales',
-    limit,
-    cursor: 0,
-  } as LineFilters;
-
-  const { where, params } = buildFilter(all);
-  params.push(limit);
-  const sql = LIST_SQL.replace('%WHERE%', where).replace('%LIMIT%', `$${params.length}`);
-
+  const { sql, params } = composeListQuery(operation, filters, limit);
   const r = await pool.query<Row>(sql, params);
   return r.rows;
 }
