@@ -1,4 +1,4 @@
-export interface ClientLike { query: (sql: string) => Promise<{ rows?: Array<Record<string, unknown>> }>; }
+export interface ClientLike { query: (sql: string, values?: any[]) => Promise<{ rows?: Array<Record<string, unknown>> }>; }
 
 export interface PresenceScan {
   linePresent: Set<string>; lineSame: Set<string>;

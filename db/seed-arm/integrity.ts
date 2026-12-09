@@ -7,7 +7,7 @@ import { buildCatalogExpectedMap, demoNomenclatureFor } from './map-ids.ts';
 
 export interface ApplyStep {
   order: number;
-  kind: 'catalog-reuse' | 'demo-nomenclature' | 'customer-order' | 'line' | 'line-fact' | 'line-mark' | 'supplier-offer' | 'supplier-order' | 'receipt' | 'reserve' | 'shipment' | 'write-off' | 'financial-ref';
+  kind: string;
   table: string;
   target_id: string;
   sql_text: string;
@@ -26,6 +26,7 @@ export interface ApplyStep {
   expected_sale_price?: string;
   expected_sale_sum?: string;
   expected_customer_order_id?: string;
+  params?: Array<string | null>;
   content_hash?: string;
 }
 
