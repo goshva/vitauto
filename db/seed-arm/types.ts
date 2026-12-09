@@ -7,4 +7,7 @@ export interface PresenceScan {
   markPresent: Set<string>;
   nomenclaturePresent: Set<string>; nomenclatureSame: Set<string>;
   skipIdentical: Set<string>; conflicts: Set<string>; conflictPartial: Set<string>;
+  // Stage B.1: классификация по table + primary_key (id); factSame — полное сравнение содержимого line_fact.
+  tablePresent: Map<string, Set<string>>;
+  tableSame: Map<string, Set<string>>;
 }

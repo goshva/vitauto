@@ -4,331 +4,107 @@
     "host": "127.0.0.1",
     "port": 55432
   },
-  "namespace": "DEMO|",
-  "process": "happy",
+  "scenario": "happy",
+  "complete": true,
   "counts": {
     "demo-nomenclature": 1,
-    "customer-order": 17,
-    "line": 18,
-    "line-fact": 18,
+    "customer-order": 1,
     "supplier-offer": 1,
     "supplier-order": 1,
+    "batch": 1,
     "receipt": 1,
-    "shipment": 1,
-    "stock-move": 4
+    "line": 2,
+    "line-fact": 1,
+    "stock-move": 2
   },
-  "catalog_reuse_count": 0,
+  "ledger": {
+    "sale_rows": 1,
+    "purchase_rows": 1,
+    "documents": 4,
+    "stock_movements": 2,
+    "on_hand": 12,
+    "reserved": 1,
+    "available": 11,
+    "finance": {
+      "quantity": "1",
+      "cost_price": "1164.49",
+      "sale_price": "2355.20",
+      "rrc": "2048.00",
+      "coefficient": "1.15",
+      "sale_sum": "2355.20",
+      "cost_sum": "1164.49",
+      "norm_hours": null
+    },
+    "step": 9,
+    "step_title": "Размещение по складам (K2)"
+  },
   "problems": [],
   "step_targets": [
     {
       "kind": "demo-nomenclature",
       "table": "nomenclature",
-      "target_id": "30a4fa0d-1032-576f-a5bf-eacc4627eeaf"
+      "target_id": "30a4fa0d-1032-576f-a5bf-eacc4627eeaf",
+      "order": 100
     },
     {
       "kind": "customer-order",
       "table": "customer_order",
-      "target_id": "ee7b4765-37e0-5a6d-9c13-d5f463601fe0"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "89e5da51-a3ba-539a-b4ed-cca81dedb3a0"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "92b65e90-ad47-5227-8849-491e3e442400"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "d3fd14d3-b83f-5a81-99bd-0004a7aab566"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "cc6762c2-004d-5c42-bed1-bef963f6bb76"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "5635730c-5fc2-599f-b1f3-bef1e1936388"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "9a8ab847-8725-5985-8967-88dfb85ef7a2"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "e0b936d1-4f8e-56ea-85f8-0515abd50595"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "e9aaddf4-f1d4-5360-8dd7-bc43e05d249b"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "4b561d00-fee6-52b6-abde-54129ceda37e"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "37443252-0987-5c8a-88e7-19882696c2a4"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "d39b6fdc-b6aa-59f7-8066-5d1cfc4af22c"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "e6a0e299-3b29-5865-a59d-97562fef2589"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "9c2507df-c654-5ddd-9edd-f4d7b7f3bb68"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "3dcfb1b9-ba39-53ae-b13e-5f34b3b3f835"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "35f38147-49d6-52ba-a5e4-c09b1d6d9b28"
-    },
-    {
-      "kind": "customer-order",
-      "table": "customer_order",
-      "target_id": "725f2ec6-3937-578a-8e75-0b8680588d67"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "b2dc688b-5d97-539a-a255-b5fbe9ae4c27"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "b2dc688b-5d97-539a-a255-b5fbe9ae4c27"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "373f3ed8-1934-5563-ba3e-2ba3980ec510"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "373f3ed8-1934-5563-ba3e-2ba3980ec510"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "a189928d-61f0-518d-ba03-8c4871e6d2c9"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "a189928d-61f0-518d-ba03-8c4871e6d2c9"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "6201f142-4a24-5e80-a364-94dff6050a71"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "6201f142-4a24-5e80-a364-94dff6050a71"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "813dd6bf-43ee-55be-8c5a-20777bddfb8c"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "813dd6bf-43ee-55be-8c5a-20777bddfb8c"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "56cd9f39-5d54-5afb-b9f0-60adb99feb53"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "56cd9f39-5d54-5afb-b9f0-60adb99feb53"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "0c7b2220-6515-5063-bede-da68e39c8be3"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "0c7b2220-6515-5063-bede-da68e39c8be3"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "788c91b5-cbff-50e8-a04b-685c02f040be"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "788c91b5-cbff-50e8-a04b-685c02f040be"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "c5bf10af-467b-52bd-9360-6389a9a621b1"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "c5bf10af-467b-52bd-9360-6389a9a621b1"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "c288ecef-1499-5b91-b7ef-e211bb36dd26"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "c288ecef-1499-5b91-b7ef-e211bb36dd26"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "bcd679e7-2a70-5a04-966c-47427417c7ef"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "bcd679e7-2a70-5a04-966c-47427417c7ef"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "5d60aab3-d0c7-5c46-9520-a439a52d37de"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "5d60aab3-d0c7-5c46-9520-a439a52d37de"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "22beb90f-a524-5557-b651-6abec326416d"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "22beb90f-a524-5557-b651-6abec326416d"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "3ef4280f-0123-501a-bb43-12f27e563d67"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "3ef4280f-0123-501a-bb43-12f27e563d67"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "4fc8fec9-4959-504f-a269-bfc1a79e0dac"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "4fc8fec9-4959-504f-a269-bfc1a79e0dac"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "1f96f63c-79f5-5592-b217-8ae7497607df"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "1f96f63c-79f5-5592-b217-8ae7497607df"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "6b3ac260-0665-515a-8563-08435117e5c4"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "6b3ac260-0665-515a-8563-08435117e5c4"
-    },
-    {
-      "kind": "line",
-      "table": "line",
-      "target_id": "0366d339-f0cf-5420-a148-35f4be498794"
-    },
-    {
-      "kind": "line-fact",
-      "table": "line_fact",
-      "target_id": "0366d339-f0cf-5420-a148-35f4be498794"
+      "target_id": "e9aaddf4-f1d4-5360-8dd7-bc43e05d249b",
+      "order": 200
     },
     {
       "kind": "supplier-offer",
       "table": "supplier_offer",
-      "target_id": "911aefa6-8ac1-5d1b-8998-7a26a17e7c8a"
+      "target_id": "4e3e6033-d691-5a6b-83e8-d668bb77bec9",
+      "order": 300
     },
     {
       "kind": "supplier-order",
       "table": "supplier_order",
-      "target_id": "2e1ac4f0-ac99-54b4-a9f7-9605082da160"
+      "target_id": "e2ae2aa9-7d4d-52cc-8035-482678944900",
+      "order": 400
+    },
+    {
+      "kind": "batch",
+      "table": "batch",
+      "target_id": "3da4021b-71c7-573d-99b2-e0f1c7557818",
+      "order": 450
     },
     {
       "kind": "receipt",
       "table": "receipt",
-      "target_id": "f6c53919-d33f-5d82-88be-a7a128878369"
+      "target_id": "067b4776-842a-5f81-8347-1c89a0838b5f",
+      "order": 500
     },
     {
-      "kind": "shipment",
-      "table": "shipment",
-      "target_id": "2ecd90a8-dbdf-5146-bb5b-ffd687b28eb6"
+      "kind": "line",
+      "table": "line",
+      "target_id": "c5bf10af-467b-52bd-9360-6389a9a621b1",
+      "order": 600
+    },
+    {
+      "kind": "line",
+      "table": "line",
+      "target_id": "01348b7c-2868-5140-b5b3-0a5f2de1c3fc",
+      "order": 610
+    },
+    {
+      "kind": "line-fact",
+      "table": "line_fact",
+      "target_id": "c5bf10af-467b-52bd-9360-6389a9a621b1",
+      "order": 700
     },
     {
       "kind": "stock-move",
       "table": "stock_move",
-      "target_id": "happy::STEP-007:receipt"
+      "target_id": "2d7ee0c3-18d6-5095-82c0-f6f9ce1c13d7",
+      "order": 800
     },
     {
       "kind": "stock-move",
       "table": "stock_move",
-      "target_id": "happy::STEP-009:reserve"
-    },
-    {
-      "kind": "stock-move",
-      "table": "stock_move",
-      "target_id": "happy::STEP-013:expense"
-    },
-    {
-      "kind": "stock-move",
-      "table": "stock_move",
-      "target_id": "happy::STEP-017:write_off"
+      "target_id": "2bb77beb-6e50-5278-ac59-44e294d9a729",
+      "order": 810
     }
   ]
 }

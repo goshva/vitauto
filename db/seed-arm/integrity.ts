@@ -11,6 +11,7 @@ export interface ApplyStep {
   table: string;
   target_id: string;
   sql_text: string;
+  [extra: string]: unknown; // эталонный снимок: expected/expected_fact_source/expected_kind/expected_line_id (Stage B: полное сравнение значимых полей, классификация table+pk)
   expected_comment?: string;
   expected_status?: string;
   expected_process_id?: string;
@@ -26,17 +27,21 @@ export interface ApplyStep {
   expected_sale_price?: string;
   expected_sale_sum?: string;
   expected_customer_order_id?: string;
-  params?: Array<string | null>;
+  expected_fact_source?: Record<string, string>;
+  params?: Array<string | number | boolean | null>;
   content_hash?: string;
 }
 
 export interface ApplyPlan {
   target: { database: string; host: string; port: number };
   namespace: string;
+  scenario?: string;          // Stage B.10: явный выбор готового сценария (без него применение запрещено)
+  complete?: boolean;         // Stage B.9: неполный план не применяется
   checks: string[];
   catalog_reuse: Array<{ table: string; target_id: string; content_hash: string }>;
   steps: ApplyStep[];
-  counts: { catalog_reuse: number; demo_nomenclature: number; customer_orders: number; lines: number; line_facts: number; line_marks: number };
+  ledger?: unknown;           // эталонный снимок: счётчики сущностей + контроль 4.3 (для отчёта и пост-проверки)
+  counts: Record<string, number>;
   problems: string[];
 }
 

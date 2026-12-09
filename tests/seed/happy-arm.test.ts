@@ -10,7 +10,7 @@ import type { PresenceScan } from '../../db/seed-arm/types.ts';
 const ROOT = process.cwd().endsWith('vitauto') ? process.cwd() : resolve(process.cwd(), 'vitauto');
 const NODES_SQL = resolve(ROOT, 'db/seed/nodes.sql');
 const nodesText = () => readFileSync(NODES_SQL, 'utf8');
-const fakeScan = (over?: Partial<PresenceScan>): PresenceScan => ({ linePresent: new Set(), lineSame: new Set(), orderPresent: new Set(), orderSame: new Set(), factPresent: new Set(), factSame: new Set(), markPresent: new Set(), nomenclaturePresent: new Set(), nomenclatureSame: new Set(), skipIdentical: new Set(), conflicts: new Set(), conflictPartial: new Set(), ...over });
+const fakeScan = (over?: Partial<PresenceScan>): PresenceScan => ({ linePresent: new Set(), lineSame: new Set(), orderPresent: new Set(), orderSame: new Set(), factPresent: new Set(), factSame: new Set(), markPresent: new Set(), nomenclaturePresent: new Set(), nomenclatureSame: new Set(), skipIdentical: new Set(), conflicts: new Set(), conflictPartial: new Set(), tablePresent: new Map(), tableSame: new Map(), ...over });
 
 describe('R7.2-C1 happy процесс (чистые проверки)', () => {
   test('H01: 17 шагов; план без проблем полноты; счётчики плана', () => {

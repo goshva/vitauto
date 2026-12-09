@@ -39,3 +39,12 @@ backups/
 
 # Снимки экранов для проверки глазами: рабочий материал, не результат.
 e2e-shots/
+
+# Временные логи прогонов и patch-скрипты этапа R7.2-C1: в историю не входят (git rm в коммите).
+bun*.txt
+dry-h.txt
+scripts/fix-h08.cjs
+scripts/patch-s3.cjs
+scripts/patch-s7.cjs
+tools/canon-arm-audit/patch-supply3.ts
+tools/canon-arm-audit/patch-supply4.ts
