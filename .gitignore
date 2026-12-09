@@ -1,7 +1,7 @@
 node_modules/
 .env
 .env.local
-
+autocommit.sh
 # артефакты Playwright
 # состояние входа: кука сессии, к репозиторию отношения не имеет
 e2e/.auth/
