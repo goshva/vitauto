@@ -1,0 +1,10 @@
+﻿bun test v1.4.4 (38afee6c8)
+bun.cmd : 
+строка:1 знак:129
++ ... ew($false); & "C:\Users\User02\AppData\Roaming\npm\bun.cmd" test test ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+tests\seed\happy-arm.test.ts:
+seed-arm: gate: BLOCKED: DATABASE_URL не задан (неявного fallback нет; кред выдаёт владелец, пароль не попадает в код/чат/лог)

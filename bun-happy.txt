@@ -1,0 +1,4 @@
+bun test v1.4.4 (38afee6c8)
+
+tests\seed\happy-arm.test.ts:
+seed-arm: gate: BLOCKED: DATABASE_URL не задан (неявного fallback нет; кред выдаёт владелец, пароль не попадает в код/чат/лог)

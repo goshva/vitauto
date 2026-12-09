@@ -1,0 +1,14 @@
+﻿bun.cmd : $ bun run db/seed-arm.ts --dry-run --dry-run "--process=happy"
+строка:1 знак:129
++ ... ew($false); & "C:\Users\User02\AppData\Roaming\npm\bun.cmd" run db:se ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ bun run db/se...-process=happy":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+seed-arm happy: процесс happy: 17 шагов / 18 строк-проверок; документов 4, движений склада 4; номенклатура изолирована по сценарию; дедуп ключ таблица:pk
+seed-arm: реестр: процессов 12, шагов 131, строк 142 (primary 131, additional 11); процесс happy: line-строк в плане 18
+seed-arm: уникальность source_line_id 142/142, target_line_id 142/142; заказы-родители: совпадают; line_fact: совпадают; статусы: зафиксированы расхождения (1); операции: sale
+seed-arm: категории сидов: catalogs=0 customer_orders=191 lines=202 facts=202 nomenclature=0 documents=60 stock_moves=0 linked=79; файлов 18
+seed-arm: план применения: 62 шагов () — процесс happy, повторное использование справочников 0
+seed-arm: проблемы: 0
+seed-arm: реестр записан reports/canon-arm-seed/19-fixture-registry.json; план процесса happy — 20-fixture-apply-plan.json (без SQL-текста вставок, без кред)
