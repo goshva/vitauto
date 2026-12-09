@@ -20,6 +20,8 @@
     "db:verify": "bun run scripts/db-verify.ts",
     "db:seed": "bun run db/seed.ts",
     "db:seed:all": "bun run db/seed.ts --all",
+    "db:seed:arm": "bun run db/seed-arm.ts --dry-run",
+    "db:seed:arm:run": "bun run db/seed-arm.ts --run",
     "db:reset": "bun run db/reset.ts",
     "db:generate": "drizzle-kit generate",
     "verify:architecture": "bun run scripts/arch.ts",

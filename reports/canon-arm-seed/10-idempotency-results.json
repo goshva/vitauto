@@ -1,0 +1,5 @@
+{"артефакт":"10 — идемпотентность повторных запусков (Этап 5.5/8 SEED-12)",
+ "pure_code":["команда: INSERT ... ON CONFLICT DO NOTHING по namespace DEMO| (db/seed-arm.ts) — повтор не дублирует","dry-run не меняет БД (только чтение count при живом env)","текст команды не содержит TRUNCATE/DROP DATABASE/DROP SCHEMA/массового DELETE строк/вызовов clearTransactions из seed.ts/команд db:reset db:seed:all (тест исполняемых строк файла — 6/0, Этап D)","транзакция begin/commit + catch→rollback"],
+ "unit_proof":"tests/seed/seed-arm.test.ts: 6/0 (exit 0): модель 12/131, gate exact-наименование +5.3 отклон, идемпотентность/сохранение/аргументы/артефакты 01-03",
+ "live_owner":["SEED-12 повторный запуск не создаёт дубликаты (БД)","SEED-15 dry-run ни одного изменённого объекта/строки (БД) — BLOCKED владелец (кред); не заменено статикой"],
+ "note":"идемпотентность ДИЗАЙН + чистый путь подтверждены; исполнение — владелец"}

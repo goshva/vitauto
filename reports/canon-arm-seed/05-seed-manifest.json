@@ -1,0 +1,11 @@
+{"артефакт":"05 — манифест seed (Этап 5/10)",
+ "origin": "db/process-map.json (12 сценариев/131 шаг — измерено), spec/canon/columns.json (58) + src/domain/canon-columns.ts (реестр единственный источник), db/seed/* существующие механизмы",
+ "plan":{"command":"bun run db:seed:arm (--dry-run по умолчанию; --run применяет после gate)","dry_run_changes_db":false,"gate":"armTargetAuthorized: exact ui02_final_ui02r1, 127.0.0.1, 55432; отклон 5433/vitauto_acceptance_1019/vitauto_proto/postgres/неподтверждённые; DATABASE_URL обязателен, пароля нет нигде",
+   "counts":{"processes":12,"steps":131,"rows_planned":131,"extra_rows_planned":0,"documents_planned":0,"stock_moves_planned":0,"reference_records_planned":0,"existing_demo_rows":"живой env (владелец)","potential_conflicts":"живой env (владелец)"},
+   "marker":"DEMO|<process_id>|STEP-<nnn>|<node_id>|<титул шага>","namespace":"DEMO|",
+   "idempotent":true,"reset_forbidden":["TRUNCATE","DROP DATABASE","DROP SCHEMA","массовый DELETE существующих строк","вызов clearTransactions из db/seed.ts отсутствует","сценарии сброса db:reset/db:seed:all отсутствуют в файле"],
+   "transactional":"begin; ... commit; catch→rollback",
+   "address_only":"INSERT только namespace DEMO|, ON CONFLICT DO NOTHING; никаких TRUNCATE/DELETE существующих строк",
+   "synthetic_only":"фиксированные вымышленные литералы; namespace DEMO|; случайного генератора нет; реальных ФИО/телефонов/VIN/ГРЗ нет (08, 14)"},
+ "runtime":{"owner":"владелец после креда (12: минимальная команда)","seed_tests_pure":"6/0 (tests/seed/seed-arm.test.ts) typecheck 0","live_seed_tests":"BLOCKED владелец (SEED-01..20 не заменяются статикой — 8)","screenshots":"нет — не фабрикованы","measured_gate_now":"--dry-run exit 0, gate BLOCKED:DATABASE_URL не задан (без веса)"},
+ "relation":{"commit":"отдельный коммит Этапа 11: feat: add full canonical ARM process-step demonstration seed","not_included":["dist/","node_modules/","secrets","PGDATA","дампы","реальные персональные данные"],"canon_untouched_src_domain":"git diff --name-only da1da979 HEAD -- src/domain пуст (измерено ранее, R5 H)","migrations_untouched":true,"push":false}}

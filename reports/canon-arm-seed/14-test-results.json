@@ -1,0 +1,9 @@
+{"артефакт":"14 — результаты тестов (факт, измерено; Этап D/11)",
+ "typecheck":0,"lint":0,"build":0,
+ "tests":{"canon-arm (штатный + R5 учёт)":"exit 0","lines/query-param-consistency (R6 репро)":"exit 0 (55; падением исходной реплики 2v1, фикс 2v2, матрица 72×0)","seed-arm pure (Э5/5.4/5.5)":"6 pass / 0 fail / exit 0","естественные + jobs/ws/canon-arm/lines/canon (полный пакет, 15 файлов)":"176 run; FAIL только 3 предсуществующих baseline provenance (A3-лог отсутствует — baseline-fact; файлы задачи НЕ изменялись: tests/canon diff пуст в R6/R7)"],
+ "preexisting_baseline_fails":3,
+ "r7_new_fails":0,
+ "gate_c_route_suite":"маршрутные 7 БД-gated BLOCKED (env-креда нет) — bun exit не 1 от них (ранний return маркера); 0 PASS фабриковано",
+ "freeze_canon":"src/domain/ не изменён R7 (git diff --name-only de1d979 HEAD -- src/domain пуст по измерению R6)",
+ "migrations":"не изменены",
+ "no_secrets_dist":"артефакт 15 перечисление; dist не в индексе (git status только?? dist/)","runtime":"не объявлен без живого исполнения (Этапы D/E)"}

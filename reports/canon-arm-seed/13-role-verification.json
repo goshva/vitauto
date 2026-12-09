@@ -1,0 +1,9 @@
+{"артефакт":"13 — роли (Этап 7; приоритет админ)",
+ "app_login_roles_from_fixtures":"admin, manager, storekeeper, mechanic, municipality (5 — фактические учётные записи seed/templates/users.sql; новых ролей не создаём)",
+ "process_roles_from_map":"admin, chief_mechanic, client, manager, storekeeper, supplier (6 — контекст шагов в process-map; не роли входа)",
+ "pure_code":["58 заголовков одинаковы для всех ролей (канон единственный источник данных; роли меняют видимость ЗНАЧЕНИЙ, не состав колонок) — costVisible(storekeeper/mechanic)=false admin/manager=true (07 R5 pure), stripRestrictedRow JSON/HTML без cost (08 R5)",
+   "доступные действия/ограничения редактирования: gate пути (login route); Маршрут check → владелец"],
+ "live_owner_all_roles":["админ: DOM 58 на /lines (sales/purchases) + все шаги фильтры (BLOCKED кред)",
+   "каждая роль: 58 заголовков, разрешённые значения, отсутствие закрытых фин-данных в HTML/JSON/HTMX/data-атрибутах, корректные действия/ограничения редактирования (SEED-19) — BLOCKED владелец"],
+ "new_roles_created":0,
+ "note":"проверка ролей на живом АРМ = владелец; здесь чисто исполняемые инварианты видимости; 05-armor 07/08 — доказательство каналов, НЕ живой DOM (не фабрикован)"}

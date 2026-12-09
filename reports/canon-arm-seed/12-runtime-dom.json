@@ -1,0 +1,8 @@
+{"артефакт":"12 — runtime DOM (Этап 6): честный статус",
+ "status":"NOT_RUN_OWNER (этот хост: 55432 OPEN SCRAM без DATABASE_URL; кред от владельца, пароль не угадывается/в чат не выводится — Этап 5.3)",
+ "port":"18194 свободен (CLOSED) — можно стартовать после DATABASE_URL",
+ "checks":["RUNTIME_COLUMNS=58 / UNIQUE=58 / ORDER=true / TITLES=true / POPULATED_ROWS>0 — владелец после живой /lines (DOM-путь: канон-рендер 58 th на маршруте доказан кодом + pure 03 R4; ЛИВОЙ DOM — владелец, скриншоты настоящие, каталог screenshots пуст — не фабрикованы)",
+   "/lines /lines?view=sales /lines?view=purchases фильтры по шагам/статусам, пагинация, HTMX, горизонтальный скролл, длинные значения, пустое/ноль/ограниченное — владелец",
+   "«лимит строк не позволяет увидеть набор → пагинация/фильтры, НЕ увеличивать лимит произвольно (оценка производительности)» — владелец"],
+ "minimal_owner_command":["$env:DATABASE_URL='...' (127.0.0.1:55432/ui02... локально, без печати)","bun run db:seed:arm --dry-run  # gate 5.3; exit/модель/мир a","bun run db:seed:arm --run    # адресно DEMO|, транзакция (после ALLOWED)","PORT=18194 bun run src/server.ts / вход admin / /lines + /lines?view=sales + /lines?view=purchases","скриншоты → reports/canon-arm-seed/screenshots/ (браузер, реальные)"],
+ "not_fabricated":[]}"
