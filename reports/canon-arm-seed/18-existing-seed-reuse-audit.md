@@ -1,4 +1,4 @@
-# Реестр переиспользования существующих процессных сидов (R7.2-A)
+﻿# Реестр переиспользования существующих процессных сидов (R7.2-A)
 
 Цель: для каждого шага карты процессов (db/process-map.json — 12 сценариев, 131 шаг) указать существующий seed-файл, существующий идентификатор строки, связанные документы, складские движения, возможность безопасного переиспользования и отсутствующие данные. Отсутствие реализации не подменяется статусом NOT_APPLICABLE — оно перечисляется явно в колонке «отсутствующие данные».
 
@@ -239,3 +239,13 @@ PROCESS_STEPS_MISSING: 0 отсутствующих строк/файлов на
 BLOCKERS: 5 (см. §5)
 
 Коммит: fix: recover seed plan compilation and audit existing process fixtures (один локальный коммит поверх a72a5c2, история не переписана).
+
+## 7. Исправление реестра по фактическим строкам nodes.sql (R7.2-B GATE 1)
+
+Черновой вариант этого отчёта выводил привязку row_id из предположения «сквозной номер 5001..5131». Независимый аудит показал расхождение (stock::STEP-001 → 5018, mixed_order::STEP-001 → 5029, delivery_split::STEP-001 → 5047, virtual_buy::STEP-001 → 5063, defect → 5068, cancel_supplier → 5077, return → 5086, return_mgr → 5092, return_internal → 5096, car_repair_in → 5105, repair_stock → 5122). Диапазонная эвристика НЕ используется: единственные фактические соответствия извлечены напрямую из db/seed/nodes.sql (разбор строк `insert into line` / `customer_order` / `line_fact` / `line_mark`, включая 11 вторых узлов: happy:17 M15/K7, stock:11 M15/K7, mixed_order:18 M15/K7, delivery_split:8 M17/K9, delivery_split:16 M15/K7, defect:3 M9/K8, defect:9 M15/K7, return_mgr:4 M15/K7, return_internal:9 M15/K7, car_repair_in:16 G4/G5, repair_stock:9 G4/G5).
+
+Машиночитаемый реестр: reports/canon-arm-seed/19-fixture-registry.json (12 процессов, 131 уникальный шаг, 142 строки = 131 primary + 11 additional; уникальность source_line_id 142/142, target_line_id 142/142; заказы-родители совпадают; line_fact совпадают; операции все `sale`; статусы — паритет с process-map за исключением 4 строк двухузловых шагов car_repair_in::16 / repair_stock::9, где per-node статус строки в источнике `assembly` отличается от канона шага сценария — зафиксировано в status_mismatches явно, NOT_APPLICABLE не используется).
+
+План применения без записи в БД: reports/canon-arm-seed/20-fixture-apply-plan.json (416 шагов: demo_nomenclature 1, customer_orders 131, lines 142, line_facts 142, line_marks 0 — line_mark в nodes.sql отсутствует и не переносится как отсутствующие данные; 47 stock_move снимков/витрины — будущий этап R7.2-C, явно как отсутствующие данные; ON CONFLICT только DO NOTHING + предварительное сравнение содержимого; TRUNCATE/DROP/DELETE отсутствуют). Преобразование id: RFC-4122 v5 UUID (детерминированные, namespace vitauto), строка DEMO| — только в текстовых полях (имя изолированной номенклатуры), никогда в значении UUID.
+
+R7.2-B GATE 1: REGISTRY_CORRECTED: yes. PASS не объявляется при наличии неоднозначных привязок: неоднозначностей нет (142/142 уникальных, пересечений пространств нет, дубликатов target в плане нет); 4 статусных расхождения двухузловых шагов зафиксированы явно (не маскируются).

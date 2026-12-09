@@ -1,0 +1,111 @@
+// Транзакционное применение (GATE 5/6/7). Один выделенный клиент: BEGIN → проверки (идентичность
+// кластера/схемы, конфликт содержимого каталогов) → INSERT (только ON CONFLICT DO NOTHING) → проверка
+// результата → COMMIT. Ошибка/конфликт → ROLLBACK тем же клиентом, ненулевой exit, данные не тронуты.
+// Деструктивных операторов нет: TRUNCATE/DROP/DELETE по существующим данным отсутствуют; ON CONFLICT только DO NOTHING.
+
+import type { ApplyPlan, ApplyStep } from './integrity.ts';
+import type { ClientLike, PresenceScan } from './types.ts';
+import type { FixtureRegistry } from './registry.ts';
+import { checkSchema, checkIdentity, checkCatalogReuse } from './target-check.ts';
+
+export type { PresenceScan } from './types.ts';
+
+export interface ApplyResult { exitCode: number; applied: boolean; problems: string[] }
+
+export function presenceScan(): PresenceScan {
+  return { linePresent: new Set(), lineSame: new Set(), orderPresent: new Set(), factPresent: new Set(), markPresent: new Set(), nomenclaturePresent: new Set(), nomenclatureSame: new Set(), skipIdentical: new Set(), conflicts: new Set(), conflictPartial: new Set() };
+}
+
+async function idSet(client: ClientLike, table: string, ids: string[]): Promise<Set<string>> {
+  const csv = ids.map((id: string) => `'${id}'`).join(',');
+  const q = await client.query(`select id from ${table} where id in (${csv})`);
+  return new Set<string>((q.rows ?? []).map((r: Record<string, unknown>) => String(r.id)));
+}
+
+export async function scanPresence(client: ClientLike, plan: ApplyPlan): Promise<PresenceScan> {
+  const scan = presenceScan();
+  const lineIds = plan.steps.filter((s: ApplyStep) => s.kind === 'line').map((s: ApplyStep) => s.target_id);
+  const nomenclatureIds = plan.steps.filter((s: ApplyStep) => s.kind === 'demo-nomenclature').map((s: ApplyStep) => s.target_id);
+  const lineQuery = await client.query(`select id, comment, status, process_id, process_step from line where id in (${lineIds.map((id: string) => `'${id}'`).join(',')})`);
+  for (const r of (lineQuery.rows ?? []) as Array<Record<string, unknown>>) {
+    const id = String(r.id);
+    const rec = plan.steps.find((s: ApplyStep) => s.kind === 'line' && s.target_id === id);
+    scan.linePresent.add(id);
+    if (rec && String(r.comment) === (rec.expected_comment ?? '') && String(r.status) === (rec.expected_status ?? '') && String(r.process_id) === (rec.expected_process_id ?? '') && String(r.process_step) === String(rec.expected_process_step ?? 0)) scan.lineSame.add(id);
+  }
+  const nomenclatureQuery = await client.query(`select id, name from nomenclature where id in (${nomenclatureIds.map((id: string) => `'${id}'`).join(',')})`);
+  for (const r of (nomenclatureQuery.rows ?? []) as Array<Record<string, unknown>>) {
+    const id = String(r.id);
+    scan.nomenclaturePresent.add(id);
+    if (String(r.name).startsWith('DEMO|')) scan.nomenclatureSame.add(id);
+  }
+  scan.orderPresent = await idSet(client, 'customer_order', plan.steps.filter((s: ApplyStep) => s.kind === 'customer-order').map((s: ApplyStep) => s.target_id));
+  scan.factPresent = await idSet(client, 'line_fact', plan.steps.filter((s: ApplyStep) => s.kind === 'line-fact').map((s: ApplyStep) => s.target_id));
+  scan.markPresent = await idSet(client, 'line_mark', plan.steps.filter((s: ApplyStep) => s.kind === 'line-mark').map((s: ApplyStep) => s.target_id));
+  return scan;
+}
+
+export function classifyLineStep(rec: { target_line_id: string; target_fact_id: string }, scan: PresenceScan): 'absent' | 'skip_identical' | 'conflict' | 'conflict_partial' {
+  if (!scan.linePresent.has(rec.target_line_id)) return 'absent';
+  if (!scan.lineSame.has(rec.target_line_id)) return 'conflict';
+  if (!scan.factPresent.has(rec.target_fact_id) || !scan.markPresent.has(rec.target_line_id)) return 'conflict_partial';
+  return 'skip_identical';
+}
+
+export function classifyPlan(plan: ApplyPlan, scan: PresenceScan, registry: FixtureRegistry): { classification: Record<string, string>; problems: string[] } {
+  const classification: Record<string, string> = {};
+  const problems: string[] = [];
+  for (const rec of registry.records) {
+    const c = classifyLineStep(rec, scan);
+    classification[rec.target_line_id] = c;
+    if (c === 'conflict') problems.push(`строка ${rec.target_line_id} (${rec.step_id}) существует и отличается — перезапись запрещена`);
+    if (c === 'conflict_partial') problems.push(`частично сформированный сценарий ${rec.step_id}: строка совпадает, line_fact/line_mark отсутствуют — автоматически не достраиваем`);
+  }
+  for (const step of plan.steps) {
+    if (step.kind === 'catalog-reuse') continue;
+    if (step.kind === 'demo-nomenclature') {
+      classification[step.target_id] = scan.nomenclaturePresent.has(step.target_id) ? (scan.nomenclatureSame.has(step.target_id) ? 'skip_identical' : 'conflict') : 'absent';
+      if (classification[step.target_id] === 'conflict') problems.push(`демo-номенклатура ${step.target_id} существует с содержимым без маркера DEMO| — конфликт`);
+    } else if (step.kind === 'customer-order') classification[step.target_id] = scan.orderPresent.has(step.target_id) ? 'skip_identical' : 'absent';
+    else if (step.kind === 'line-fact') classification[step.target_id] = scan.factPresent.has(step.target_id) ? 'skip_identical' : 'absent';
+    else if (step.kind === 'line-mark') classification[step.target_id] = scan.markPresent.has(step.target_id) ? 'skip_identical' : 'absent';
+    else classification[step.target_id] = scan.linePresent.has(step.target_id) ? (scan.lineSame.has(step.target_id) ? 'skip_identical' : 'conflict') : 'absent';
+  }
+  return { classification, problems };
+}
+
+export async function runFixtureApply(client: ClientLike, plan: ApplyPlan, registry: FixtureRegistry): Promise<ApplyResult> {
+  const problems: string[] = [];
+  try {
+    await client.query('begin');
+    problems.push(...await checkIdentity(client));
+    problems.push(...await checkSchema(client));
+    problems.push(...await checkCatalogReuse(client, plan.catalog_reuse));
+    if (problems.length) { await client.query('rollback'); return { exitCode: 2, applied: false, problems }; }
+
+    const scan = await scanPresence(client, plan);
+    const { classification, problems: clsProblems } = classifyPlan(plan, scan, registry);
+    problems.push(...clsProblems);
+    const conflictCount = Object.values(classification).filter((c: string) => c === 'conflict' || c === 'conflict_partial').length;
+    if (conflictCount > 0 || problems.length) { await client.query('rollback'); return { exitCode: 2, applied: false, problems }; }
+
+    const toInsert = plan.steps.filter((s: ApplyStep) => s.kind !== 'catalog-reuse' && classification[s.target_id] === 'absent');
+    if (toInsert.length > 0) {
+      try { await client.query(toInsert.map((s: ApplyStep) => s.sql_text).join('\n')); }
+      catch (e) {
+        await client.query('rollback').catch(() => {});
+        return { exitCode: 4, applied: false, problems: [...problems, `ошибка применения: ${String(e)}`] };
+      }
+    }
+
+    const after = await client.query(`select count(*)::text as n from line where id in (${plan.steps.filter((s: ApplyStep) => s.kind === 'line').map((s: ApplyStep) => `'${s.target_id}'`).join(',')})`);
+    const lineCount = Number((after.rows?.[0] as Record<string, unknown> | undefined)?.n ?? 0);
+    if (lineCount !== plan.counts.lines) { await client.query('rollback'); return { exitCode: 4, applied: false, problems: [...problems, `проверка после вставки: строк line ${lineCount} из ${plan.counts.lines}`] }; }
+
+    await client.query('commit');
+    return { exitCode: 0, applied: true, problems: [] };
+  } catch (e) {
+    await client.query('rollback').catch(() => {});
+    return { exitCode: 4, applied: false, problems: [...problems, `транзакционная ошибка: ${String(e)}`] };
+  }
+}
