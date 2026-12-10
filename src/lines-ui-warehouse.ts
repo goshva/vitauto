@@ -1,7 +1,8 @@
-import { Hono } from 'hono';
-import { roleOf } from './auth.ts';
+﻿import { Hono } from 'hono';
+import { roleOf, userIdOf } from './auth.ts';
+import { actorOfId } from './selection.ts';
 import { pool } from './db.ts';
-import { linesPanel } from './lines-ui.ts';
+import { linesPanel, filtersOfBody } from './lines-ui.ts';
 import { esc } from './views/html.ts';
 
 // Складские действия АРМ: размещение в ячейку (K2) и перемещение между зонами.
@@ -37,7 +38,7 @@ linesUiWarehouse.post('/ui/lines/zone', async (c) => {
   );
   if (zone.rowCount === 0) {
     return c.html(
-      (await linesPanel(op, {}, roleOf(c))).replace(
+      (await linesPanel(op, filtersOfBody(form as Record<string, unknown>), roleOf(c), actorOfId(userIdOf(c)))).replace(
         '<div id="actions"',
         '<p class="hint-partial" data-testid="zone-error">Зона не найдена</p><div id="actions"',
       ),
@@ -61,7 +62,7 @@ linesUiWarehouse.post('/ui/lines/zone', async (c) => {
     await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
   }
 
-  return c.html(await linesPanel(op, {}, roleOf(c)));
+  return c.html(await linesPanel(op, filtersOfBody(form as Record<string, unknown>), roleOf(c), actorOfId(userIdOf(c))));
 });
 
 linesUiWarehouse.post('/ui/lines/cell', async (c) => {
@@ -78,7 +79,7 @@ linesUiWarehouse.post('/ui/lines/cell', async (c) => {
     // Причину показываем рядом с панелью, а не молча ничего не делаем.
     const why = cell.rowCount === 0 ? 'Ячейка не найдена' : `Ячейка ${cell.rows[0]!.code} заблокирована`;
     return c.html(
-      (await linesPanel(op, {}, roleOf(c))).replace(
+      (await linesPanel(op, filtersOfBody(form as Record<string, unknown>), roleOf(c), actorOfId(userIdOf(c)))).replace(
         '<div id="actions"',
         `<p class="hint-partial" data-testid="cell-error">${esc(why)}</p><div id="actions"`,
       ),
@@ -93,5 +94,5 @@ linesUiWarehouse.post('/ui/lines/cell', async (c) => {
     await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
   }
 
-  return c.html(await linesPanel(op, {}, roleOf(c)));
+  return c.html(await linesPanel(op, filtersOfBody(form as Record<string, unknown>), roleOf(c), actorOfId(userIdOf(c))));
 });

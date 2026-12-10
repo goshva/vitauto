@@ -1,0 +1,25 @@
+{
+  "task": "ADMIN-UX-00/01",
+  "phase": "A2 — реестр маршрутов (факт по HEAD a6be881; неисполнявшиеся в этом ходе помечены)",
+  "sources": ["src/server.ts:75-120", "src/lines-ui.ts:113-192", "src/lines-ui-actions.ts:30-160", "src/lines-ui-warehouse.ts:30-90", "src/lines.ts", "src/routes.ts:93"],
+  "screen": [
+    { "method": "GET", "route": "/lines", "handler": "server.ts linesPage (wantsHtml) -> src/lines-ui.linesPage", "delivers": "HTML экран + роли/фильтры из query", "proven": "прочитано server.ts:77-83 + lines-ui.ts:94-102" },
+    { "method": "GET", "route": "/ui/lines/panel", "handler": "lines-ui.ts:113 linesPanel(op, filtersOf(query), roleOf(c))", "delivers": "фрагмент #lines-panel (панель действий + отбор + таблица 58), hx-swap=outerHTML", "proven": "прочитано" },
+    { "method": "POST", "route": "/ui/lines/:id/toggle", "handler": "lines-ui.ts:119", "auth": "roleOf(c)", "authServerSide": true, "marking": "line_mark flip (insert on conflict marked=not marked)", "rowsAffectedCheck": "404 если строка не найдена/удалена (line not deleted)", "redraw": "linesPanel(op, {}, role) — фильтры сбрасываются", "proven": "прочитано" },
+    { "method": "POST", "route": "/ui/lines/unmark", "handler": "lines-ui.ts:139", "effect": "update line_mark set marked=false where marked (ГЛОБАЛЬНО, без user scope)", "redraw": "linesPanel(op, {}, role)", "proven": "прочитано" },
+    { "method": "POST", "route": "/ui/lines/step", "handler": "lines-ui.ts:150", "delegates": "app.request('/lines/step', POST, sessionHeaders)", "ignoresApiResponse": true, "alwaysRedrawsAsSuccess": true, "proven": "прочитано:156-162 — результат app.request не используется" },
+    { "method": "POST", "route": "/ui/lines/transition", "handler": "lines-ui.ts:176", "delegates": "app.request('/lines/transition', POST, sessionHeaders)", "ignoresApiResponse": true, "alwaysRedrawsAsSuccess": true, "proven": "прочитано" },
+    { "method": "POST", "route": "/ui/lines/job", "handler": "lines-ui-actions.ts:30", "proven": "маршрут прочитан (детали цепочки в 04)" },
+    { "method": "POST", "route": "/ui/lines/supply", "handler": "lines-ui-actions.ts:70", "proven": "маршрут прочитан" },
+    { "method": "POST", "route": "/ui/lines/import", "handler": "lines-ui-actions.ts:99", "proven": "маршрут прочитан" },
+    { "method": "POST", "route": "/ui/lines/zone", "handler": "lines-ui-warehouse.ts:30", "proven": "маршрут прочитан" },
+    { "method": "POST", "route": "/ui/lines/cell", "handler": "lines-ui-warehouse.ts:67", "proven": "маршрут прочитан" },
+    { "method": "POST", "route": "/ui/lines/:id/offer", "handler": "lines-ui-actions.ts:149", "delegates": "app.request('/lines/:id/supply-option')", "ignoresApiResponse": true, "proven": "прочитано" },
+    { "method": "POST", "route": "/lines/step", "handler": "src/lines.ts JSON-версия (API)", "proven": "существует (экран делегирует; историческая R5 документация + комментарий lines-ui.ts:17)", "note": "прямой список app.post в lines.ts данным grep не выведен (многострочные регистрации) — маршрут подтверждается комментарием кода и app.request('/lines/step') внутренним вызовом" },
+    { "method": "POST", "route": "/lines/transition", "handler": "src/lines.ts JSON-версия (API)", "proven": "экран делегирует app.request('/lines/transition') — факт существования цепочки" }
+  ],
+  "inventoryCompleteness": "граничный набор из задания D1 уточнён по фактическому коду: отсутствуют /ui/lines/mark-all (нет массового выбора «все видимые»), /ui/lines/selection-count (нет отдельного счётчика — счётчик внутри actionsPanel, data-testid=mark-count), /ui/lines/hidden-selected (нет раскрытия скрытого выбора). Это НЕ «пропущенные маршруты API», а отсутствующие возможности UI — сам факт фиксируется для C3/C4.",
+  "authNotes": "внутренние вызовы передают cookie сессии (sessionHeaders src/internal-call.ts:12-22) — 401 по причине потери куки НЕ воспроизводится; но статус/тело ответа игнорируются (P05). roleOf берёт роль из сессии.",
+  "aclServerSide": "политика effectiveCell серверная (src/domain/cell-policy.ts), canon-lines рендер не отдаёт закрытые значения (RESTRICTED → «закрыто», без data-value) — H.6 соблюдён статически; ПОЛНАЯ матрица 406×15 (spec/canon/acl-matrix.json) — источник масок, канон-политика приложения использует role_rules из columns.json (admin полная маска).",
+  "notRunningThisTurn": "живые прогоны каждого маршрута (браузер+БД) — Gate A1 BLOCKED_ENV; реестр статический по коду HEAD"
+}

@@ -14,27 +14,31 @@ export const LIST_SQL = `
          v."nomenclatureArticle", v."clientOrderNumber",
          v."quantity", v."stockQty", v."reserveQty", v."customer", v."salePrice", v."saleSum",
          v."comment", v."urgency",
+         -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
+         -- бизнес-отметка (line_mark.marked — семантику не трогаем). Два сеанса не смешиваются.
+         coalesce((select ls.line_id from line_selection ls
+                   where ls.line_id = v."id" and ls.actor_id = $ACTOR), false) as "actorMarked",
          -- Варианты поставки (ФТ v2 п. 12): поле выбора — В САМОЙ СТРОКЕ, как и
          -- требует ФТ, а не за кнопкой «показать варианты».
          --
          -- Связь идёт через таблицу line: в представлении нет nomenclature_id, а
          -- пересобирать его ради одного поля — дороже, чем один подзапрос.
          (select json_agg(json_build_object(
-                   'id', o.id, 'supplier', cp.name, 'price', o.price::text,
-                   'days', o.delivery_days)
-                 order by o.delivery_days nulls last, o.price)
-            from supplier_offer o
-            join counterparty cp on cp.id = o.supplier_id and cp.deleted_at is null
-           where o.deleted_at is null
-             and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
-         (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
-           where l.id = v."id" and not l.deleted) as "chosenOffer"
-    from line_view v
-   %WHERE%
-   -- Порядок задаётся номером строки, а НЕ срочностью: срочность — только метка
-   -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.
-   order by v."order"
-   limit %LIMIT%`;
+                    'id', o.id, 'supplier', cp.name, 'price', o.price::text,
+                    'days', o.delivery_days)
+                  order by o.delivery_days nulls last, o.price)
+             from supplier_offer o
+             join counterparty cp on cp.id = o.supplier_id and cp.deleted_at is null
+            where o.deleted_at is null
+              and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
+          (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
+            where l.id = v."id" and not l.deleted) as "chosenOffer"
+     from line_view v
+    %WHERE%
+    -- Порядок задаётся номером строки, а НЕ срочностью: срочность — только метка
+    -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.
+    order by v."order"
+    limit %LIMIT%`;
 
 /**
  * Строки списка с отбором по каждому полю (ФТ v2 п. 14).
@@ -53,16 +57,17 @@ export const LIST_SQL = `
 // prepared statement requires N». Возвращаемое значение помощника проверяется
 // тестом tests/lines/query-param-consistency (матрица ветвей + падающая реплика
 // исходной версии).
-export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100): { sql: string; params: unknown[] } {
+export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null): { sql: string; params: unknown[] } {
   const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
   const { where, params } = buildFilter(all);
   params.push(limit);
-  const sql = LIST_SQL.replace('%WHERE%', where).replace('%LIMIT%', `$${params.length}`);
-  return { sql, params };
+  const actorSql = actorId != null ? `$${params.length + 1}` : 'null';
+  const sql = LIST_SQL.replace('%WHERE%', where).replace('%LIMIT%', `$${params.length}`).replace('$ACTOR', actorSql);
+  return { sql, params: actorId != null ? [actorId, ...params] : [null, ...params] };
 }
 
-export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100): Promise<Record<string, unknown>[]> {
-  const { sql, params } = composeListQuery(operation, filters, limit);
+export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null): Promise<Record<string, unknown>[]> {
+  const { sql, params } = composeListQuery(operation, filters, limit, actorId);
   const r = await pool.query<Record<string, unknown>>(sql, params);
   return r.rows;
 }
@@ -71,8 +76,9 @@ export async function loadRows(
   operation: string,
   filters: FilterValues = {},
   limit = 100,
+  actorId?: string | null,
 ): Promise<Row[]> {
-  const { sql, params } = composeListQuery(operation, filters, limit);
+  const { sql, params } = composeListQuery(operation, filters, limit, actorId);
   const r = await pool.query<Row>(sql, params);
   return r.rows;
 }

@@ -77,13 +77,19 @@ for (const proc of scenarios) {
         + `шаг ${st.n}, узел ${node}`;
 
       if (k === 0) {
+        // C1: итог заказа согласован со строками: Σ (sale_price × quantity). У строк узла
+        // цена 1200 и количество 1 → total = 1200 × узлов в шаге (один заказ на шаг).
+        // Нулевой итог «визуального набора» больше не нулевой — приёмка финансов не
+        // спотыкается о total=0 при sale_price>0; изоляция набора (ПРОВ- префикс,
+        // отдельный ключ --nodes, удаляется только по префиксу) доказана в 10-data-preservation.
+        const stepTotal = 1200 * st.nodes.length;
         orders.push(
           `insert into customer_order (id, number, date, operation, counterparty_id,`
           + ` contract_id, organization_id, total, status)`
           + ` values ('${orderId}', 'ПРОВ-${processId}-${st.n}', current_date, 'sale',`
           + ` '66666666-6666-6666-6666-666666666601',`
           + ` 'ee000000-0000-0000-0000-000000000003',`
-          + ` '55555555-5555-5555-5555-555555555501', 0, 'new')`
+          + ` '55555555-5555-5555-5555-555555555501', ${stepTotal}, 'new')`
           + ` on conflict (id) do nothing;`,
         );
       }
@@ -102,7 +108,10 @@ for (const proc of scenarios) {
         + ` on conflict (id) do update set status = excluded.status, comment = excluded.comment,`
         + ` process_id = excluded.process_id, process_step = excluded.process_step,`
         + ` sale_price = excluded.sale_price, cost_price = excluded.cost_price,`
-        + ` rrc = excluded.rrc, coefficient = excluded.coefficient, territory = excluded.territory;`,
+        + ` rrc = excluded.rrc, norm_hours = excluded.norm_hours, coefficient = excluded.coefficient,`
+        + ` urgency = excluded.urgency, territory = excluded.territory, quantity = excluded.quantity,`
+        + ` nomenclature_id = excluded.nomenclature_id, supplier_id = excluded.supplier_id,`
+        + ` service_type_id = excluded.service_type_id;`,
       );
 
       facts.push(
@@ -140,12 +149,16 @@ delete from customer_order where number like 'ПРОВ-%';
 
 `;
 
-writeFileSync('db/seed/nodes.sql', header
-  + orders.join('\n') + '\n\n'
-  + lines.join('\n') + '\n\n'
-  + facts.join('\n') + '\n', 'utf8');
+/** Записать сид ручной проверки узлов (идемпотентно: детерминированные UUID, удаление по префиксу ПРОВ-). */
+export function generateNodesSeed(): void {
+  writeFileSync('db/seed/nodes.sql', header
+    + orders.join('\n') + '\n\n'
+    + lines.join('\n') + '\n\n'
+    + facts.join('\n') + '\n', 'utf8');
+  console.log(`  записано: db/seed/nodes.sql`);
+}
 
-console.log(`  записано: db/seed/nodes.sql`);
+generateNodesSeed();
 console.log(`  заказов: ${orders.length}, строк: ${lines.length}`);
 console.log(`  состояний задействовано: ${[...STATUSES].length}`);
 console.log(`  пример комментария: процесс 0 (Основной: закупка → отгрузка), шаг 5, узел P1`);

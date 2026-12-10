@@ -27,8 +27,8 @@ export const stripRestrictedRow = (row: Record<string, unknown>, role: string): 
 export const projectCanonLine = (row: Record<string, unknown>, role: string): CanonLine => {
   const safeRow = costVisible(role) ? { ...row } : stripRestrictedRow(row, role);
   const cells = CANON_COLUMNS.map((c) => {
-    const vKey = c.viewField ?? (c.id === 'cell_select' ? 'marked' : null);
-      const v = vKey ? safeRow[vKey] : safeRow[c.id];
+    const vKey = c.viewField ?? (c.id === 'cell_select' ? ('actorMarked' in safeRow ? 'actorMarked' : 'marked') : null);
+    const v = vKey ? safeRow[vKey] : safeRow[c.id];
     let state: CellState; let out: unknown = null;
     if (c.source === 'NOT_IMPLEMENTED' || NOT_IMPLEMENTED_IDS.has(c.id)) { state = 'SOURCE_NOT_IMPLEMENTED'; }
     else if (!costVisible(role) && COST_FIELDS.has(c.id) && (c.viewField ? COST_FIELDS.has(c.viewField) : COST_FIELDS.has(c.id))) { state = 'RESTRICTED_VALUE'; }

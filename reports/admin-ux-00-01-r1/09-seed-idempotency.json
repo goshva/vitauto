@@ -1,0 +1,11 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "D2/D3",
+  "db": "PostgreSQL 127.0.0.1:5434 недоступен (evidence _server_boot.txt, 11-verify-nodes-env.txt, 13-test-integration-env.txt: ECONNREFUSED) — DB-мутации НЕ выполнялись; права на создание схем у прогона сидов нет в этой среде",
+  "delete_scope_nodes": "header сида узлов удаляет ТОЛЬКО ПРОВ-: line_mark/line_fact/line по internal_order_number LIKE 'ПРОВ-%', customer_order по number LIKE 'ПРОВ-%' — узкая граница визуального набора, чужие префиксы (ВТ-, TEST-, ЗК-) не затрагиваются",
+  "delete_scope_processes": "delete по детерминированным UUID строк/фактов/движений/заказа конкретного процесса перед вставкой — точечная граница, без префиксного sweep по line вообще",
+  "idempotency": "повторный прогон: детерминизм (08) + delete-before-insert + on-conflict по всем колонкам строки (08-seed-determinism.json) → сходится без дублей; unit-проверка текста line-вставки mixed_order и nodes.sql",
+  "no_unexpected_duplicates": "один insert на строку процесса (mixed_order — 2, остальные — 1), узловые строки — по узлу шага (b2/b3 для 2-узловых шагов), детерминированные id; повторный прогон детерминизма даёт идентичные байты",
+  "foreign_records_preserved": "узлы не трогают строки без ПРОВ-; процессный сид — только свои UUID; нет where по другим префиксам; свидетели (DEMO/acceptance) сохраняются",
+  "migration_0037": "db/migrations/0037_line_selection.sql — НОВАЯ таблица line_selection (line_id uuid FK→line, actor_id uuid NOT NULL default 00000000-0000-0000-0000-000000000001, marked_at timestamptz default now(), PK (line_id, actor_id), index actor_id). Глобальная семантика line_mark.marked НЕ изменена — только добавлен актёрский слой выбора",
+  "verdict": "повторное заполнение безопасно в установленных границах тестового контракта (доказано префиксом/UUID/on-conflict при недоступной БД — классифицировано честно, не PASS)"
+}

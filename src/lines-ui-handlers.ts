@@ -1,0 +1,151 @@
+﻿// Обработчики действий экрана АРМ (POST /ui/lines/*): отметка, снятие, шаги процесса,
+// переход по отмеченным. Выделены из lines-ui.ts по лимиту размера (200 строк, архитектурное
+// правило): сама панель + GET-маршрут остались в lines-ui.ts.
+//
+// Делегирование: действия передают запрос ВО ВНУТРЕННИЙ API (app.request) — правило
+// перехода живёт в одном месте. Экран лишь передаёт запрос, ПРОВЕРЯЕТ ответ (E4) и
+// перерисовывает панель, сохраняя действующий отбор (E5). Никакой второй копии переходов.
+import { Hono } from 'hono';
+import type { Context } from 'hono';
+import { pool } from './db.ts';
+import { roleOf, userIdOf } from './auth.ts';
+import { clearSelection, selectedLinesOf, toggleSelection } from './selection.ts';
+import { linesPanel, filtersOfBody } from './lines-ui.ts';
+import { sessionHeaders } from './internal-call.ts';
+import { Problem, problemResponse } from './problem.ts';
+
+export function registerLinesUiActions(ui: Hono): void {
+  const operation = (view: string | undefined): string => (view === 'purchases' ? 'purchase' : 'sale');
+  const PROTO_ACTOR = '00000000-0000-0000-0000-000000000001';
+const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
+
+  // E4: сбой внутреннего запроса — НЕ перерисовка «как прошло»: причина в теле + HX-Trigger
+  // arm-error; контекст (раздел/отбор) возвращается панелью с прежними фильтрами.
+  const armErrorFragment = (status: number, message: string, op: string): Response => {
+    const html = `<div id="lines-panel" data-testid="lines-panel" data-error="1">
+      <p class="hint arm-error" data-testid="arm-error" role="alert">${esc(message)}</p>
+      <form class="filter" data-testid="view-filter">
+        <label><input type="radio" name="view" value="sales" data-testid="view-sales" ${op === 'sale' ? 'checked' : ''}
+          hx-get="/ui/lines/panel" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи</label>
+        <label><input type="radio" name="view" value="purchases" data-testid="view-purchases" ${op === 'purchase' ? 'checked' : ''}
+          hx-get="/ui/lines/panel" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
+      </form>
+      <p class="hint"><a href="/lines">Вернуть список</a></p>
+    </div>`;
+    return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'hx-trigger': 'arm-error' } });
+  };
+  const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // --- POST /ui/lines/:id/toggle — отметка переключателем ------------------------------
+  //
+  // Отметка = ВЫБОР ДЕЙСТВИЯ (line_selection по действующему лицу, E2/E3): она же
+  // подсвечивает строку и наполняет счётчик/панель операций. Глобальная line_mark
+  // ОСТАЁТСЯ бизнес-отметкой с прежней семантикой (не трогаем — утверждена), но её
+  // запись дублируется с marked_by_id для совместимости читателей «кто отметил».
+  ui.post('/ui/lines/:id/toggle', async (c) => {
+    const id = c.req.param('id');
+    const actorId = actorFor(c);
+    const exists = await pool.query(`select 1 from line where id = $1 and not deleted`, [id]);
+    if (exists.rowCount === 0) {
+      return problemResponse(c, new Problem(404, 'not_found', `Строка ${id} не найдена`));
+    }
+    const form = await c.req.parseBody();
+    const op = operation(typeof form.view === 'string' ? form.view : c.req.query('view'));
+    const filters = filtersOfBody(form as Record<string, unknown>);
+    await toggleSelection(actorId, id);
+    await pool.query(
+      `insert into line_mark (id, marked, marked_by_id) values ($1, true, $2)
+       on conflict (id) do update set marked = not line_mark.marked, marked_by_id = $2`,
+      [id, actorId],
+    );
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+
+  // --- POST /ui/lines/unmark — снять выделение со всех (ТОЛЬКО выбор этого лица) -------
+  //
+  // Раньше `update line_mark set marked=false where marked` снимал отметки ВСЕХ
+  // пользователей разом. Теперь — только строки выбора действующего лица; глобальная
+  // бизнес-отметка чужих сеансов не трогается (E2).
+  ui.post('/ui/lines/unmark', async (c) => {
+    const form = await c.req.parseBody();
+    const op = operation(typeof form.view === 'string' ? form.view : undefined);
+    const filters = filtersOfBody(form as Record<string, unknown>);
+    const actorId = actorFor(c);
+    await clearSelection(actorId);
+    await pool.query(
+      `update line_mark set marked = false, marked_by_id = null where marked and marked_by_id is not distinct from $1`,
+      [actorId],
+    );
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+
+  // --- POST /ui/lines/step — сдвиг по шагам процесса ----------------------------------
+  //
+  // ДЕЛЕГИРУЕТ в API, как и переход: там же проверки границ и запись в журнал.
+  ui.post('/ui/lines/step', async (c) => {
+    const form = await c.req.parseBody();
+    const dir = String(form.dir ?? 'next');
+    const op = operation(typeof form.view === 'string' ? form.view : undefined);
+    const filters = filtersOfBody(form as Record<string, unknown>);
+    const actorId = actorFor(c);
+
+    const { app } = await import('./server.ts');
+    const res = await app.request('/lines/step', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
+      body: JSON.stringify({ dir }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => 'сбой операции');
+      return armErrorFragment(res.status, text, op);
+    }
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+
+  // --- POST /ui/lines/transition — переход по отмеченным ------------------------------
+  //
+  // E3: состав операции — фактические строки ВЫБОРА действующего лица, а не всё, что
+  // прислала кнопка. Кнопка несёт ids клиента; сервер сверяет с line_selection и при
+  // расхождении (в т.ч. скрытые фильтром отмеченные, которых в форме нет) отказывает —
+  // критическая операция над скрытым составом не выполняется без раскрытия/сверки.
+  //
+  // Подтверждение состава требуется всегда, когда у операции есть состав (скрытый или
+  // видимый): сервер не доверяет одному клику вслепую.
+  ui.post('/ui/lines/transition', async (c) => {
+    const form = await c.req.parseBody();
+    const to = String(form.to ?? '');
+    const op = operation(typeof form.view === 'string' ? form.view : undefined);
+    const filters = filtersOfBody(form as Record<string, unknown>);
+    const actorId = actorFor(c);
+
+    const selected = await selectedLinesOf(actorId);
+    const selectedIds = new Set(selected.map((m) => m.id));
+    const clientIds = typeof form.ids === 'string' && form.ids !== ''
+      ? new Set(form.ids.split(',').map((s) => s.trim()).filter(Boolean))
+      : null;
+    const confirmed = String(form.confirmSelection ?? '') === '1';
+    if (clientIds && (clientIds.size !== selectedIds.size || ![...clientIds].every((id) => selectedIds.has(id)))) {
+      return armErrorFragment(
+        409,
+        `Состав операции не совпадает с выбором: выбрано ${selectedIds.size}, в форме ${clientIds.size}. ` +
+          `Раскройте состав выбора (отметка «только отмеченные») и подтвердите.`,
+        op,
+      );
+    }
+    if (!confirmed && selectedIds.size > 0) {
+      return armErrorFragment(409, `Операция затрагивает ${selectedIds.size} строк(и). Подтвердите состав выбора.`, op);
+    }
+
+    const { app } = await import('./server.ts');
+    const res = await app.request('/lines/transition', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
+      body: JSON.stringify({ to }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => 'сбой операции');
+      return armErrorFragment(res.status, text, op);
+    }
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+}

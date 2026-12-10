@@ -1,0 +1,37 @@
+﻿ M db/seed/nodes.sql
+ M db/seed/processes/cancel_supplier.sql
+ M db/seed/processes/car_repair_in.sql
+ M db/seed/processes/defect.sql
+ M db/seed/processes/delivery_split.sql
+ M db/seed/processes/happy.sql
+ M db/seed/processes/mixed_order.sql
+ M db/seed/processes/repair_stock.sql
+ M db/seed/processes/return.sql
+ M db/seed/processes/return_internal.sql
+ M db/seed/processes/return_mgr.sql
+ M db/seed/processes/stock.sql
+ M db/seed/processes/virtual_buy.sql
+ M dist/server.js
+ M scripts/gen-nodes-seed.ts
+ M scripts/gen-process-seeds.ts
+ M src/domain/canon-projection.ts
+ M src/lines-query.ts
+ M src/lines-ui-actions.ts
+ M src/lines-ui-warehouse.ts
+ M src/lines-ui.ts
+ M src/server.ts
+ M src/views/actions.ts
+ M src/views/canon-lines.ts
+ M src/views/filters.ts
+?? _dbg.txt
+?? db/migrations/0037_line_selection.sql
+?? reports/admin-ux-00-01-r1/
+?? reports/admin-ux-00-01/
+?? reports_diff_full.txt
+?? scripts/gen-process-seeds-data.ts
+?? scripts/r1-determinism.ts
+?? src/lines-ui-handlers.ts
+?? src/selection.ts
+?? tests/integration/r1-selection-isolation.test.ts
+?? tests/unit/r1-canon-select.test.ts
+?? tests/unit/r1-seeds-contract.test.ts

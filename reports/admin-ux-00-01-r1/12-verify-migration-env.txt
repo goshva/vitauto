@@ -1,0 +1,14 @@
+﻿bun.exe : $ bun run scripts/verify-migration-artifacts.ts
+C:\Users\User02\AppData\Roaming\npm\bun.ps1:14 знак:3
++   & "$basedir/node_modules/bun/bin/bun.exe"   $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ bun run scrip...on-artifacts.ts:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+verify:migration: onec-uuid.mjs отсутствует (A3 §6 отсутствие сохранено; не фабриковано)
+verify:migration: 4 нарушений
+  - provenance jsonl отсутствует (A3 §G restored git-blob) — не фабриковать
+  - документы миграции (ddd/*.json) пусты/отсутствуют: domain-model.json, node-map.json
+  - ddd/generated/*.md отсутствует — DDD-документы миграции потеряны
+  - domain-model.json отсутствует/пуст
+error: script "verify:migration" exited with code 1

@@ -1,0 +1,25 @@
+﻿ db/seed/nodes.sql                     | 546 +++++++++++++++++-----------------
+ db/seed/processes/cancel_supplier.sql |  23 +-
+ db/seed/processes/car_repair_in.sql   |  25 +-
+ db/seed/processes/defect.sql          |  25 +-
+ db/seed/processes/delivery_split.sql  |  27 +-
+ db/seed/processes/happy.sql           |  25 +-
+ db/seed/processes/mixed_order.sql     |  45 ++-
+ db/seed/processes/repair_stock.sql    |  25 +-
+ db/seed/processes/return.sql          |  27 +-
+ db/seed/processes/return_internal.sql |  25 +-
+ db/seed/processes/return_mgr.sql      |  25 +-
+ db/seed/processes/stock.sql           |  25 +-
+ db/seed/processes/virtual_buy.sql     |  23 +-
+ scripts/gen-nodes-seed.ts             |  34 ++-
+ scripts/gen-process-seeds.ts          | 147 ++++-----
+ src/domain/canon-projection.ts        |   4 +-
+ src/lines-query.ts                    |  50 ++--
+ src/lines-ui-actions.ts               |  19 +-
+ src/lines-ui-warehouse.ts             |  15 +-
+ src/lines-ui.ts                       | 150 +++-------
+ src/server.ts                         |   6 +-
+ src/views/actions.ts                  |  46 ++-
+ src/views/canon-lines.ts              |  34 ++-
+ src/views/filters.ts                  |   2 +-
+ 24 files changed, 781 insertions(+), 592 deletions(-)

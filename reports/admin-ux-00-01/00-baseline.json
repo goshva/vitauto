@@ -1,0 +1,19 @@
+{
+  "task": "ADMIN-UX-00/01",
+  "phase": "A0 — идентификация рабочей среды (фактические команды, до внесения изменений)",
+  "commands": {
+    "gitStatusPorcelainV1": "",
+    "gitBranch": "task/10-19-ui02-r4",
+    "gitRevParseHEAD": "a6be88173d3bc2ef02eee5b048832e0f3ee87f99",
+    "gitRemoteV": { "legacy": "C:/Bases1C/vitauto1c/vitauto-standalone (fetch+push, локальный путь-зеркало)", "origin": "https://github.com/goshva/vitauto.git (fetch+push)" },
+    "gitLog12": ["a6be881 Automated commit: 2026-12-10 08:47:15", "5bc6e29 feat(db/seed-arm): эталонный снимок happy (R7.2-C1)…", "49cb068 Automated commit: 2026-12-09 20:18:56", "62314b0 fix(seed): build unique deterministic schema-driven process apply plan (C1-B/C/D)", "96cffd1 fix(seed): reject incomplete and invalid process apply plans (C1-A)", "71b85b9 Automated commit: 2026-12-09 18:22:02", "5a7f96c add some automatic stuff", "87af341 feat: safely reuse existing process fixtures for canonical ARM"],
+    "bunVersion": "1.4.4"
+  },
+  "baseSha": "a6be88173d3bc2ef02eee5b048832e0f3ee87f99",
+  "baseShaNote": "HEAD до начала задания; automated-коммит 08:47:15 уже включил артефакты предыдущего задания CANON-10.19-R6-A (24 файла reports/canon-arm-ui02-r6-a + tools/canon-baseline/verify-baseline.ts) — они являются частью базиса, а не незакоммиченными пользовательскими изменениями. git status/diff до начала этого задания пусты.",
+  "workingTreeBeforeTask": "CLEAN (git status --porcelain=v1 пуст; git diff --stat пуст)",
+  "userUncommittedChanges": "отсутствуют",
+  "runtime": { "bun": "1.4.4", "git": "2.56.0.windows.1", "node": "v26.13.0 (резервный)", "psql/pg_dump/pg_restore": "вне PATH (повторная проверка в A1)", "DATABASE_URL/PORT": "не установлены (повторная проверка в A1)" },
+  "deliverableDir": "reports/admin-ux-00-01/",
+  "gateA0": { "repositoryIdentityConfirmed": true, "baseShaFixed": true, "branchDetermined": true, "userChangesPreserved": "нет пользовательских изменений; артефакты R6-A в HEAD a6be881 — часть базиса", "runtimeDocumented": true, "status": "PASS" }
+}

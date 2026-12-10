@@ -1,0 +1,11 @@
+﻿{
+  "task": "ADMIN-UX-00/01-R1", "sha": "00bde7c48d6a65747712fdb5aa499651c3d5e059", "parent": "a6be881",
+  "workspace": "C:\\Bases1C\\vitauto", "toolchain": { "bun": "1.4.4", "node": "present", "os": "windows" },
+  "git": { "head": "00bde7c", "branch": "task/10-19-ui02-r4", "dirty_seed_files_regenerated": true },
+  "db": { "port_5434_listening": false, "classification": "BLOCKED_ENV для всех БД-прогонов" },
+  "checks": {
+    "typecheck": 0, "build": 0, "lint": 0, "verify:architecture": 1, "verify:contract": 0,
+    "verify:generated": 1, "verify:migration": 1, "verify:nodes": 1, "test:unit": 1, "test:integration": 1, "e2e": "NOT_RUN"
+  },
+  "evidence_files": ["_server_boot.txt","09-verify-contract.txt","10-verify-generated-env.txt","11-verify-nodes-env.txt","12-verify-migration-env.txt","13-test-integration-env.txt","17-regression-unit.txt"]
+}

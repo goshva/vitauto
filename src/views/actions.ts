@@ -1,6 +1,8 @@
-import { allowedFrom, TRANSITIONS, type Transition } from '../domain/transition.ts';
+﻿import { allowedFrom, TRANSITIONS, type Transition } from '../domain/transition.ts';
 import { esc } from './html.ts';
-import { chainPanel, type MarkedLine } from './chain.ts';
+import { chainPanel } from './chain.ts';
+import type { MarkedLine } from './chain.ts';
+export type { MarkedLine } from './chain.ts';
 import { stepsPanel } from './steps.ts';
 
 // Панель действий. Кнопки строятся из ТОЙ ЖЕ таблицы, что проверяет API
@@ -17,7 +19,12 @@ import { stepsPanel } from './steps.ts';
 // `chain.ts` — разделение по смыслу: здесь переходы состояния из домена, там
 // действия из справочников и канбана.
 
-export type { MarkedLine };
+export interface ActionsContext {
+  /** Отмеченные строки, скрытые текущим отбором (E3: состав выбора виден явно). */
+  hiddenMarkedIds?: string[];
+  /** Раздел для сохранения контекста при перерисовке (E5). */
+  view?: string;
+}
 
 /** Человеческое объяснение, почему кнопки нет. */
 function hint(lines: MarkedLine[]): string {
@@ -46,9 +53,24 @@ export function partialTransitions(lines: MarkedLine[]): { transition: Transitio
     .filter((x) => x.count > 0);
 }
 
-export function actionsPanel(lines: MarkedLine[]): string {
+/** E3: примечание о скрытом составе выбора — интерфейс ЯВНО показывает отмеченное за фильтром. */
+const hiddenComposition = (ctx: ActionsContext): string =>
+  (ctx.hiddenMarkedIds?.length ?? 0) > 0
+    ? `<div class="toast" data-testid="hidden-composition" role="status">
+      <span>Отмечено за фильтром: ${esc(ctx.hiddenMarkedIds!.join(', '))} — состав выбора не виден в списке.</span>
+      <button type="button" data-testid="reveal-selection"
+        hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"marked":"true"}' hx-target="#lines-panel" hx-swap="outerHTML">
+        Раскрыть состав выбора</button>
+    </div>`
+    : '';
+
+export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): string {
   const common = commonTransitions(lines);
   const partial = partialTransitions(lines);
+  const hiddenCount = ctx.hiddenMarkedIds?.length ?? 0;
+  const composeAttrs = lines.length > 0
+    ? ` data-selected-ids="${esc(lines.map((l) => l.id).join(','))}" data-hidden-count="${hiddenCount}"`
+    : '';
 
   // ДВИЖЕНИЕ ПО ШАГАМ ПРОЦЕССА — вместо переходов по состояниям, когда все отмеченные
   // строки стоят в процессе. Так строка идёт СТРОГО на соседний шаг: у одного состояния
@@ -66,9 +88,9 @@ export function actionsPanel(lines: MarkedLine[]): string {
     : common
       .map(
         (t) => `<button type="button" data-testid="action-${esc(t.to)}"
-        hx-post="/ui/lines/transition" hx-vals='{"to":"${esc(t.to)}"}'
-        hx-target="#lines-panel" hx-swap="outerHTML"
-        title="Узел ${esc(t.node)}">${esc(t.title)}</button>`,
+        hx-post="/ui/lines/transition" hx-vals='{"to":"${esc(t.to)}","confirmSelection":"1"}'
+        hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
+        title="Узел ${esc(t.node)}"${hiddenCount > 0 ? ' disabled' : ''}>${esc(t.title)}</button>`,
       )
       .join('\n      ');
 
@@ -86,7 +108,7 @@ export function actionsPanel(lines: MarkedLine[]): string {
       .map((x) => `${esc(x.transition.title)} (${x.count})`)
       .join(', ')}</span>
       <button type="button" data-testid="unmark-all"
-        hx-post="/ui/lines/unmark" hx-target="#lines-panel" hx-swap="outerHTML">
+        hx-post="/ui/lines/unmark" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML">
         Снять выделение со всех</button>
     </div>`
     : '';
@@ -115,11 +137,15 @@ export function actionsPanel(lines: MarkedLine[]): string {
       <span class="buttons">${buttons}</span></div>` : ''}
   ${steps}
   ${note}
+  ${hiddenComposition(ctx)}
   ${chain}
 </div>`
     : '';
 
-  return `<div id="actions" data-testid="actions-panel" data-count="${lines.length}">
+  // E7: единственный id="actions" — обёртка НЕ добавляет id (дублирование убрано; id остался
+  // у прежней разметки панели в другом месте); панель рисуется всегда, счётчик отмеченных —
+  // ВЫБОР ЛИЦА (E2), не глобальная отметка БД.
+  return `<div data-testid="actions-panel" data-count="${lines.length}"${composeAttrs}>
   <span class="marked-count" data-testid="mark-count">${lines.length}</span>
   <span class="hint" data-testid="actions-hint">${esc(hint(lines))}</span>
 ${floating}

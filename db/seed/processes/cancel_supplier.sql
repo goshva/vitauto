@@ -25,8 +25,17 @@ values ('b0000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-0000000
         '2026-11-13', 'ВТ-CANCEL_SUPPLIER-1', 'cancel_supplier', 1, 1200, 820, 1416,
         null, 1.25,
         'обычная', 'Москва', 'заказ поставщику размещён — его и отменяют',
-        '66666666-6666-6666-6666-666666666604', null);
+        '66666666-6666-6666-6666-666666666604', null)
+on conflict (id) do update set status = excluded.status, quantity = excluded.quantity,
+        nomenclature_id = excluded.nomenclature_id, customer_id = excluded.customer_id,
+        contract_id = excluded.contract_id, order_date = excluded.order_date,
+        internal_order_number = excluded.internal_order_number, process_id = excluded.process_id,
+        process_step = excluded.process_step, sale_price = excluded.sale_price,
+        cost_price = excluded.cost_price, rrc = excluded.rrc, norm_hours = excluded.norm_hours,
+        coefficient = excluded.coefficient, urgency = excluded.urgency, territory = excluded.territory,
+        comment = excluded.comment, supplier_id = excluded.supplier_id,
+        service_type_id = excluded.service_type_id;
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('b0000000-0000-0000-0000-000000000007', 'ЗК-CANCEL_SUPPLIER-1', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
 insert into line_mark (id, marked, marked_by_id) values ('b0000000-0000-0000-0000-000000000007', false, null)
-on conflict (id) do update set marked = false, marked_by_id = null;
+on conflict (id) do update set marked = excluded.marked, marked_by_id = excluded.marked_by_id;

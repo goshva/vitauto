@@ -1,0 +1,25 @@
+﻿bun.exe : $ bun run scripts/verify-generated.ts
+C:\Users\User02\AppData\Roaming\npm\bun.ps1:14 знак:3
++   & "$basedir/node_modules/bun/bin/bun.exe"   $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ bun run scripts/verify-generated.ts:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+18 | const EXPECTED_COUNTS = { L: 36, F: 6, D: 12, R: 7, V: 8, M: 2, '✗': 11 } as const;
+19 | const EXPECTED_TOTAL = 82;
+20 | 
+21 | /** Строит карту, пишет `db/map.json` (идемпотентно) и возвращает карту и разметку. */
+22 | export function buildMap(): { map: Record<string, Marker>; counts: Record<string, number> } {
+23 |   const spec = readFileSync(SPEC, 'utf8');
+                    ^
+ENOENT: no such file or directory, open 'C:\Bases1C\prototype-spec.md'
+    path: "C:\\Bases1C\\prototype-spec.md",
+ syscall: "open",
+   errno: -4058,
+    code: "ENOENT"
+
+      at buildMap (C:\Bases1C\vitauto\scripts\lib-map.ts:23:16)
+      at C:\Bases1C\vitauto\scripts\verify-generated.ts:30:1
+
+Bun v1.4.4 (Windows x64)
+error: script "verify:generated" exited with code 1

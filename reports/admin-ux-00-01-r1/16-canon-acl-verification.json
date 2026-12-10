@@ -1,0 +1,12 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "E6",
+  "min_audit_scope": "НЕ полная переработка политик редактирования — только: ложная доступность операций, несогласованность политики выбора, раскрытие запрещённых значений, обход серверных проверок (границы E6)",
+  "fixed": [
+    "actorId больше не захардкожен 'admin' (canon-lines.ts передаёт opts.actorId из запроса, selection.ts actorOfId(userIdOf(c))); невозможность роли у демо-пути остаётся осознанным контрактом PROTO_ACTOR",
+    "status:'' больше не фабрикуется — effectiveCell получает фактический статус строки (r['status']), authorId из r['authorId'] (null, если view не несёт — как и раньше; честная граница, view не отдаёт authorId — записано как известный предел), signedOriginal из r['signedOriginal'] строки (view line_view несёт signed_original — колонка есть), lineClosed = status==='closed', documentRegistered = r['documentRegistered']===true (view не несёт → false; серверные границы остаются в API PATCH/переходах — не ослаблены)",
+    "policy_choices": "ячейка закрытой строки/зарегистрированного документа получает VISIBLE_READONLY на рендере по факту статуса (раньше фабрики никогда не срабатывали)"
+  ],
+  "not_changed": "матрица ADMIN_STATUSES/computeAdminMatrix (58×15) не менялась; ACL-маршруты прав не ослаблены; isHidden/права колонок (columns.ts) не тронуты",
+  "evidence": "src/views/canon-lines.ts effectiveCell per-row; src/domain/cell-policy.ts без правок сигнатуры (контекст расширен вызывающей стороной); unit r1-canon-select (рендер с actorId)",
+  "honest_limit": "authorId/documentRegistered не приходят в line_view — на рендере они null/false; полная матрица статусов для них требует расширения view (отдельное решение, не R1; серверная проверка авторства/закрытости при переходах и PATCH на месте — обхода нет)"
+}

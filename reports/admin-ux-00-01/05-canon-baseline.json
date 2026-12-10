@@ -1,0 +1,22 @@
+{
+  "task": "ADMIN-UX-00/01",
+  "phase": "A2 — канонический базис реестра строк (тот же замороженный канон, что R6-A; не новый канон, привязка к HEAD a6be881)",
+  "canonFile": "spec/canon/columns.json",
+  "canonFingerprints": { "sha256": "0f0424e0b89392a189cd09fd2255b146f072da67019087f6fcccde0ceb370946", "blobSha1": "2f897f6949f8570c2128a319b49544f265978c2b", "gitIdentity": "HEAD:spec/canon/columns.json == source e2a17c6 blob (byte-identical, доказательство R6-A 01)", "localModification": false },
+  "registryContract": {
+    "sourceOfRows": "spec/canon/columns.json (мета+columns[58]) — единственный источник строк; src/domain/canon-columns.ts OV — только факты аудита поверх; канон НЕ изменён заданием (R-06/R-07)",
+    "uiProjection": "src/views/canon-lines.ts canonTableHtml ← projectCanonLine (src/domain/canon-projection.ts) ← effectiveCell (src/domain/cell-policy.ts)",
+    "columns": 58,
+    "order": "1..58 дословно, data-order атрибуты в <th>",
+    "groups": ["system","auto","order_header","fact","fact_editable","nomenclature","margin_locked","pricing","stock","status","payment","receipt","margin_open","comment"],
+    "idList": ["cell_select","row_number","doc_signed_original","shipment_date","shipment_number","order_date","order_internal_number","order_client_number","customer","contract","service_type","assembly_sent_date","brand_fact","model_fact","aggregate_fact","gosnomer_fact","grz_fact","vin_fact","engine_fact","urgency_fact","vehicle_plate_fact","territory_fact","name_fact","article_fact","qty_fact","unit_fact","name","article","code_aa","unit","qty","stock_qty","reserve_qty","ordered_in_transit_qty","batch_fifo","line_status","stock_cell","price","sum","payment_form","rrc","paid_status","invoice_number","invoice_date","qty_norm_hours_client","coefficient","extra_field_1","extra_field_2","supplier","receipt_date","upd_date","upd_number","supplier_ship_territory","supplier_order_date","delivery_term","comment","comment_2","extra_flag"],
+    "position58": "extra_flag (group comment, type checkbox) — совпадает с R6-A 02/05",
+    "sourceNotImplemented": ["assembly_sent_date","payment_form","paid_status","invoice_number","invoice_date","receipt_date","upd_date","upd_number","supplier_ship_territory","supplier_order_date","delivery_term"],
+    "notVerified": ["coefficient","extra_flag"],
+    "cellSelectColumn": { "id": "cell_select", "order": 1, "group": "system", "source": "DIRECT", "viewField": "marked", "writeOperation": "DIRECT_FIELD_EDIT", "editor": "checkbox", "writable": false, "renderingAtHead": "canon-lines.ts НЕ рендерит <input type=checkbox>: canon-projection.ts:30 vKey='marked', canon-lines.ts:39 content=esc(cell.value) для VALUE → в DOM приходит текст «true»/«false» (статическое доказательство P01)" },
+    "deliveryTermOfferCell": "offer-select ВНУТРИ ячейки delivery_term (data-column-id=delivery_term), не 59-я колонка — канон 58 сохранён на уровне рендерера (R-06/R-07 выдержаны статически)",
+    "rowAcl": "role_rules из columns.json (7 ролей × 58 масок по 15) + effectiveCell серверно; COST_HIDDEN_ROLES stripRestrictedRow — закрытые не в DOM (H.6)"
+  },
+  "aclMatrixCanon": { "file": "spec/canon/acl-matrix.json", "rows": 406, "roles": 7, "columns": 58, "maskLength": 15, "positional": 6090, "sha256": "b3c3295644ac41e66d9d1700f75b7df8e2d43cdc04858cb12463e1d88061ef80", "identity": "байт-идентичен R6-A 01 (источник HEAD blob 80f90b40…)" },
+  "gateA2Canon": "58/58 учтены, ID уникальны, порядок сохранён (статически; живой реестр на БД — R6-B/DB-контур, BLOCKED_ENV). Канон-содержимое заданием не меняется: в списке changed-files (13/23) spec/canon отсутствует."
+}

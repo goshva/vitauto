@@ -1,17 +1,16 @@
-import { Hono } from 'hono';
+﻿import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { pool } from './db.ts';
-import { roleOf } from './auth.ts';
+import { roleOf, userIdOf } from './auth.ts';
+import { selectedLinesOf } from './selection.ts';
 import { layout } from './views/html.ts';
 import { canonTableHtml } from './views/canon-lines.ts';
-import { actionsPanel, type MarkedLine } from './views/actions.ts';
+export type { FilterValues } from './views/filters.ts';
+import { actionsPanel, type ActionsContext, type MarkedLine } from './views/actions.ts';
 import { importPanel } from './lines-import-panel.ts';
 import { filtersPanel, type FilterValues } from './views/filters.ts';
 import { filterCount, filtersOf, type LineFilters } from './lines-filters.ts';
 import { STATUSES } from './domain/status.ts';
 import { canonLoadRows } from './lines-query.ts';
-import { Problem, problemResponse } from './problem.ts';
-import { sessionHeaders } from './internal-call.ts';
 
 // Экраны АРМ на HTMX: /lines отдаёт экран (браузер, text/html) и данные (JSON) с одного адреса — дублирования маршрутов нет.
 // Действия вынесены под /ui/lines/* (нет JSON-двойника; POST /lines/transition занят JSON-версией).
@@ -23,22 +22,13 @@ export function wantsHtml(c: Context): boolean {
   return (c.req.header('accept') ?? '').includes('text/html');
 }
 
-async function loadMarked(): Promise<MarkedLine[]> {
-  // ПРОЦЕСС И ШАГ ЧИТАЮТСЯ ВМЕСТЕ СО СОСТОЯНИЕМ: по ним панель решает, показывать ли
-  // движение по шагам. Отдельным запросом это дало бы второй ответ на тот же вопрос.
-  const r = await pool.query<MarkedLine>(
-    `select id, status, process_id as "processId", process_step as "processStep"
-       from line
-      where id in (select id from line_mark where marked) and not deleted`,
-  );
-  return r.rows;
-}
+/** Отмеченные строки (выбор лица) для панели действий, счётчика и проверки состава (E2/E3). */
 
-/**
- * Панель действий — отдельным блоком: её же отдают обработчики действий.
- */
-export function actionsBlock(marked: MarkedLine[]): string {
-  return `<div id="actions">${actionsPanel(marked)}</div>`;
+/** Кто действует (для обработчиков маршрутов). */
+
+/** Панель действий — отдельным блоком: её же отдают обработчики действий. */
+export function actionsBlock(marked: MarkedLine[], ctx: ActionsContext = {}): string {
+  return `<div data-testid="actions-block">${actionsPanel(marked, ctx)}</div>`;
 }
 
 /**
@@ -65,12 +55,19 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
    * Теперь забыть нельзя: TypeScript назовёт каждое место.
    */
   role: string,
+  /** Действующее лицо: выбор строки принадлежит лицу/сеансу (E2/E3), а не глобальной отметке. */
+  actorId: string,
 ): Promise<string> {
-  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters), loadMarked()]);
-  const active = filterCount({ ...filters, view: 'sales' } as LineFilters);
+  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters), selectedLinesOf(actorId)]);
+  const markedIds = new Set(marked.map((m) => m.id));
+  const visibleIds = new Set(rows.map((r) => String((r as { id?: unknown })?.id)));
+  const hiddenMarkedIds = marked.filter((m) => !visibleIds.has(m.id)).map((m) => m.id);
+  const active = filterCount({ ...filters, view: operation === 'purchase' ? 'purchases' : 'sales' } as Record<string, unknown> as LineFilters);
 
-  return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}">
-  ${actionsBlock(marked)}
+  return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}"
+      data-marked-count="${marked.length}" data-hidden-marked="${hiddenMarkedIds.length}"
+      data-marked-ids="${escAttr(markedIds.size ? [...markedIds].join(',') : '')}">
+  ${actionsBlock(marked, { hiddenMarkedIds, view: operation })}
   <form class="filter" data-testid="view-filter">
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
       ${operation === 'sale' ? 'checked' : ''}
@@ -86,18 +83,35 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
          <a href="/lines">Сбросить отбор</a>.
        </p>`
     : ''}
-  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { view: operation === 'purchase' ? 'purchases' : 'sales', role, statuses: [...STATUSES], signedOriginal: false })}
+  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, statuses: [...STATUSES], signedOriginal: false })}
 </div>`;
 }
 
+/** XML-экранирование атрибута (состав выбора в data-атрибуте). */
+const escAttr = (v: string): string =>
+  v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Значения отбора из тела POST-формы (действующие операции должны их сохранять, E1/E5). */
+export function filtersOfBody(form: Record<string, unknown>): FilterValues {
+  const out: Record<string, unknown> = {};
+  for (const k of ['status', 'number', 'name', 'article', 'clientNumber', 'customer', 'supplier',
+    'urgency', 'base', 'plate', 'comment', 'dateFrom', 'dateTo', 'marked'] as const) {
+    const v = form[k];
+    if (typeof v === 'string' && v !== '') out[k] = v;
+  }
+  if (typeof form.qtyFrom === 'string' && form.qtyFrom !== '' && Number.isFinite(Number(form.qtyFrom))) out.qtyFrom = Number(form.qtyFrom);
+  if (typeof form.qtyTo === 'string' && form.qtyTo !== '' && Number.isFinite(Number(form.qtyTo))) out.qtyTo = Number(form.qtyTo);
+  return out as FilterValues;
+}
+
 /** Страница целиком: панель вставки и область списка. */
-async function linesPage(operation: string, filters: FilterValues, role: string): Promise<string> {
+async function linesPage(operation: string, filters: FilterValues, role: string, actorId: string): Promise<string> {
   return layout({
     active: 'lines',
     title: 'Строки заказов',
     testId: 'page-lines',
     body: `${importPanel()}
-    ${await linesPanel(operation, filters, role)}`,
+    ${await linesPanel(operation, filters, role, actorId)}`,
   });
 }
 
@@ -112,81 +126,11 @@ const operation = (view: string | undefined): string => (view === 'purchases' ? 
 // в этом файле: он тоже часть контракта фильтра.
 linesUi.get('/ui/lines/panel', async (c) => {
   const op = operation(c.req.query('view'));
-  return c.html(await linesPanel(op, filtersOf(c.req.query()) as FilterValues, roleOf(c)));
+  return c.html(await linesPanel(op, filtersOf(c.req.query()) as FilterValues, roleOf(c), (userIdOf(c) ?? '00000000-0000-0000-0000-000000000001')));
 });
 
-// --- POST /lines/{id}/toggle — отметка переключателем ---------------------------------
-linesUi.post('/ui/lines/:id/toggle', async (c) => {
-  const id = c.req.param('id');
-  const exists = await pool.query(`select 1 from line where id = $1 and not deleted`, [id]);
-  if (exists.rowCount === 0) {
-    return problemResponse(c, new Problem(404, 'not_found', `Строка ${id} не найдена`));
-  }
-  // Переключаем: клик по флажку — это «перевернуть», а не «поставить true».
-  await pool.query(
-    `insert into line_mark (id, marked) values ($1, true)
-     on conflict (id) do update set marked = not line_mark.marked`,
-    [id],
-  );
-  return c.html(await linesPanel(operation(c.req.query('view')), {}, roleOf(c)));
-});
-
-// --- POST /ui/lines/unmark — снять выделение со всех ----------------------------------
-//
-// Нужен там, где переход доступен не для всех отмеченных строк: единственное осмысленное
-// действие в этом случае — снять выделение и отметить заново. Сообщение об этом несёт
-// кнопку, ведущую сюда.
-linesUi.post('/ui/lines/unmark', async (c) => {
-  const form = await c.req.parseBody();
-  const op = operation(typeof form.view === 'string' ? form.view : undefined);
-  await pool.query(`update line_mark set marked = false where marked`);
-  return c.html(await linesPanel(op, {}, roleOf(c)));
-});
-
-// --- POST /ui/lines/step — сдвиг по шагам процесса ------------------------------------
-//
-// ДЕЛЕГИРУЕТ в API, как и переход: там же проверки границ и запись в журнал. Вторая копия
-// правила разошлась бы с первой — ровно тот класс дефектов, от которого проект уходил.
-linesUi.post('/ui/lines/step', async (c) => {
-  const form = await c.req.parseBody();
-  const dir = String(form.dir ?? 'next');
-  const op = operation(typeof form.view === 'string' ? form.view : undefined);
-
-  const { app } = await import('./server.ts');
-  await app.request('/lines/step', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-    body: JSON.stringify({ dir }),
-  });
-
-  return c.html(await linesPanel(op, {}, roleOf(c)));
-});
-
-// --- POST /ui/lines/transition — переход по отмеченным --------------------------------
-//
-// ДЕЛЕГИРУЕТ в API, а не повторяет его логику.
-//
-// Здесь стояла ВТОРАЯ КОПИЯ перехода: те же проверки, тот же `update line`, тот же
-// сброс отметок. Две копии одного правила — это ровно тот класс дефектов, от
-// которого проект и уходил (C21: таблица переходов была продублирована четырежды и
-// разошлась). Уведомления АРМ (ФТ v2 п. 17), добавленные в API, в копию не попали бы
-// вовсе — и из интерфейса они бы не создавались.
-//
-// Теперь адрес один. Экран лишь передаёт запрос и перерисовывает панель.
-linesUi.post('/ui/lines/transition', async (c) => {
-  const form = await c.req.parseBody();
-  const to = String(form.to ?? '');
-  const op = operation(typeof form.view === 'string' ? form.view : undefined);
-
-  const { app } = await import('./server.ts');
-  await app.request('/lines/transition', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-    body: JSON.stringify({ to }),
-  });
-
-  // Панель возвращается целиком: и список, и кнопки пересчитываются на сервере.
-  return c.html(await linesPanel(op, {}, roleOf(c)));
-});
+// Обработчики POST-действий (отметка, снятие, шаги, переход по отмеченным) выделены в
+// lines-ui-handlers.ts по лимиту размера. Регистрируются на том же экземпляре linesUi.
+await import('./lines-ui-handlers.ts').then((m) => m.registerLinesUiActions(linesUi));
 
 export { linesPage, wantsHtml as htmlRequested };

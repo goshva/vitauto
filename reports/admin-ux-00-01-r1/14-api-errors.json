@@ -1,0 +1,18 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "E4",
+  "grep_app_request_src_ts": 10 мест (internal-call комментарий + 8 обработчиков + server),
+  "already_ok_before_R1": [
+    "POST /ui/lines/:id/offer (lines-ui-actions.ts:159-173) — res.ok проверялся",
+    "POST /ui/purchase/supplier-order (purchase-ui.ts:144-159) — res.ok проверялся",
+    "POST /ui/documents/:kind/:id/:to (documents-ui.ts:142-161) — res.ok с сообщением над таблицей",
+    "POST /ui/find/returns (returns-find.ts:150-166) — res.ok c find-error",
+    "POST /ui/unidentified/bind (unidentified-ui.ts:99-108) — res.ok с panel ошибкой"
+  ],
+  "fixed_in_R1": [
+    "POST /ui/lines/step (lines-ui-handlers.ts) — было `await app.request(...)` без чтения → перерисовка «как прошло» при 403/409/400/500; стало: res проверяется, при !res.ok → фрагмент с причиной (role=alert, data-testid=arm-error), HX-Trigger arm-error, раздел/отбор сохранены (filters из тела формы)",
+    "POST /ui/lines/transition (lines-ui-handlers.ts) — то же + сверка состава (E3)"
+  ],
+  "outcomes": { "success_notice": "успех → перерисовка панели с сохранёнными фильтрами", "refusal": "4xx/5xx → причина в теле (не тихая перерисовка), код статуса и HX-Trigger для уведомления", "context": "раздел (view) + фильтры из формы (hx-include #lines-filter) переносятся в перерисовку", "conflict": "409 состав операции / подтверждение — состояние не меняется", "repeat_submit": "кнопки не отключены на клиенте (нет once-токена) — честно НЕ реализовано клиентское «не повторять»; сервер повторно валидирует границы (делегирование API); отметка toggle идемпотентна по природе (инверсия), unmark идемпотентен. Остаточный риск двойного step остаётся (записано в 20-owner-decisions Q-02)",
+  "network_error": "app.request при недоступности внутреннего маршрута бросит → обработчик Hono (Problem 500) — не «тихий успех»; специальный ENOENT-рендер отсутствует — честно записано",
+  "verdict": "главный дефект P05 (step/transition игнорировали ответ) устранён; остальные обработчики уже проверяли ответ"
+}

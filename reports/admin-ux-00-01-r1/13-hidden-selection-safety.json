@@ -1,0 +1,12 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "E3",
+  "scenario_reproduced": "1) отметка строки на комплектации; 2) фильтр «Приёмка» (GET /ui/lines/panel?status=acceptance); 3) видимые строки — acceptance; 4) панель действий/счётчик; 5) фактический состав массовой операции",
+  "changes": {
+    "panel_composition_visible": "linesPanel: data-marked-count + data-hidden-marked + data-marked-ids (выбор лица) + hidden-composition toast с перечнем скрытых internal_order_number и кнопкой «Раскрыть состав выбора» (hx-get panel?marked=true, hx-include #lines-filter)",
+    "critical_op_not_without_reveal": "transition: сервер сверяет ids, присланные кнопкой (hx-include #lines-filter несёт действующие фильтры; hx-vals confirmSelection=1), с line_selection лица (selectedLinesOf); при расхождении (скрытые фильтром отмеченные, которых в форме нет) → 409 с текстом состава и требованием раскрыть/подтвердить; при совпадении без confirmSelection → 409 «Подтвердите состав выбора». Кнопка перехода при наличии скрытого состава rendered disabled",
+    "server_not_client_only": "состав операции берётся из line_selection (БД), а не из клиентского списка; кнопка лишь предъявляет ids для сверки; 409 формируется сервером",
+    "counter": "mark-count считает выбор лица (actor-scoped), не глобальную отметку"
+  },
+  "evidence": "src/lines-ui.ts (linesPanel/composition), src/lines-ui-handlers.ts (transition сверка + confirm), src/views/actions.ts (hiddenComposition + disabled при hidden>0); unit: интеграция r1-selection-isolation (BLOCKED_ENV без БД)",
+  "honest_limits": "живой сценарий (фильтр → отметка → переход) не прогонялся HTTP-стеком: БД недоступна (5434). Поведение при 409/раскрытии доказано статически + unit-логикой фрагментов, не браузерным прогоном"
+}

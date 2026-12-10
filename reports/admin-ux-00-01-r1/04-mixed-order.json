@@ -1,0 +1,9 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "B3",
+  "defect": "поставщик назначался процессу целиком (PURCHASE.has), обе строки mixed_order получали SUPPLIER",
+  "fix": "генератор: строка идёт через закупку (M4) только когда не закрывается остатком (stockQty===0); mixed_order строка0 — склад M3 без поставщика и С ячейкой, строка1 — закупка M4 с поставщиком БЕЗ ячейки",
+  "proof_unit": "tests/unit/r1-seeds-contract.test.ts (B3): row0 supplier null, row1 supplier есть, row0 warehouse есть, row1 warehouse нет; happy сохранён; stock без закупки null",
+  "proof_determinism": "scripts/r1-determinism.ts: 13 файлов сидов детерминированы (2 прогона равны, CRLF/BOM-инвариантно), exit 0",
+  "independent_check": "складская строка получает ячейку по stockQty>0 (прежнее поведение), поставщик — по stockQty===0 на уровне конкретной строки, не процесса; PURCHASE-множество сохранено (маршрут закупки не переписан)",
+  "verdict": "FIXED_ON_ROW_LEVEL"
+}

@@ -1,0 +1,11 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "C2",
+  "checks": {
+    "on_hand/reserved/available": "stock_move receipt генерится только для строк с остатком (stockQty>0); агрегаты on_hand/reserved/available и их расчёт в домене не менялись",
+    "receipt/expense": "return (N3): реальный expense + shipment_doc_id сохранены в генераторе; узловые сиды — receipt только у строк с остатком",
+    "returns": "возврат только по отгруженному (shipped) — строка return: shipped + expense move + shipment_doc_id; не ослаблено",
+    "reserves": "строка0 mixed_order — складская с ячейкой и stock_move receipt; строка1 — закупка без ячейки и без receipt; движения не пересекаются, резервы не искажаются (путь закупки/резерва определяется доменом по наличию ячейки/остатка, не по supplier_id)",
+    "new_nomenclature_links_not_rerouting": "новые колонки sale_price/cost_price/rrc/norm_hours/coefficient не входят в условия маршрутизации закупки/резерва (PURCHASE-множество и stockQty-правило строки); B3-починка не трогает складские инварианты"
+  },
+  "verdict": "новых складских нарушений нет; домен движения/резерва не изменён; граница «строки с остатком получают receipt+ячейку» сохранена тестом B3 (row0 warehouse да, row1 нет)"
+}

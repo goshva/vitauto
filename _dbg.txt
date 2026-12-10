@@ -1,0 +1,17 @@
+﻿bun.exe : 37 |     service: tailParts[tailParts.length - 1] ?? '',
+C:\Users\User02\AppData\Roaming\npm\bun.ps1:14 знак:3
++   & "$basedir/node_modules/bun/bin/bun.exe"   $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (37 |     servic...gth - 1] ?? '',:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+38 |     hasWarehouse,
+39 |   };
+40 | };
+41 | 
+42 | describe('R1/B3 смешанный заказ: поставщик назначается строке, а не процессу', () => {
+     ^
+error: Cannot use describe outside of the test runner. Run "bun test" to run tests.
+      at C:\Bases1C\vitauto\tests\unit\r1-seeds-contract.test.ts:42:1
+
+Bun v1.4.4 (Windows x64)

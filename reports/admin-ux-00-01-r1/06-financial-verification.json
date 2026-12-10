@@ -1,0 +1,8 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "C1",
+  "columns_checked": ["sale_price (строка процесса = PRICE процесса: 500/1050/2250/1650/1200/1350/1200/500/1050/2250/1500/1050)", "cost_price (ниже розницы), rrc (round(sale*1.18)), norm_hours (1.5 только car_repair_in), coefficient (1.25)", "customer_order.total: Σ sale_price строки × quantity строки, явно по строкам; mixed_order 6750 = 2250×1+2250×2", "задание: строка sale_price 1200, qty 1, заказ total 0 — УЗЛЫ db/seed/nodes.sql (визуальный набор)"],
+  "nodes_zero_total": "FIXED: генератор узлов пишет total = 1200 × узлов шага (раньше 0); unit-проверка: в сгенерированном nodes.sql нет заказов с total=0 при цене строки 1200 qty 1",
+  "isolation": "набор узлов визуальный: префикс ПРОВ-, отдельный ключ db:seed --nodes, удаление только по ПРОВ- (не трогает PROCESS/DEMO/acceptance); изоляция доказана boundary-структурой сида (10-data-preservation)",
+  "formulas": "новые финансовые формулы НЕ вводились: total = Σ строк (существующий инвариант), sale_price соответствует цене номенклатуры refs.sql, rrc/cost — демо-значения колонок",
+  "verdict": "FIXED (формула не подменена данными; данные согласованы с существующим контрактом)"
+}

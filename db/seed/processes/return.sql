@@ -25,11 +25,20 @@ values ('b0000000-0000-0000-0000-000000000008', 'a0000000-0000-0000-0000-0000000
         '2026-11-13', 'ВТ-RETURN-1', 'return', 1, 500, 340, 590,
         null, 1.25,
         'обычная', 'Москва', 'вернуть можно только отгруженное (N3): строка shipped + реальная отгрузка (expense) + shipment_doc_id',
-        null, null);
+        null, null)
+on conflict (id) do update set status = excluded.status, quantity = excluded.quantity,
+        nomenclature_id = excluded.nomenclature_id, customer_id = excluded.customer_id,
+        contract_id = excluded.contract_id, order_date = excluded.order_date,
+        internal_order_number = excluded.internal_order_number, process_id = excluded.process_id,
+        process_step = excluded.process_step, sale_price = excluded.sale_price,
+        cost_price = excluded.cost_price, rrc = excluded.rrc, norm_hours = excluded.norm_hours,
+        coefficient = excluded.coefficient, urgency = excluded.urgency, territory = excluded.territory,
+        comment = excluded.comment, supplier_id = excluded.supplier_id,
+        service_type_id = excluded.service_type_id;
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('b0000000-0000-0000-0000-000000000008', 'ЗК-RETURN-1', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
 insert into line_mark (id, marked, marked_by_id) values ('b0000000-0000-0000-0000-000000000008', false, null)
-on conflict (id) do update set marked = false, marked_by_id = null;
+on conflict (id) do update set marked = excluded.marked, marked_by_id = excluded.marked_by_id;
 
 insert into shipment (id, number, status, operation, date, counterparty_id, warehouse_id)
 values ('eeeeeeee-1111-1111-1111-111111111108', 'ОТ-RETURN-001', 'shipped', 'sale', current_date, '66666666-6666-6666-6666-666666666601', '44444444-4444-4444-4444-444444444401')

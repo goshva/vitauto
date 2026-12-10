@@ -1,0 +1,20 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "G/F regression",
+  "commands": {
+    "bun run typecheck": 0,
+    "bun run build": 0,
+    "bun run lint": 0,
+    "bun run verify:architecture": "1 — 14 нарушений в 248 файлах; ВСЕ предсуществующие (db/seed-arm/*: happy.ts 604/52 exp, registry.ts 222/15 exp, plan.ts 240/22 exp, apply.ts 204/8 exp, extract.ts 7 exp, target-check.ts 11 exp, gen-process-seeds.ts БЫЛО 254→теперь в data-модуле, lines-ui.ts БЫЛО 276→122, selection.ts БЫЛО 7 exp→4). НОВЫХ нарушений R1 не добавил; единичные свежие убраны (провенанс-env нарушения не R1)",
+    "bun run verify:contract": 0 ("openapi.json записан: 75 путей ... verify:contract: ok"),
+    "bun run verify:generated": 1 — ENOENT C:\\Bases1C\\prototype-spec.md (путь вне дерева; детерминизм map.json отдельно; сидов не касается)",
+    "bun run scripts/r1-determinism.ts": 0 — 13 файлов сидов детерминированы, 2 прогона равны",
+    "bun run verify:nodes": 1 — ECONNREFUSED 5434 (BLOCKED_ENV)",
+    "bun run verify:migration": 1 — отсутствуют provenance jsonl/ddd/*.json (предсуществующая среда)",
+    "bun run test:unit": "1 — 119 тестов, 11 файлов: R1-тесты (r1-seeds-contract, r1-canon-select) PASS; 7 упавших — ПРЕДСУЩЕСТВУЮЩИЕ (эталон index.html в корне отсутствует: roles-reference, problem) — BLOCKED_ENV (среда), НЕ R1-регрессии (до правок тот же набор падал)",
+    "bun run test:integration": "1 — 964 fail / 18 pass (нет БД; BLOCKED_ENV), включает r1-selection-isolation как BLOCKED_ENV",
+    "bun run e2e": "NOT_RUN — нет браузерного контура в среде; Playwright установлен как dev-зависимость без runnable-окружения; записано как NOT_RUN (не PASS)"
+  },
+  "r1_unit_test_files": ["tests/unit/r1-seeds-contract.test.ts (B3/B4/C1/D3)", "tests/unit/r1-canon-select.test.ts (E1)", "scripts/r1-determinism.ts (D1)", "tests/integration/r1-selection-isolation.test.ts (E2/E3, BLOCKED_ENV)"],
+  "seed_regression_files_regenerated": ["db/seed/processes/{happy,stock,mixed_order,delivery_split,virtual_buy,defect,cancel_supplier,return,return_mgr,return_internal,car_repair_in,repair_stock}.sql", "db/seed/nodes.sql"],
+  "classification_rule": "упавшие БД-зависимые прогоны помечаются BLOCKED_ENV и НЕ засчитываются PASS; прогоны, невозможные в среде (браузер/БД), помечены NOT_RUN/BLOCKED_ENV"
+}

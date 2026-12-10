@@ -70,7 +70,7 @@ export function filtersPanel(v: FilterValues, options: {
     .map(([code, title]) => `<option value="${esc(code)}"${
       v.status === code ? ' selected' : ''}>${esc(title)}</option>`).join('\n        ');
 
-  return `<form class="filters" data-testid="filters-panel"
+  return `<form id="lines-filter" class="filters" data-testid="filters-panel"
       hx-get="/ui/lines/panel" hx-target="#lines-panel" hx-swap="outerHTML"
       hx-trigger="change, submit, keyup[key=='Enter'] from:find input">
     <input type="hidden" name="view" value="${esc(options.operation)}">

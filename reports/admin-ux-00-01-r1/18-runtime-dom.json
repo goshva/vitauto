@@ -1,0 +1,10 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "G runtime/DOM",
+  "display_widths_required_px": [1920, 1440, 1280, 390],
+  "evidence_before_fix": "нет (живого прогона не было — БД недоступна)",
+  "evidence_after_fix": "статический рендер канона: tests/unit/r1-canon-select.test.ts — флажок type=checkbox в cell_select (E1), row-marked только у отмеченной, 58 канон-колонок и одна td cell_select на строку, aria-checked; панель: data-selected-ids/data-hidden-count/hidden-composition + кнопка раскрытия; id=actions дублей нет (grep по src: 0); серверный 409 состав операции (13-hidden-selection-safety); hx-include #lines-filter на toggle/transition/step кнопках (15-context-preservation)",
+  "browser": "NOT_RUN — Playwright есть как devDependency, но в среде нет ни браузера (playwright install не выполнен), ни работающего сервера (db boot ECONNREFUSED 5434). Разрешения 1920/1440/1280/390 не проверены визуально — честно NOT_RUN, не PASS",
+  "db_runtime": "BLOCKED_ENV — сервер стартует и падает на connect ECONNREFUSED 127.0.0.1:5434 (db.ts pool при первом запросе /health не успел; boot-лог: _server_boot.txt)",
+  "dom_integrity": "id=actions убран из обёртки панели и из фрагментов-обёрток job/supply/import/zone/cell (были <div id=\"actions\"> x6); канон-таблица 58/58; #lines-panel единственный; #lines-filter единственная форма отбора",
+  "verdict": "кодовые изменения готовы; обязательный браузерный+БД контур NOT_RUN/BLOCKED_ENV → административный итог RUNTIME_PENDING, не ACCEPTED"
+}

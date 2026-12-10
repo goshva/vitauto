@@ -1,0 +1,9 @@
+﻿bun.exe : $ bun run scripts/verify-contract.ts
+C:\Users\User02\AppData\Roaming\npm\bun.ps1:14 знак:3
++   & "$basedir/node_modules/bun/bin/bun.exe"   $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ bun run scripts/verify-contract.ts:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+openapi.json записан: 75 путей
+verify:contract: ok — proto/openapi.json единый контракт (JSON, пути есть), генератор детерминирован (2 прогона равны, CRLF/BOM), runtime-импортов backend//api/openapi.yaml/.go/pwa/ в src нет

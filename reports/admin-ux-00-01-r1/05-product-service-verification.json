@@ -1,0 +1,15 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "B4",
+  "construction_checked": "service_kind_id ?? (p.car ? SERVICE_KIND : null)",
+  "cases": {
+    "product": "happy/stock — service_type_id null у строки-товара",
+    "work": "car_repair_in — явный service_kind_id 2222... сохраняется (строка-работа)",
+    "product_with_car": "repair_stock (car:true, запчасть) — service_type_id НЕ назначается по автомобилю",
+    "work_with_car": "car_repair_in работа остаётся работой (явный признак)",
+    "product_in_work_order": "строка заказ-наряда без явного вида услуги не получает его по автомобилю; у repair_stock work_order ДОКУМЕНТА имеет service_type_id (заказ-наряд G1) — отдельно от строки",
+    "work_in_work_order": "вид услуги строки-работы только из явного service_kind_id"
+  },
+  "norm_hours_rule": "наличие norm_hours (1.5 у car_repair_in) НЕ служит единственным признаком услуги: у repair_stock norm_hours нет и вид услуги не назначается по автомобилю; генератор статически не содержит fallback «car → вид услуги» (проверка исходника в тесте)",
+  "manifest_flag_kept": "утверждённый признак классификации — service_type_id строки; канон-колонка 58 (service_type, JOIN) и line.service_type_id не изменены",
+  "verdict": "FIXED"
+}

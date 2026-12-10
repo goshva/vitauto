@@ -1,0 +1,9 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "E5",
+  "linesPanel_contract": "linesPanel(operation, filters, role, actorId) — 4 аргумента, без умолчаний (роль больше не дефолт 'admin'); фильтры передаются, а не литерал {}",
+  "callers_fixed": ["POST /ui/lines/:id/toggle", "POST /ui/lines/unmark", "POST /ui/lines/step", "POST /ui/lines/transition", "GET /ui/lines/panel (filtersOf(query))", "server.ts GET /lines (actorOfId(userIdOf(c)))"],
+  "filters_persisted_across": ["выбор строки (toggle несёт hx-include #lines-filter → фильтры формы в теле → filtersOfBody в перерисовку)", "снятие (unmark — так же)", "шаг процесса (step)", "переход (transition)", "ошибка операции (ошибка-фрагмент хранит view radio; ссылки «Вернуть список» /panel С GET восстанавливает отбор)"],
+  "preserved": ["продажа/закупка (view radio + operation из form.view)", "статус и прочие поля отбора (lines-filter: status/number/name/article/clientNumber/customer/supplier/urgency/base/plate/comment/dateFrom/dateTo/qtyFrom/qtyTo/marked)", "согласованный состав выбора (actor-scoped line_selection; кнопки шлют ids + confirmSelection)"],
+  "not_done": ["фокус и положение прокрутки: класс row-marked не сохраняет scrollTop; hx-preserve нет (нет персист-контракта); честно записано — сделано «по возможности» (панель целиком outerHTML, как требовала архитектура «панель одним блоком»); риск скачка остаётся (20-owner-decisions Q-03)",
+  "P13_fixed": "filterCount(view: op==='purchase'?'purchases':'sales') — литерал 'sales' убран; счётчик активного отбора соответствует разделу"
+}

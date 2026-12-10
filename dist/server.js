@@ -30638,6 +30638,29 @@ var init_unidentified_ui = __esm(() => {
   });
 });
 
+// src/selection.ts
+async function toggleSelection(actorId, lineId) {
+  const r = await pool.query(`insert into line_selection (line_id, actor_id) values ($1, $2) on conflict (line_id, actor_id) do nothing`, [lineId, actorId]);
+  if (r.rowCount && r.rowCount > 0)
+    return true;
+  await pool.query(`delete from line_selection where line_id = $1 and actor_id = $2`, [lineId, actorId]);
+  return false;
+}
+async function selectedLinesOf(actorId) {
+  const r = await pool.query(`select l.id, l.status, l.process_id as "processId", l.process_step as "processStep"
+       from line_selection s
+       join line l on l.id = s.line_id and not l.deleted
+      where s.actor_id = $1`, [actorId]);
+  return r.rows;
+}
+async function clearSelection(actorId) {
+  await pool.query(`delete from line_selection where actor_id = $1`, [actorId]);
+}
+var PROTO_ACTOR = "00000000-0000-0000-0000-000000000001", actorOfId = (userId) => userId ?? PROTO_ACTOR;
+var init_selection = __esm(() => {
+  init_db();
+});
+
 // src/domain/canon-columns.ts
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -30751,7 +30774,7 @@ var NOT_IMPLEMENTED_IDS, COST_FIELDS, costVisible2 = (role) => !COST_HIDDEN_ROLE
 }, projectCanonLine = (row, role) => {
   const safeRow = costVisible2(role) ? { ...row } : stripRestrictedRow(row, role);
   const cells = CANON_COLUMNS.map((c) => {
-    const vKey = c.viewField ?? (c.id === "cell_select" ? "marked" : null);
+    const vKey = c.viewField ?? (c.id === "cell_select" ? "actorMarked" in safeRow ? "actorMarked" : "marked" : null);
     const v = vKey ? safeRow[vKey] : safeRow[c.id];
     let state;
     let out = null;
@@ -30837,7 +30860,14 @@ var esc3 = (v) => v == null ? "" : String(v).replace(/&/g, "&amp;").replace(/</g
     return `<td class="c-offer" data-column-id="delivery_term"><span class="offer-one">${esc3(o?.supplier)} · ${esc3(o?.price)} ₽ · ${esc3(o?.days ?? null)}</span></td>`;
   }
   const opts = offers.map((o) => `<option value="${esc3(o?.id)}">${esc3(o?.supplier)} · ${esc3(o?.price)} ₽ · ${esc3(o?.days ?? null)}</option>`).join("");
-  return `<td class="c-offer" data-column-id="delivery_term"><select data-testid="offer-${esc3(rowId)}" hx-post="/ui/lines/${esc3(rowId)}/offer" hx-include="this" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="">— выберите —</option>${opts}</select></td>`;
+  return `<td class="c-offer" data-column-id="delivery_term"><select data-testid="offer-${esc3(rowId)}" hx-post="/ui/lines/${esc3(rowId)}/offer" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="">— выберите —</option>${opts}</select></td>`;
+}, markCellHtml = (lineId, marked) => {
+  const checked = marked ? " checked" : "";
+  return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc3(lineId)}">
+    <input type="checkbox" class="row-mark" data-testid="mark-canon-${esc3(lineId)}" data-row-id="${esc3(lineId)}"${checked}
+      hx-post="/ui/lines/${esc3(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
+      hx-trigger="click change" role="checkbox" aria-checked="${marked ? "true" : "false"}" aria-label="Отметить строку">
+  </td>`;
 }, canonTableHtml = (rows, opts) => {
   const groups = [];
   CANON_COLUMNS.forEach((c) => {
@@ -30849,16 +30879,31 @@ var esc3 = (v) => v == null ? "" : String(v).replace(/&/g, "&amp;").replace(/</g
       `);
   const tbody = rows.map((r) => {
     const line = projectCanonLine(r, opts.role);
+    const markedCell = line.cells.find((c) => c.id === "cell_select");
+    const isMarked = markedCell ? markedCell.value === true : false;
     const tds = line.cells.map((cell) => {
+      if (cell.id === "cell_select")
+        return markCellHtml(line.id, isMarked);
       if (cell.id === "delivery_term")
         return offerCellHtml(line.id, r.offers ?? null);
-      const pol = effectiveCell({ role: opts.role, actorId: "admin", columnId: cell.id, status: "", authorId: null, signedOriginal: opts.signedOriginal ?? false, lineClosed: false, documentRegistered: false, operation: cell.state === "VALUE" ? "direct_edit" : "read" });
-      const dataVal = pol.state === "VISIBLE_EDITABLE" ? ` data-cell-policy="VISIBLE_EDITABLE"` : "";
+      const status = String(r["status"] ?? "");
+      const pol = effectiveCell({
+        role: opts.role,
+        actorId: opts.actorId ?? null,
+        columnId: cell.id,
+        status,
+        authorId: r["authorId"] ?? null,
+        signedOriginal: r["signedOriginal"] === true || opts.signedOriginal === true,
+        lineClosed: status === "closed",
+        documentRegistered: r["documentRegistered"] === true,
+        operation: cell.state === "VALUE" ? "direct_edit" : "read"
+      });
+      const dataVal = pol.state === "VISIBLE_EDITABLE" ? ` data-cell-policy="${pol.state}"` : "";
       const content = cell.state === "RESTRICTED_VALUE" ? '<span class="restricted">закрыто</span>' : cell.state === "SOURCE_NOT_IMPLEMENTED" ? '<span class="unavailable">источник не подключён</span>' : cell.state === "SOURCE_UNAVAILABLE" ? '<span class="unavailable">недоступно</span>' : cell.state === "NULL_VALUE" ? '<span class="empty">—</span>' : cell.state === "ZERO_VALUE" ? String(cell.value) : esc3(cell.value);
       return `<td class="c-${cell.id} ${stateClass[cell.state] ?? ""}" data-column-id="${cell.id}" data-row-id="${esc3(line.id)}" data-source-state="${cell.state}"${dataVal} title="${esc3(policyTitle(pol.state, cell.policyHint))}">${content}</td>`;
     }).join(`
       `);
-    return `<tr class="line-row" data-row-id="${esc3(line.id)}" data-testid="row-${esc3(line.id)}">
+    return `<tr class="line-row${isMarked ? " row-marked" : ""}" data-row-id="${esc3(line.id)}" data-testid="row-${esc3(line.id)}">
       ${tds}
     </tr>`;
   }).join(`
@@ -33186,19 +33231,21 @@ function partialTransitions(lines) {
   const common = new Set(commonTransitions(lines).map((t) => t.to));
   return TRANSITIONS.filter((t) => !common.has(t.to)).map((t) => ({ transition: t, count: lines.filter((l) => t.from.includes(l.status)).length })).filter((x) => x.count > 0);
 }
-function actionsPanel(lines) {
+function actionsPanel(lines, ctx = {}) {
   const common = commonTransitions(lines);
   const partial = partialTransitions(lines);
+  const hiddenCount = ctx.hiddenMarkedIds?.length ?? 0;
+  const composeAttrs = lines.length > 0 ? ` data-selected-ids="${esc2(lines.map((l) => l.id).join(","))}" data-hidden-count="${hiddenCount}"` : "";
   const steps = stepsPanel(lines);
   const buttons = steps !== "" ? "" : common.map((t) => `<button type="button" data-testid="action-${esc2(t.to)}"
-        hx-post="/ui/lines/transition" hx-vals='{"to":"${esc2(t.to)}"}'
-        hx-target="#lines-panel" hx-swap="outerHTML"
-        title="Узел ${esc2(t.node)}">${esc2(t.title)}</button>`).join(`
+        hx-post="/ui/lines/transition" hx-vals='{"to":"${esc2(t.to)}","confirmSelection":"1"}'
+        hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
+        title="Узел ${esc2(t.node)}"${hiddenCount > 0 ? " disabled" : ""}>${esc2(t.title)}</button>`).join(`
       `);
   const note = partial.length && steps === "" ? `<div class="toast" data-testid="partial-note" role="status">
       <span>Недоступно для части строк: ${partial.map((x) => `${esc2(x.transition.title)} (${x.count})`).join(", ")}</span>
       <button type="button" data-testid="unmark-all"
-        hx-post="/ui/lines/unmark" hx-target="#lines-panel" hx-swap="outerHTML">
+        hx-post="/ui/lines/unmark" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML">
         Снять выделение со всех</button>
     </div>` : "";
   const chain = chainPanel(lines);
@@ -33207,14 +33254,21 @@ function actionsPanel(lines) {
       <span class="buttons">${buttons}</span></div>` : ""}
   ${steps}
   ${note}
+  ${hiddenComposition(ctx)}
   ${chain}
 </div>` : "";
-  return `<div id="actions" data-testid="actions-panel" data-count="${lines.length}">
+  return `<div data-testid="actions-panel" data-count="${lines.length}"${composeAttrs}>
   <span class="marked-count" data-testid="mark-count">${lines.length}</span>
   <span class="hint" data-testid="actions-hint">${esc2(hint(lines))}</span>
 ${floating}
 </div>`;
 }
+var hiddenComposition = (ctx) => (ctx.hiddenMarkedIds?.length ?? 0) > 0 ? `<div class="toast" data-testid="hidden-composition" role="status">
+      <span>Отмечено за фильтром: ${esc2(ctx.hiddenMarkedIds.join(", "))} — состав выбора не виден в списке.</span>
+      <button type="button" data-testid="reveal-selection"
+        hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"marked":"true"}' hx-target="#lines-panel" hx-swap="outerHTML">
+        Раскрыть состав выбора</button>
+    </div>` : "";
 var init_actions = __esm(() => {
   init_transition();
   init_html3();
@@ -33259,7 +33313,7 @@ function filtersPanel(v, options) {
       `);
   const statuses = Object.entries(STATUS_TITLES).map(([code, title]) => `<option value="${esc2(code)}"${v.status === code ? " selected" : ""}>${esc2(title)}</option>`).join(`
         `);
-  return `<form class="filters" data-testid="filters-panel"
+  return `<form id="lines-filter" class="filters" data-testid="filters-panel"
       hx-get="/ui/lines/panel" hx-target="#lines-panel" hx-swap="outerHTML"
       hx-trigger="change, submit, keyup[key=='Enter'] from:find input">
     <input type="hidden" name="view" value="${esc2(options.operation)}">
@@ -33416,15 +33470,16 @@ var init_lines_filters = __esm(() => {
 });
 
 // src/lines-query.ts
-function composeListQuery(operation, filters = {}, limit = 100) {
+function composeListQuery(operation, filters = {}, limit = 100, actorId) {
   const all = { ...filters, view: operation === "purchase" ? "purchases" : "sales", limit, cursor: 0 };
   const { where, params } = buildFilter(all);
   params.push(limit);
-  const sql = LIST_SQL2.replace("%WHERE%", where).replace("%LIMIT%", `$${params.length}`);
-  return { sql, params };
+  const actorSql = actorId != null ? `$${params.length + 1}` : "null";
+  const sql = LIST_SQL2.replace("%WHERE%", where).replace("%LIMIT%", `$${params.length}`).replace("$ACTOR", actorSql);
+  return { sql, params: actorId != null ? [actorId, ...params] : [null, ...params] };
 }
-async function canonLoadRows(operation, filters = {}, limit = 100) {
-  const { sql, params } = composeListQuery(operation, filters, limit);
+async function canonLoadRows(operation, filters = {}, limit = 100, actorId) {
+  const { sql, params } = composeListQuery(operation, filters, limit, actorId);
   const r = await pool.query(sql, params);
   return r.rows;
 }
@@ -33433,30 +33488,132 @@ var LIST_SQL2 = `
          v."nomenclatureArticle", v."clientOrderNumber",
          v."quantity", v."stockQty", v."reserveQty", v."customer", v."salePrice", v."saleSum",
          v."comment", v."urgency",
+         -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
+         -- бизнес-отметка (line_mark.marked — семантику не трогаем). Два сеанса не смешиваются.
+         coalesce((select ls.line_id from line_selection ls
+                   where ls.line_id = v."id" and ls.actor_id = $ACTOR), false) as "actorMarked",
          -- Варианты поставки (ФТ v2 п. 12): поле выбора — В САМОЙ СТРОКЕ, как и
          -- требует ФТ, а не за кнопкой «показать варианты».
          --
          -- Связь идёт через таблицу line: в представлении нет nomenclature_id, а
          -- пересобирать его ради одного поля — дороже, чем один подзапрос.
          (select json_agg(json_build_object(
-                   'id', o.id, 'supplier', cp.name, 'price', o.price::text,
-                   'days', o.delivery_days)
-                 order by o.delivery_days nulls last, o.price)
-            from supplier_offer o
-            join counterparty cp on cp.id = o.supplier_id and cp.deleted_at is null
-           where o.deleted_at is null
-             and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
-         (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
-           where l.id = v."id" and not l.deleted) as "chosenOffer"
-    from line_view v
-   %WHERE%
-   -- Порядок задаётся номером строки, а НЕ срочностью: срочность — только метка
-   -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.
-   order by v."order"
-   limit %LIMIT%`;
+                    'id', o.id, 'supplier', cp.name, 'price', o.price::text,
+                    'days', o.delivery_days)
+                  order by o.delivery_days nulls last, o.price)
+             from supplier_offer o
+             join counterparty cp on cp.id = o.supplier_id and cp.deleted_at is null
+            where o.deleted_at is null
+              and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
+          (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
+            where l.id = v."id" and not l.deleted) as "chosenOffer"
+     from line_view v
+    %WHERE%
+    -- Порядок задаётся номером строки, а НЕ срочностью: срочность — только метка
+    -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.
+    order by v."order"
+    limit %LIMIT%`;
 var init_lines_query = __esm(() => {
   init_db();
   init_lines_filters();
+});
+
+// src/lines-ui-handlers.ts
+function registerLinesUiActions(ui) {
+  const operation = (view) => view === "purchases" ? "purchase" : "sale";
+  const PROTO_ACTOR = "00000000-0000-0000-0000-000000000001";
+  const actorFor = (c) => userIdOf(c) ?? PROTO_ACTOR;
+  const armErrorFragment = (status, message, op) => {
+    const html = `<div id="lines-panel" data-testid="lines-panel" data-error="1">
+      <p class="hint arm-error" data-testid="arm-error" role="alert">${esc(message)}</p>
+      <form class="filter" data-testid="view-filter">
+        <label><input type="radio" name="view" value="sales" data-testid="view-sales" ${op === "sale" ? "checked" : ""}
+          hx-get="/ui/lines/panel" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи</label>
+        <label><input type="radio" name="view" value="purchases" data-testid="view-purchases" ${op === "purchase" ? "checked" : ""}
+          hx-get="/ui/lines/panel" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
+      </form>
+      <p class="hint"><a href="/lines">Вернуть список</a></p>
+    </div>`;
+    return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "hx-trigger": "arm-error" } });
+  };
+  const esc = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  ui.post("/ui/lines/:id/toggle", async (c) => {
+    const id = c.req.param("id");
+    const actorId = actorFor(c);
+    const exists = await pool.query(`select 1 from line where id = $1 and not deleted`, [id]);
+    if (exists.rowCount === 0) {
+      return problemResponse(c, new Problem(404, "not_found", `Строка ${id} не найдена`));
+    }
+    const form = await c.req.parseBody();
+    const op = operation(typeof form.view === "string" ? form.view : c.req.query("view"));
+    const filters = filtersOfBody(form);
+    await toggleSelection(actorId, id);
+    await pool.query(`insert into line_mark (id, marked, marked_by_id) values ($1, true, $2)
+       on conflict (id) do update set marked = not line_mark.marked, marked_by_id = $2`, [id, actorId]);
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+  ui.post("/ui/lines/unmark", async (c) => {
+    const form = await c.req.parseBody();
+    const op = operation(typeof form.view === "string" ? form.view : undefined);
+    const filters = filtersOfBody(form);
+    const actorId = actorFor(c);
+    await clearSelection(actorId);
+    await pool.query(`update line_mark set marked = false, marked_by_id = null where marked and marked_by_id is not distinct from $1`, [actorId]);
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+  ui.post("/ui/lines/step", async (c) => {
+    const form = await c.req.parseBody();
+    const dir = String(form.dir ?? "next");
+    const op = operation(typeof form.view === "string" ? form.view : undefined);
+    const filters = filtersOfBody(form);
+    const actorId = actorFor(c);
+    await init_server2();
+    const res = await app.request("/lines/step", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...sessionHeaders(c) },
+      body: JSON.stringify({ dir })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "сбой операции");
+      return armErrorFragment(res.status, text, op);
+    }
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+  ui.post("/ui/lines/transition", async (c) => {
+    const form = await c.req.parseBody();
+    const to = String(form.to ?? "");
+    const op = operation(typeof form.view === "string" ? form.view : undefined);
+    const filters = filtersOfBody(form);
+    const actorId = actorFor(c);
+    const selected = await selectedLinesOf(actorId);
+    const selectedIds = new Set(selected.map((m) => m.id));
+    const clientIds = typeof form.ids === "string" && form.ids !== "" ? new Set(form.ids.split(",").map((s) => s.trim()).filter(Boolean)) : null;
+    const confirmed = String(form.confirmSelection ?? "") === "1";
+    if (clientIds && (clientIds.size !== selectedIds.size || ![...clientIds].every((id) => selectedIds.has(id)))) {
+      return armErrorFragment(409, `Состав операции не совпадает с выбором: выбрано ${selectedIds.size}, в форме ${clientIds.size}. ` + `Раскройте состав выбора (отметка «только отмеченные») и подтвердите.`, op);
+    }
+    if (!confirmed && selectedIds.size > 0) {
+      return armErrorFragment(409, `Операция затрагивает ${selectedIds.size} строк(и). Подтвердите состав выбора.`, op);
+    }
+    await init_server2();
+    const res = await app.request("/lines/transition", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...sessionHeaders(c) },
+      body: JSON.stringify({ to })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "сбой операции");
+      return armErrorFragment(res.status, text, op);
+    }
+    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+  });
+}
+var init_lines_ui_handlers = __esm(async () => {
+  init_db();
+  init_auth();
+  init_selection();
+  init_problem();
+  await init_lines_ui();
 });
 
 // src/lines-ui.ts
@@ -33465,20 +33622,19 @@ function wantsHtml(c) {
     return true;
   return (c.req.header("accept") ?? "").includes("text/html");
 }
-async function loadMarked() {
-  const r = await pool.query(`select id, status, process_id as "processId", process_step as "processStep"
-       from line
-      where id in (select id from line_mark where marked) and not deleted`);
-  return r.rows;
+function actionsBlock(marked, ctx = {}) {
+  return `<div data-testid="actions-block">${actionsPanel(marked, ctx)}</div>`;
 }
-function actionsBlock(marked) {
-  return `<div id="actions">${actionsPanel(marked)}</div>`;
-}
-async function linesPanel(operation, filters, role) {
-  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters), loadMarked()]);
-  const active = filterCount({ ...filters, view: "sales" });
-  return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}">
-  ${actionsBlock(marked)}
+async function linesPanel(operation, filters, role, actorId) {
+  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters), selectedLinesOf(actorId)]);
+  const markedIds = new Set(marked.map((m) => m.id));
+  const visibleIds = new Set(rows.map((r) => String(r?.id)));
+  const hiddenMarkedIds = marked.filter((m) => !visibleIds.has(m.id)).map((m) => m.id);
+  const active = filterCount({ ...filters, view: operation === "purchase" ? "purchases" : "sales" });
+  return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}"
+      data-marked-count="${marked.length}" data-hidden-marked="${hiddenMarkedIds.length}"
+      data-marked-ids="${escAttr(markedIds.size ? [...markedIds].join(",") : "")}">
+  ${actionsBlock(marked, { hiddenMarkedIds, view: operation })}
   <form class="filter" data-testid="view-filter">
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
       ${operation === "sale" ? "checked" : ""}
@@ -33492,23 +33648,51 @@ async function linesPanel(operation, filters, role) {
          Под заданный отбор не подходит ни одна строка.
          <a href="/lines">Сбросить отбор</a>.
        </p>` : ""}
-  ${canonTableHtml(rows.map((r) => r), { view: operation === "purchase" ? "purchases" : "sales", role, statuses: [...STATUSES], signedOriginal: false })}
+  ${canonTableHtml(rows.map((r) => r), { view: operation === "purchase" ? "purchases" : "sales", role, actorId, statuses: [...STATUSES], signedOriginal: false })}
 </div>`;
 }
-async function linesPage(operation, filters, role) {
+function filtersOfBody(form) {
+  const out = {};
+  for (const k of [
+    "status",
+    "number",
+    "name",
+    "article",
+    "clientNumber",
+    "customer",
+    "supplier",
+    "urgency",
+    "base",
+    "plate",
+    "comment",
+    "dateFrom",
+    "dateTo",
+    "marked"
+  ]) {
+    const v = form[k];
+    if (typeof v === "string" && v !== "")
+      out[k] = v;
+  }
+  if (typeof form.qtyFrom === "string" && form.qtyFrom !== "" && Number.isFinite(Number(form.qtyFrom)))
+    out.qtyFrom = Number(form.qtyFrom);
+  if (typeof form.qtyTo === "string" && form.qtyTo !== "" && Number.isFinite(Number(form.qtyTo)))
+    out.qtyTo = Number(form.qtyTo);
+  return out;
+}
+async function linesPage(operation, filters, role, actorId) {
   return layout({
     active: "lines",
     title: "Строки заказов",
     testId: "page-lines",
     body: `${importPanel()}
-    ${await linesPanel(operation, filters, role)}`
+    ${await linesPanel(operation, filters, role, actorId)}`
   });
 }
-var linesUi, operation = (view) => view === "purchases" ? "purchase" : "sale";
-var init_lines_ui = __esm(() => {
+var linesUi, escAttr = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), operation = (view) => view === "purchases" ? "purchase" : "sale";
+var init_lines_ui = __esm(async () => {
   init_dist3();
-  init_db();
   init_auth();
+  init_selection();
   init_html3();
   init_canon_lines();
   init_actions();
@@ -33516,52 +33700,12 @@ var init_lines_ui = __esm(() => {
   init_lines_filters();
   init_status();
   init_lines_query();
-  init_problem();
   linesUi = new Hono2;
   linesUi.get("/ui/lines/panel", async (c) => {
     const op = operation(c.req.query("view"));
-    return c.html(await linesPanel(op, filtersOf(c.req.query()), roleOf(c)));
+    return c.html(await linesPanel(op, filtersOf(c.req.query()), roleOf(c), userIdOf(c) ?? "00000000-0000-0000-0000-000000000001"));
   });
-  linesUi.post("/ui/lines/:id/toggle", async (c) => {
-    const id = c.req.param("id");
-    const exists = await pool.query(`select 1 from line where id = $1 and not deleted`, [id]);
-    if (exists.rowCount === 0) {
-      return problemResponse(c, new Problem(404, "not_found", `Строка ${id} не найдена`));
-    }
-    await pool.query(`insert into line_mark (id, marked) values ($1, true)
-     on conflict (id) do update set marked = not line_mark.marked`, [id]);
-    return c.html(await linesPanel(operation(c.req.query("view")), {}, roleOf(c)));
-  });
-  linesUi.post("/ui/lines/unmark", async (c) => {
-    const form = await c.req.parseBody();
-    const op = operation(typeof form.view === "string" ? form.view : undefined);
-    await pool.query(`update line_mark set marked = false where marked`);
-    return c.html(await linesPanel(op, {}, roleOf(c)));
-  });
-  linesUi.post("/ui/lines/step", async (c) => {
-    const form = await c.req.parseBody();
-    const dir = String(form.dir ?? "next");
-    const op = operation(typeof form.view === "string" ? form.view : undefined);
-    await init_server2();
-    await app.request("/lines/step", {
-      method: "POST",
-      headers: { "content-type": "application/json", ...sessionHeaders(c) },
-      body: JSON.stringify({ dir })
-    });
-    return c.html(await linesPanel(op, {}, roleOf(c)));
-  });
-  linesUi.post("/ui/lines/transition", async (c) => {
-    const form = await c.req.parseBody();
-    const to = String(form.to ?? "");
-    const op = operation(typeof form.view === "string" ? form.view : undefined);
-    await init_server2();
-    await app.request("/lines/transition", {
-      method: "POST",
-      headers: { "content-type": "application/json", ...sessionHeaders(c) },
-      body: JSON.stringify({ to })
-    });
-    return c.html(await linesPanel(op, {}, roleOf(c)));
-  });
+  await init_lines_ui_handlers().then(() => ({})).then((m) => registerLinesUiActions(linesUi));
 });
 
 // src/jobs-backup.ts
@@ -35665,12 +35809,12 @@ async function loadRows2() {
       order by "order"`, [SUPPLY_STATUSES]);
   return r.rows;
 }
-async function loadMarked2() {
+async function loadMarked() {
   const r = await pool.query(`select id, status from line where id in (select id from line_mark where marked) and not deleted`);
   return r.rows;
 }
 async function supplyPanel() {
-  const [rows, marked] = await Promise.all([loadRows2(), loadMarked2()]);
+  const [rows, marked] = await Promise.all([loadRows2(), loadMarked()]);
   return `<div id="lines-panel" data-testid="supply-panel">
   ${actionsPanel(marked)}
   ${rows.length === 0 ? '<p data-testid="supply-empty">Строк в снабжении нет</p>' : linesTable(rows, "supply")}
@@ -40577,11 +40721,12 @@ async function markedIds() {
   return r.rows;
 }
 var linesUiActions, opOf = (v) => v === "purchases" ? "purchase" : "sale", SUPPLY;
-var init_lines_ui_actions = __esm(() => {
+var init_lines_ui_actions = __esm(async () => {
   init_dist3();
   init_auth();
+  init_selection();
   init_db();
-  init_lines_ui();
+  await init_lines_ui();
   linesUiActions = new Hono2;
   linesUiActions.post("/ui/lines/job", async (c) => {
     const form = await c.req.parseBody();
@@ -40598,7 +40743,7 @@ var init_lines_ui_actions = __esm(() => {
               (select id from counterparty where is_supplier and deleted_at is null limit 1), 0
          from line l where l.id = $1 and not l.deleted`, [take[0].id]);
     }
-    return c.html(await linesPanel(op, {}, roleOf(c)));
+    return c.html(await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c))));
   });
   SUPPLY = {
     paid: { to: "paid", from: ["ordered"] },
@@ -40614,7 +40759,7 @@ var init_lines_ui_actions = __esm(() => {
     const status = String(form.status ?? "");
     const rule = SUPPLY[status];
     if (!rule) {
-      return c.html((await linesPanel(op, {}, roleOf(c))).replace('<div id="actions"', `<p class="hint-partial" data-testid="supply-error">Неизвестный статус снабжения</p><div id="actions"`));
+      return c.html((await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c)))).replace('<div id="actions"', `<p class="hint-partial" data-testid="supply-error">Неизвестный статус снабжения</p><div id="actions"`));
     }
     for (const l of await markedIds()) {
       if (!rule.from.includes(l.status))
@@ -40622,14 +40767,14 @@ var init_lines_ui_actions = __esm(() => {
       await pool.query(`update line set status = $2, version = version + 1, updated_at = now() where id = $1`, [l.id, rule.to]);
       await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
     }
-    return c.html(await linesPanel(op, {}, roleOf(c)));
+    return c.html(await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c))));
   });
   linesUiActions.post("/ui/lines/import", async (c) => {
     const form = await c.req.parseBody();
     const op = opOf(form.view);
     const name = String(form.name ?? "").trim();
     if (!name) {
-      return c.html((await linesPanel(op, {}, roleOf(c))).replace('<div id="actions"', `<p class="hint-partial" data-testid="import-error">Укажите наименование</p><div id="actions"`));
+      return c.html((await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c)))).replace('<div id="actions"', `<p class="hint-partial" data-testid="import-error">Укажите наименование</p><div id="actions"`));
     }
     const customer = await pool.query(`select id from counterparty where is_customer and deleted_at is null order by code limit 1`);
     const contract = await pool.query(`select id from contract where deleted_at is null order by code limit 1`);
@@ -40647,7 +40792,7 @@ var init_lines_ui_actions = __esm(() => {
       String(form.unit ?? "")
     ]);
     await pool.query(`insert into line_mark (id, marked) values ($1, false)`, [line.rows[0].id]);
-    return c.html(await linesPanel(op, {}, roleOf(c)));
+    return c.html(await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c))));
   });
   linesUiActions.post("/ui/lines/:id/offer", async (c) => {
     const id = c.req.param("id");
@@ -40668,7 +40813,7 @@ var init_lines_ui_actions = __esm(() => {
         </div>`, res.status);
       }
     }
-    return c.html(await linesPanel(op, {}, roleOf(c)));
+    return c.html(await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c))));
   });
 });
 
@@ -41342,14 +41487,14 @@ async function choices() {
   return { entities: e.rows.map((x) => x.entity), fields: f.rows.map((x) => x.field) };
 }
 var auditUi;
-var init_audit_ui = __esm(() => {
+var init_audit_ui = __esm(async () => {
   init_dist3();
   init_db();
   init_auth();
   init_problem();
   init_html3();
   init_audit2();
-  init_lines_ui();
+  await init_lines_ui();
   auditUi = new Hono2;
   auditUi.get("/ui/lines/:id/history", async (c) => {
     const noRight = guard(c, "audit.read");
@@ -42240,12 +42385,13 @@ async function markedIds2() {
   return r.rows;
 }
 var linesUiWarehouse, opOf2 = (v) => v === "purchases" ? "purchase" : "sale";
-var init_lines_ui_warehouse = __esm(() => {
+var init_lines_ui_warehouse = __esm(async () => {
   init_dist3();
   init_auth();
+  init_selection();
   init_db();
-  init_lines_ui();
   init_html3();
+  await init_lines_ui();
   linesUiWarehouse = new Hono2;
   linesUiWarehouse.post("/ui/lines/zone", async (c) => {
     const form = await c.req.parseBody();
@@ -42253,7 +42399,7 @@ var init_lines_ui_warehouse = __esm(() => {
     const zoneId = String(form.zoneId ?? "");
     const zone = await pool.query(`select code, name from warehouse_zone where id = $1 and deleted_at is null`, [zoneId]);
     if (zone.rowCount === 0) {
-      return c.html((await linesPanel(op, {}, roleOf(c))).replace('<div id="actions"', '<p class="hint-partial" data-testid="zone-error">Зона не найдена</p><div id="actions"'));
+      return c.html((await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c)))).replace('<div id="actions"', '<p class="hint-partial" data-testid="zone-error">Зона не найдена</p><div id="actions"'));
     }
     const free = await pool.query(`select id from storage_cell where zone_id = $1 and not blocked and deleted_at is null
       order by code limit 1`, [zoneId]);
@@ -42262,7 +42408,7 @@ var init_lines_ui_warehouse = __esm(() => {
         where id = $1`, [l.id, zoneId, free.rows[0]?.id ?? null]);
       await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
     }
-    return c.html(await linesPanel(op, {}, roleOf(c)));
+    return c.html(await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c))));
   });
   linesUiWarehouse.post("/ui/lines/cell", async (c) => {
     const form = await c.req.parseBody();
@@ -42271,13 +42417,13 @@ var init_lines_ui_warehouse = __esm(() => {
     const cell = await pool.query(`select code, blocked from storage_cell where id = $1 and deleted_at is null`, [cellId]);
     if (cell.rowCount === 0 || cell.rows[0].blocked) {
       const why = cell.rowCount === 0 ? "Ячейка не найдена" : `Ячейка ${cell.rows[0].code} заблокирована`;
-      return c.html((await linesPanel(op, {}, roleOf(c))).replace('<div id="actions"', `<p class="hint-partial" data-testid="cell-error">${esc2(why)}</p><div id="actions"`));
+      return c.html((await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c)))).replace('<div id="actions"', `<p class="hint-partial" data-testid="cell-error">${esc2(why)}</p><div id="actions"`));
     }
     for (const l of await markedIds2()) {
       await pool.query(`update line set cell_id = $2, version = version + 1, updated_at = now() where id = $1`, [l.id, cellId]);
       await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
     }
-    return c.html(await linesPanel(op, {}, roleOf(c)));
+    return c.html(await linesPanel(op, filtersOfBody(form), roleOf(c), actorOfId(userIdOf(c))));
   });
 });
 
@@ -42412,22 +42558,22 @@ var init_routes = __esm(async () => {
   init_orders();
   init_orders_edit();
   init_orders_refusal();
-  init_lines_ui();
-  init_lines_ui_actions();
   init_import_paste2();
   init_returns_find2();
   init_audit_api();
-  init_audit_ui();
   init_jobs_ui();
   init_matching_routes();
   init_reports();
   init_reports_ui();
   init_lines_steps();
   init_lines_process();
-  init_lines_ui_warehouse();
   await __promiseAll([
     init_documents_ui(),
-    init_test_hooks()
+    init_test_hooks(),
+    init_lines_ui(),
+    init_lines_ui_actions(),
+    init_audit_ui(),
+    init_lines_ui_warehouse()
   ]);
 });
 
@@ -42487,9 +42633,9 @@ var init_server2 = __esm(async () => {
   init_fleet_ui();
   init_invoices_ui();
   init_unidentified_ui();
-  init_lines_ui();
   init_lines_filters();
   init_auth();
+  init_selection();
   init_scheduler();
   init_db();
   init_problem();
@@ -42499,7 +42645,10 @@ var init_server2 = __esm(async () => {
   init_rate_limit();
   init_ws_hub();
   init_session();
-  await init_routes();
+  await __promiseAll([
+    init_lines_ui(),
+    init_routes()
+  ]);
   app = new OpenAPIHono;
   app.use("*", requestId);
   app.use("*", requireSession);
@@ -42522,7 +42671,7 @@ var init_server2 = __esm(async () => {
     if (!wantsHtml(c))
       return next();
     const view = c.req.query("view");
-    return c.html(await linesPage(view === "purchases" ? "purchase" : "sale", filtersOf(c.req.query()), roleOf(c)));
+    return c.html(await linesPage(view === "purchases" ? "purchase" : "sale", filtersOf(c.req.query()), roleOf(c), actorOfId(userIdOf(c))));
   });
   app.get("/fleet", async (c, next) => {
     if (!wantsHtml(c))

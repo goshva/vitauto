@@ -6,7 +6,8 @@ import { invoicesPage } from './invoices-ui.ts';
 import { unidentifiedPage } from './unidentified-ui.ts';
 import { linesPage, wantsHtml } from './lines-ui.ts';
 import { filtersOf } from './lines-filters.ts';
-import { roleOf } from './auth.ts';
+import { roleOf, userIdOf } from './auth.ts';
+import { actorOfId } from './selection.ts';
 import type { FilterValues } from './views/filters.ts';
 import { startScheduler, stopScheduler } from './scheduler.ts';
 import { pool } from './db.ts';
@@ -85,8 +86,9 @@ app.get('/lines', async (c, next) => {
     filtersOf(c.req.query()) as FilterValues,
     // Роль передаётся на страницу: по ней таблица решает, какие колонки показывать.
     // Без неё страница показала бы всё, а фрагмент после отметки — скрыл: таблица
-    // менялась бы на глазах.
+    // менялась бы на глазах. Действующее лицо — для изолированного выбора строк (E2/E3).
     roleOf(c),
+    actorOfId(userIdOf(c)),
   ));
 });
 

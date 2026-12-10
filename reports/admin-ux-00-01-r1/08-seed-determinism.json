@@ -1,0 +1,7 @@
+{
+  "task": "ADMIN-UX-00/01-R1", "phase": "D1",
+  "generator_runs": ["bun run scripts/gen-process-seeds.ts → 12 файлов db/seed/processes/*.sql", "bun run scripts/gen-nodes-seed.ts → db/seed/nodes.sql"],
+  "commands": { "typecheck": 0, "build": 0, "lint": 0, "verify:contract": 0, "verify:generated": "exit 1 — ENOENT C:\\Bases1C\\prototype-spec.md (путь вне дерева; НЕ относится к сидам: map.json-детерминизм отдельный)", "r1-determinism": "exit 0 — 13 файлов сидов, 2 прогона равны, CRLF/BOM-инвариантно (scripts/r1-determinism.ts)", "verify:nodes": "exit 1 — connect ECONNREFUSED 127.0.0.1:5434 (БД недоступна; прогон НЕ засчитан)", "verify:migration": "exit 1 — отсутствуют provenance jsonl/ddd артефакты миграции (предсуществующая среда, не R1)" },
+  "sql_not_hand_edited": "все изменения вносились ТОЛЬКО в генераторы (scripts/gen-process-seeds.ts, scripts/gen-process-seeds-data.ts, scripts/gen-nodes-seed.ts); db/seed/processes/*.sql и db/seed/nodes.sql — артефакты повторного прогона (git diff: перегенерация); ручной правки SQL нет",
+  "idempotency_clause": "line insert on conflict (id) do update по всем финансовым колонкам строки; узловые line — sale_price/cost_price/rrc/norm_hours/coefficient/urgency/territory/quantity/nomenclature_id/supplier_id/service_type_id; процессы дополнительно delete-before-insert по UUID строк и заказа; узлы delete по префиксу ПРОВ-"
+}

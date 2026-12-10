@@ -1,0 +1,24 @@
+﻿bun.exe : $ bun run scripts/arch.ts
+C:\Users\User02\AppData\Roaming\npm\bun.ps1:14 знак:3
++   & "$basedir/node_modules/bun/bin/bun.exe"   $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ bun run scripts/arch.ts:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+архитектура: 15 нарушений в 248 файлах
+  src/domain/canon-columns.ts: экспорты — 10 (лимит 5)
+  src/domain/canon-projection.ts: экспорты — 8 (лимит 5)
+  src/domain/cell-policy.ts: экспорты — 9 (лимит 5)
+  src/domain/decimal.ts: экспорты — 10 (лимит 5)
+  src/selection.ts: экспорты — 6 (лимит 5)
+  db/seed-arm/apply.ts: размер — 204 строк (лимит 200)
+  db/seed-arm/apply.ts: экспорты — 8 (лимит 5)
+  db/seed-arm/extract.ts: экспорты — 7 (лимит 5)
+  db/seed-arm/happy.ts: размер — 604 строк (лимит 200)
+  db/seed-arm/happy.ts: экспорты — 52 (лимит 5)
+  db/seed-arm/registry.ts: размер — 222 строк (лимит 200)
+  db/seed-arm/registry.ts: экспорты — 15 (лимит 5)
+  db/seed-arm/target-check.ts: экспорты — 11 (лимит 5)
+  db/seed-arm-plan.ts: размер — 240 строк (лимит 200)
+  db/seed-arm-plan.ts: экспорты — 22 (лимит 5)
+error: script "verify:architecture" exited with code 1
