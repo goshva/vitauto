@@ -1,0 +1,14 @@
+{
+  "task": "10.19-R6-A",
+  "phase": "G1/G2 — контроль изменений (до/после канона; разрешённые пути)",
+  "canonHashesBeforeAfter": {
+    "method": "sha256 рабочего дерева spec/canon/*.json (Get-FileHash) + git hash-object == HEAD blob",
+    "beforeThisTask": "01-canon-fingerprint.json sha256-записи (0f0424e0… columns и т.д.); hash-object==HEAD-blob 9/9 до записи артефактов (пустое дерево)",
+    "afterThisTask": "файлы spec/canon не перезаписывались этим ходом; verifier BV-04 сверяет диск с записями 01 в реальном прогоне (ожидание PASS — канон не тронут)",
+    "gitScopeBaselineToHead": "git diff --stat 65967d0..HEAD (исторические коммиты R5–R7.2, НЕ этот ход): 138 файлов / +65700/−58. В списке НЕТ spec/canon/*; НЕТ src/domain/canon-columns.ts как M (A после базлайна — появление при промежуточных коммитах, содержимое стабильно с da1da979 по R5 01); НЕТ миграций (db/migrations в name-only diff пуст); openapi.json = исторические 6 строк (не R6-A); src/domain/canon-columns.ts/cell-policy.ts/decimal.ts — добавлены историей R5 (не «изменены бизнес-логикой» этим заданием)",
+    "thisTurnNewOrModified": ["reports/canon-arm-ui02-r6-a/* (16 артефактов + baseline-manifest.json + logs/)", "tools/canon-baseline/verify-baseline.ts", ".tmp/collect-baseline.ts, .tmp/coverage.ts, .tmp/gen-07.ts (gitignored scratch)", "logs/ (gitignored; не используются под baseline-*.json)"],
+    "notTouched": ["spec/canon/* (9 замороженных реестров)", "src/domain/canon-columns.ts, cell-policy.ts, decimal.ts, od-arm-contract.ts (не изменены ходом)", "src/lines-fields.ts и бизнес-логика", "db/migrations (исторические)", "acl/API/UI (src/views, public, openapi.json не трогались ходом)", "существующие тесты (не ослаблены/удалены)", "исторические отчёты R5/R7 (не перезаписаны)", "финансовые формулы (sale_price=rrc×coef не менялась — только задокументирована в 06)"],
+    "proof": "git status --porcelain=v1 до записи = пусто; после записи — только untracked разрешённых путей (реестр отчётов не отслеживался до этого хода — untracked-артефакты в разрешённом контуре G2); verifier повторный прогон подтверждает SHA диска = 01"
+  },
+  "gateGVerdict": "PASS (в пределах хода R6-A): запрещённых изменений нет; новые инструменты — в выделенном контуре tools/canon-baseline (изменение package.json/lockfile/pipeline ради новой команды НЕ выполнялось — verifier запускается напрямую через Bun, как требует G2)"
+}

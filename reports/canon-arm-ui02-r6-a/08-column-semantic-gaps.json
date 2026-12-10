@@ -1,0 +1,40 @@
+{
+  "task": "10.19-R6-A",
+  "phase": "D4/D5 — семантические разрывы колонок (НЕ классификация; только реестр разрывов и причин)",
+  "confirmedNotVerified": {
+    "ids": ["coefficient", "extra_flag"],
+    "reasons": {
+      "coefficient": "NOT_VERIFIED: source DERIVED (не DIRECT), writeOp DIRECT_FIELD_EDIT, editor number — правило классификатора «DIRECT+рабочий редактор ⇒ FULLY_IMPLEMENTED» не срабатывает (source не DIRECT); «иначе NOT_VERIFIED». Отдельное исполняемое доказательство пути «коэффициент двигает цену» есть в чистом виде (E2/E5, INT-ARM-12 sale_price=rrc×coef маршрутом — но это sale_price/маршрут, не сама колонка coefficient как строка БД в проекции). Причина NOT_VERIFIED: MISSING_PROJECTION (колонка в каноне есть, writeOp есть, но нет исполняемой проекции именно coefficient как отдельной ячейки; классификатор не фабрикует FULL для DERIVED-источника)",
+      "extra_flag": "NOT_VERIFIED: колонка есть (columns.json позиция 58, data_type checkbox; line.extra_flag существует в матрице DIRECT), но viewField=null, editor unavailable, writeOp UNSUPPORTED — MISSING_VIEW_PATH+MISSING_API_PATH+MISSING_UI_PATH+MISSING_WRITE_OPERATION одновременно; OV держит source='DIRECT' (факт наличия колонки) поэтому классификатор НЕ переводит в SOURCE_NOT_IMPLEMENTED (это отдельное решение реестра, не предположение). Причина NOT_VERIFIED честно вычислена прогоном, НЕ «автоматически один из двух» — проверено (вторым оказался coefficient)"
+    },
+    "note": "подтверждение«проверено» — bun .tmp/coverage.ts per.NOT_VERIFIED=[coefficient,extra_flag]; сумма 2 совпадает с историческим ориентиром R5, но ID установлены фактическим прогоном классификатора"
+  },
+  "confirmedSourceNotImplemented": {
+    "expectedHistorical": ["assembly_sent_date","payment_form","paid_status","invoice_number","invoice_date","receipt_date","upd_date","upd_number","supplier_ship_territory","supplier_order_date","delivery_term"],
+    "actualNow": ["assembly_sent_date","payment_form","paid_status","invoice_number","invoice_date","receipt_date","upd_date","upd_number","supplier_ship_territory","supplier_order_date","delivery_term"],
+    " составу": "IDENTICAL — исторический ориентир R5 совпадает с фактическим; изменений состава нет",
+    "perColumn": [
+      { "id": "assembly_sent_date", "reason": "MISSING_DB_SOURCE", "note": "этап 3; 0006_line_view.sql:46-52 — источника строки нет" },
+      { "id": "payment_form", "reason": "MISSING_DB_SOURCE", "note": "этап 3 payment-группа; форма оплаты не реализована" },
+      { "id": "paid_status", "reason": "SEMANTIC_UNDEFINED", "note": "invoice.paid_at без line FK — семантика «оплата строки» не определена (BLOCKED, не выдумано)" },
+      { "id": "invoice_number", "reason": "MISSING_DB_SOURCE", "note": "этап 3 (0006:46-52)" },
+      { "id": "invoice_date", "reason": "MISSING_DB_SOURCE", "note": "этап 3 (0006:46-52)" },
+      { "id": "receipt_date", "reason": "MISSING_DB_SOURCE", "note": "этап 3 receipt-группа" },
+      { "id": "upd_date", "reason": "SEMANTIC_UNDEFINED", "note": "УПД vs invoice семантика — владелец (этап 3)" },
+      { "id": "upd_number", "reason": "MISSING_DB_SOURCE", "note": "этап 3 УПД" },
+      { "id": "supplier_ship_territory", "reason": "MISSING_DB_SOURCE", "note": "этап 3" },
+      { "id": "supplier_order_date", "reason": "MISSING_DB_SOURCE", "note": "этап 3" },
+      { "id": "delivery_term", "reason": "SEMANTIC_UNDEFINED", "note": "offer.delivery_days уже в «Поставке»; поле-срок — владелец (этап 3)" }
+    ]
+  },
+  "readOnlySemanticFindings": [
+    { "id": "D5-01", "column": "cell_select", "canonDirect": "да (writable=false позиция матрицы)", "viaDocument": "нет", "viaProcessAction": "нет", "computed": "строка-отметка", "verdict": "TRULY_IMMUTABLE (матрица закрывает у всех ролей)", "evidence": "columns.json role_rules admin mask плюс у всех 58" },
+    { "id": "D5-02", "column": "row_number", "canonDirect": "нет", "viaDocument": "нет", "viaProcessAction": "нет", "computed": "row_number() OVER (ORDER BY order_date,id)", "verdict": "TRULY_IMMUTABLE (вычисляемая; NE line.order)", "evidence": "OV.row_number policyHint" },
+    { "id": "D5-03", "column": "line_status", "canonDirect": "нет (только переход)", "viaDocument": "нет", "viaProcessAction": "WORKFLOW_TRANSITION", "computed": "статус = результат перехода", "verdict": "неизменяем напрямую (не UPDATE status)", "evidence": "OV line_status; INT-ARM-12 маршрут; E4 guard" },
+    { "id": "D5-04", "column": "stock_qty/reserve_qty/ordered_in_transit_qty", "canonDirect": "запрещено (OD-ARM-07)", "viaDocument": "через операции склада", "viaProcessAction": "STOCK_OPERATION", "computed": "on_hand/reserved/in_transit агрегаты", "verdict": "проекционно неизменяемы; источник — движение; транзакции/конкуренция — R6-B", "evidence": "OD-ARM-07; INT-ARM-15" },
+    { "id": "D5-05", "column": "sum/extra_field_2", "canonDirect": "нет (CALCULATED_ONLY)", "viaDocument": "нет", "viaProcessAction": "нет", "computed": "qty×sale_price; norm_hours×sale_price (OD-ARM-04)", "verdict": "TRULY_IMMUTABLE (вычисляемые)", "evidence": "OV sum/extra_field_2; E2/E5 pure PASS" },
+    { "id": "D5-06", "column": "doc_signed_original", "canonDirect": "да (checkbox)", "viaDocument": "подписание оригинала (снимает ТОЛЬКО доп.защиту)", "viaProcessAction": "подписание", "computed": "нет", "verdict": "изменяемая по назначению, но с узким OD-ARM-02 контрактом; полный пост-подписной перечень — CONFLICT-DOC-02", "evidence": "OV doc_signed_original; INT-ARM-13; R5 14 п.3" },
+    { "id": "D5-07", "column": "article (код А-А)/прочие fact_read-only (brand_fact…)", "canonDirect": "нет (editor read-only)", "viaDocument": "факт-редактирование через документ (name_fact/article_fact/qty_fact/unit_fact)", "viaProcessAction": "нет", "computed": "нет", "verdict": "факт-реквизиты неизменяемы напрямую; правка — документная операция (OD-ARM-06)", "evidence": "OV article READ_ONLY; OV name_fact DOCUMENT_EDIT; E3/SV-E03 PASS" }
+  ],
+  "rule": "классификация покрытия R5 Gate L не менялась (07-column-baseline.json — только замер). Разрывы зарегистрированы здесь, не «исправлены»."
+}

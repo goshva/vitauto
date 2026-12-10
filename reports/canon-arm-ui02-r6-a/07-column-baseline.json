@@ -1,0 +1,1300 @@
+{
+  "task": "10.19-R6-A",
+  "phase": "D2/D4/D5 — фактический baseline покрытия колонок (классификация НЕ изменена; только замер)",
+  "classifier": {
+    "rule": "NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED; UNAVAILABLE→SOURCE_UNAVAILABLE; writable=false|editor read-only|writeOp READ_ONLY→READ_ONLY_IMPLEMENTED; action op→ACTION_BASED_IMPLEMENTED; DIRECT+рабочий редактор→FULLY_IMPLEMENTED; иначе→NOT_VERIFIED (не фабрикуется)",
+    "location": "tests/canon-arm/column-coverage-58.test.ts (заморожен; НЕ изменён R6-A)",
+    "run": "bun test tests/canon-arm/column-coverage-58.test.ts → exit 0"
+  },
+  "sourceOfTruth": [
+    "spec/canon/columns.json (канон-источник строк, 58)",
+    "src/domain/canon-columns.ts (OV-факты аудита поверх канона, id/order/группы дословно из columns.json)"
+  ],
+  "counts": {
+    "READ_ONLY_IMPLEMENTED": 23,
+    "FULLY_IMPLEMENTED": 10,
+    "ACTION_BASED_IMPLEMENTED": 12,
+    "SOURCE_NOT_IMPLEMENTED": 11,
+    "NOT_VERIFIED": 2,
+    "SUM": 58
+  },
+  "mutualExclusion": "каждая колонка → ровно один статус; дубликат id невозможен (Set size 58); «иначе NOT_VERIFIED» ловит остаток — прогон exit 0",
+  "gateDStatus": "PASS (baseline): 58 учтены, дубликатов нет, статусы взаимоисключающие, точные ID 11 SOURCE_NOT_IMPLEMENTED и 2 NOT_VERIFIED установлены, статика отделена от runtime (runtimeVerification=NOT_EXECUTED везде; отдельные runtime-поля — у владельцев R6-B)",
+  "columns": [
+    {
+      "canonId": "cell_select",
+      "code": "",
+      "title": "поле выбора ячеек",
+      "group": "system",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "marked",
+      "editor": "checkbox",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "row_number",
+      "code": "",
+      "title": "№ п/п",
+      "group": "system",
+      "source": "DERIVED",
+      "writeOperation": "READ_ONLY",
+      "viewField": "order",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "doc_signed_original",
+      "code": "",
+      "title": "Документ подписан оригинал",
+      "group": "doc_flag",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "signedOriginal",
+      "editor": "checkbox",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "shipment_date",
+      "code": "",
+      "title": "Дата отгрузки",
+      "group": "auto",
+      "source": "DOCUMENT",
+      "writeOperation": "DOCUMENT_REGISTRATION",
+      "viewField": "shipmentDate",
+      "editor": "document-action",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [
+        "shipment_date/shipment_number/supplier — document-action регистрации (OD-ARM-02/отдельная операция)"
+      ],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "shipment_number",
+      "code": "",
+      "title": "Номер отгрузки",
+      "group": "auto",
+      "source": "DOCUMENT",
+      "writeOperation": "DOCUMENT_REGISTRATION",
+      "viewField": "shipmentNumber",
+      "editor": "document-action",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [
+        "shipment_date/shipment_number/supplier — document-action регистрации (OD-ARM-02/отдельная операция)"
+      ],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "order_date",
+      "code": "",
+      "title": "Дата заказа",
+      "group": "auto",
+      "source": "DIRECT",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "orderDate",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "order_internal_number",
+      "code": "",
+      "title": "№ заказ внутренний наш",
+      "group": "auto",
+      "source": "DIRECT",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "internalOrderNumber",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "order_client_number",
+      "code": "",
+      "title": "№ заказ клиент",
+      "group": "order_header",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "clientOrderNumber",
+      "editor": "text",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "customer",
+      "code": "",
+      "title": "Заказчик",
+      "group": "order_header",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "customer",
+      "editor": "dependent-select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "contract",
+      "code": "",
+      "title": "Договор с заказчиком",
+      "group": "order_header",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "contract",
+      "editor": "dependent-select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "service_type",
+      "code": "",
+      "title": "Вид услуги",
+      "group": "order_header",
+      "source": "JOIN",
+      "writeOperation": "REFERENCE_SELECTION",
+      "viewField": "serviceType",
+      "editor": "select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "assembly_sent_date",
+      "code": "",
+      "title": "Дата отправки на сборку",
+      "group": "auto",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3; 0006_line_view.sql:46-52 — источника строки нет (не фабрикуется)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "brand_fact",
+      "code": "",
+      "title": "Марка",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "brand",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "model_fact",
+      "code": "",
+      "title": "Модель",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "model",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "aggregate_fact",
+      "code": "",
+      "title": "Агрегат",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "aggregate",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "gosnomer_fact",
+      "code": "",
+      "title": "Госномер",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "plate",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "grz_fact",
+      "code": "",
+      "title": "№ Шасси",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "chassis",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "vin_fact",
+      "code": "",
+      "title": "VIN (ХТС)",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "vin",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "engine_fact",
+      "code": "",
+      "title": "Двигатель",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": "engine",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "urgency_fact",
+      "code": "",
+      "title": "Срочность (ФАКТ) / комментарий заказчика",
+      "group": "fact",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "urgency",
+      "editor": "text",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "vehicle_plate_fact",
+      "code": "",
+      "title": "Машина ГРЗ (ФАКТ)",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "vehiclePlate",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "territory_fact",
+      "code": "",
+      "title": "Территория (ФАКТ)",
+      "group": "fact",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "territory",
+      "editor": "text",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "name_fact",
+      "code": "",
+      "title": "Наименование (ФАКТ)",
+      "group": "fact_editable",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "factName",
+      "editor": "text",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)",
+        "E3/SV-E03 ФАКТ отдельно от номенклатуры PASS"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "article_fact",
+      "code": "",
+      "title": "Артикул (ФАКТ)",
+      "group": "fact_editable",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "factArticle",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "qty_fact",
+      "code": "",
+      "title": "Кол-во (ФАКТ)",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "factQty",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "unit_fact",
+      "code": "",
+      "title": "Ед. изм. (ФАКТ)",
+      "group": "fact",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_EDIT",
+      "viewField": "factUnit",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "name",
+      "code": "",
+      "title": "Наименование",
+      "group": "nomenclature",
+      "source": "DIRECT",
+      "writeOperation": "REFERENCE_SELECTION",
+      "viewField": "nomenclature",
+      "editor": "dependent-select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "article",
+      "code": "",
+      "title": "Артикул",
+      "group": "nomenclature",
+      "source": "DIRECT",
+      "writeOperation": "READ_ONLY",
+      "viewField": "nomenclatureArticle",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "code_aa",
+      "code": "",
+      "title": "Код А-А / код поставщика",
+      "group": "nomenclature",
+      "source": "DIRECT",
+      "writeOperation": "REFERENCE_SELECTION",
+      "viewField": "nomenclatureCode",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "unit",
+      "code": "",
+      "title": "Ед. изм.",
+      "group": "nomenclature",
+      "source": "JOIN",
+      "writeOperation": "REFERENCE_SELECTION",
+      "viewField": "nomenclatureUnit",
+      "editor": "select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "qty",
+      "code": "",
+      "title": "Кол-во",
+      "group": "nomenclature",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "quantity",
+      "editor": "number",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)",
+        "INT-ARM-05 58 ячеек реальной проекцией PASS"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "stock_qty",
+      "code": "",
+      "title": "Кол-во в наличии на складе",
+      "group": "stock",
+      "source": "AGGREGATE",
+      "writeOperation": "STOCK_OPERATION",
+      "viewField": "stockQty",
+      "editor": "stock-action",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [
+        "агрегат on_hand/reserved — БД-gated (R6-B, не объявляется runtime PASS из этого контура)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "limitations": [
+        "OD-ARM-07: «В наличии» показывает on_hand, НЕ available"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "reserve_qty",
+      "code": "",
+      "title": "Кол-во в резерве",
+      "group": "stock",
+      "source": "AGGREGATE",
+      "writeOperation": "STOCK_OPERATION",
+      "viewField": "reserveQty",
+      "editor": "stock-action",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [
+        "агрегат on_hand/reserved — БД-gated (R6-B, не объявляется runtime PASS из этого контура)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "ordered_in_transit_qty",
+      "code": "",
+      "title": "Кол-во заказанного в пути / свободное",
+      "group": "stock",
+      "source": "DERIVED",
+      "writeOperation": "STOCK_OPERATION",
+      "viewField": "inTransitQty",
+      "editor": "stock-action",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [
+        "агрегат on_hand/reserved — БД-gated (R6-B, не объявляется runtime PASS из этого контура)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "batch_fifo",
+      "code": "",
+      "title": "№ партии ФИФО / выбор партии",
+      "group": "stock",
+      "source": "JOIN",
+      "writeOperation": "REFERENCE_SELECTION",
+      "viewField": "batch",
+      "editor": "dependent-select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "line_status",
+      "code": "",
+      "title": "Статус заявки",
+      "group": "status",
+      "source": "DIRECT",
+      "writeOperation": "WORKFLOW_TRANSITION",
+      "viewField": "status",
+      "editor": "workflow",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [
+        "writeOp WORKFLOW_TRANSITION — только переход, не UPDATE status"
+      ],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)",
+        "INT-ARM-12 коэффициент→цена по РРЦ маршрутом PASS; E4 закрытые статусы неизменяемы PASS"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "stock_cell",
+      "code": "",
+      "title": "Ячейка склада (на склад)",
+      "group": "stock",
+      "source": "JOIN",
+      "writeOperation": "REFERENCE_SELECTION",
+      "viewField": "stockCell",
+      "editor": "dependent-select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "price",
+      "code": "",
+      "title": "Цена (себес.)",
+      "group": "pricing",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "costPrice",
+      "editor": "number",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [
+        "себестоимость: закрыта storekeeper/mechanic (ФТ v2 п.5) — OD-ARM-01"
+      ],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)",
+        "INT-ARM-07/08/SV-C01 закрытые значения не в HTML/JSON PASS"
+      ],
+      "limitations": [
+        "rights_mask 15 — включён в 406×15 (B3)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "sum",
+      "code": "",
+      "title": "Сумма (себес.)",
+      "group": "pricing",
+      "source": "DERIVED",
+      "writeOperation": "CALCULATED_ONLY",
+      "viewField": "costSum",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "payment_form",
+      "code": "",
+      "title": "Форма оплаты",
+      "group": "payment",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3 payment-группа; форма оплаты не реализована"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "rrc",
+      "code": "",
+      "title": "РРЦ",
+      "group": "margin_locked",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "rrc",
+      "editor": "number",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [
+        "OD-ARM-03 sale_price=rrc×coef; PATCH lines-fields round(rrc*$2,2)"
+      ],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)",
+        "E2 salePriceFromRrc 2048×1.15=2355.20 PASS; E5 serviceSaleSum PASS"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "paid_status",
+      "code": "",
+      "title": "Оплачено (счёт, оплата, постоплата)",
+      "group": "payment",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "invoice.paid_at без line FK — семантика не определена (BLOCKED, не выдумано)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "invoice_number",
+      "code": "",
+      "title": "Счёт №",
+      "group": "payment",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3 (0006:46-52)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "invoice_date",
+      "code": "",
+      "title": "Дата счёта",
+      "group": "payment",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3 (0006:46-52)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "qty_norm_hours_client",
+      "code": "",
+      "title": "Кол-во норма час товар для клиента",
+      "group": "nomenclature",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "normHours",
+      "editor": "number",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "coefficient",
+      "code": "",
+      "title": "Наценка, %",
+      "group": "margin_open",
+      "source": "DERIVED",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "coefficient",
+      "editor": "number",
+      "coverageStatus": "NOT_VERIFIED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: правило «иначе NOT_VERIFIED» (не фабрикуется)"
+      ],
+      "limitations": [
+        "DERIVED + DIRECT_FIELD_EDIT + editor number — нет исполняемого пути «проверено на БД/домене»; классификатор даёт NOT_VERIFIED (не фабрикуется в FULL — правило Gate L: DIRECT+рабочий редактор ⇒ FULLY_IMPLEMENTED даёт счёт 10 для ДРУГИХ; coefficient остался в остатке правила «иначе NOT_VERIFIED», т.к. source DERIVED, не DIRECT)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "extra_field_1",
+      "code": "",
+      "title": "Цена продажи",
+      "group": "pricing",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "salePrice",
+      "editor": "number",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [
+        "OD-ARM-03 sale_price=rrc×coef; PATCH lines-fields round(rrc*$2,2)"
+      ],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)",
+        "E2 salePriceFromRrc 2048×1.15=2355.20 PASS; E5 serviceSaleSum PASS"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "extra_field_2",
+      "code": "",
+      "title": "Сумма продажи",
+      "group": "pricing",
+      "source": "DERIVED",
+      "writeOperation": "CALCULATED_ONLY",
+      "viewField": "saleSum",
+      "editor": "read-only",
+      "coverageStatus": "READ_ONLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "58/unique/order + взаимоисключающие статусы (column-coverage-58.test.ts exit 0, READ_ONLY_IMPLEMENTED=23)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "supplier",
+      "code": "",
+      "title": "Поставщик",
+      "group": "receipt",
+      "source": "JOIN",
+      "writeOperation": "DOCUMENT_REGISTRATION",
+      "viewField": "supplier",
+      "editor": "dependent-select",
+      "coverageStatus": "ACTION_BASED_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [
+        "shipment_date/shipment_number/supplier — document-action регистрации (OD-ARM-02/отдельная операция)"
+      ],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L action-op → ACTION_BASED_IMPLEMENTED (счёт 12)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "receipt_date",
+      "code": "",
+      "title": "Дата получения",
+      "group": "receipt",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3 receipt-группа"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "upd_date",
+      "code": "",
+      "title": "Дата УПД",
+      "group": "receipt",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "УПД vs invoice семантика — владелец (этап 3)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "upd_number",
+      "code": "",
+      "title": "№ УПД",
+      "group": "receipt",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3 (УПД)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "supplier_ship_territory",
+      "code": "",
+      "title": "Территория отгрузки поставщиком",
+      "group": "receipt",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "supplier_order_date",
+      "code": "",
+      "title": "Дата заказа поставщику",
+      "group": "auto",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "этап 3"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "delivery_term",
+      "code": "",
+      "title": "Срок поставки",
+      "group": "receipt",
+      "source": "NOT_IMPLEMENTED",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "SOURCE_NOT_IMPLEMENTED",
+      "databaseEvidence": [
+        "нет источника строки (этап 3 канона)"
+      ],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: classifier NOT_IMPLEMENTED→SOURCE_NOT_IMPLEMENTED (tests/canon-arm/column-coverage-58.test.ts, exit 0, SOURCE_NOT_IMPLEMENTED=11)"
+      ],
+      "limitations": [
+        "offer.delivery_days уже в «Поставке»; поле-срок — владелец (этап 3)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "comment",
+      "code": "",
+      "title": "Комментарий",
+      "group": "comment",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "comment",
+      "editor": "textarea",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "comment_2",
+      "code": "",
+      "title": "Комментарий 2",
+      "group": "comment",
+      "source": "DIRECT",
+      "writeOperation": "DIRECT_FIELD_EDIT",
+      "viewField": "comment2",
+      "editor": "textarea",
+      "coverageStatus": "FULLY_IMPLEMENTED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L DIRECT+рабочий редактор → FULLY_IMPLEMENTED (счёт 10)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    },
+    {
+      "canonId": "extra_flag",
+      "code": "",
+      "title": "Доп. признак (AD)",
+      "group": "comment",
+      "source": "DIRECT",
+      "writeOperation": "UNSUPPORTED",
+      "viewField": null,
+      "editor": "unavailable",
+      "coverageStatus": "NOT_VERIFIED",
+      "databaseEvidence": [],
+      "apiEvidence": [],
+      "uiEvidence": [],
+      "testEvidence": [
+        "Gate L: правило «иначе NOT_VERIFIED» (не фабрикуется)"
+      ],
+      "limitations": [
+        "колонка есть (line.extra_flag, матрица DIRECT), но viewField=null, editor unavailable, writeOp UNSUPPORTED — нет view/API/UI/write пути; OV держит source DIRECT (не NOT_IMPLEMENTED) → классификатор НЕ переводит в SOURCE_NOT_IMPLEMENTED; честный NOT_VERIFIED (подтверждён прогоном, НЕ предположение)"
+      ],
+      "runtimeVerification": "NOT_EXECUTED"
+    }
+  ],
+  "sourceNotImplementedIds": [
+    "assembly_sent_date",
+    "payment_form",
+    "paid_status",
+    "invoice_number",
+    "invoice_date",
+    "receipt_date",
+    "upd_date",
+    "upd_number",
+    "supplier_ship_territory",
+    "supplier_order_date",
+    "delivery_term"
+  ],
+  "notVerifiedIds": [
+    "coefficient",
+    "extra_flag"
+  ],
+  "readOnlyIds": [
+    "cell_select",
+    "row_number",
+    "order_date",
+    "order_internal_number",
+    "brand_fact",
+    "model_fact",
+    "aggregate_fact",
+    "gosnomer_fact",
+    "grz_fact",
+    "vin_fact",
+    "engine_fact",
+    "vehicle_plate_fact",
+    "article_fact",
+    "qty_fact",
+    "unit_fact",
+    "article",
+    "code_aa",
+    "stock_qty",
+    "reserve_qty",
+    "ordered_in_transit_qty",
+    "line_status",
+    "sum",
+    "extra_field_2"
+  ],
+  "fullyImplementedIds": [
+    "doc_signed_original",
+    "urgency_fact",
+    "territory_fact",
+    "qty",
+    "price",
+    "rrc",
+    "qty_norm_hours_client",
+    "extra_field_1",
+    "comment",
+    "comment_2"
+  ],
+  "actionBasedIds": [
+    "shipment_date",
+    "shipment_number",
+    "order_client_number",
+    "customer",
+    "contract",
+    "service_type",
+    "name_fact",
+    "name",
+    "unit",
+    "batch_fifo",
+    "stock_cell",
+    "supplier"
+  ],
+  "d5ReadOnlySemantics": [
+    {
+      "id": "cell_select",
+      "canonDirectChange": "да (writable=false в матрице; checkbox gate UI-toggle)",
+      "viaDocument": "нет",
+      "viaProcessAction": "нет",
+      "computed": "строка-отметка",
+      "trulyImmutable": "да — позиция матрицы закрыта у всех ролей (admin mask +)",
+      "note": "READ_ONLY_IMPLEMENTED по writable=false, не «неизменяемость»"
+    },
+    {
+      "id": "row_number",
+      "canonDirectChange": "нет (DERIVED order; NE line.order)",
+      "viaDocument": "нет",
+      "viaProcessAction": "нет",
+      "computed": "row_number() OVER (ORDER BY order_date,id)",
+      "trulyImmutable": "да — вычисляемая",
+      "note": "OD-ARM-07 агрегаты/проекции"
+    },
+    {
+      "id": "article/code_aa/stock_qty/reserve_qty/ordered_in_transit_qty",
+      "canonDirectChange": "запрещено (OD-ARM-07 прямые правки агрегатов запрещены)",
+      "viaDocument": "stock_qty/агрегаты — через операции склада",
+      "viaProcessAction": "STOCK_OPERATION",
+      "computed": "on_hand/reserved/in_transit — агрегаты",
+      "trulyImmutable": "проекционно да; источник — движение, не редактор",
+      "note": "транзакции/конкуренция — R6-B"
+    },
+    {
+      "id": "line_status",
+      "canonDirectChange": "запрещено (только WORKFLOW_TRANSITION)",
+      "viaDocument": "нет",
+      "viaProcessAction": "да — переход статуса",
+      "computed": "статус — результат перехода",
+      "trulyImmutable": "да (не UPDATE status)",
+      "note": "OD-ARM-02/E4 guard"
+    },
+    {
+      "id": "sum/extra_field_2 (sale_sum)",
+      "canonDirectChange": "запрещено (CALCULATED_ONLY)",
+      "viaDocument": "нет",
+      "viaProcessAction": "нет",
+      "computed": "qty×sale_price / norm_hours×sale_price (OD-ARM-04)",
+      "trulyImmutable": "да — вычисляемая",
+      "note": "прайс-группа закрыта storekeeper/mechanic (ФТ v2 п.5)"
+    },
+    {
+      "id": "doc_signed_original",
+      "canonDirectChange": "да (DIRECT_FIELD_EDIT checkbox)",
+      "viaDocument": "да — подписание оригинала (снимает ТОЛЬКО доп.защиту)",
+      "viaProcessAction": "подписание",
+      "computed": "нет",
+      "trulyImmutable": "нет — снимает только доп.защиту, ACL/авторство/закрытие остаются (OD-ARM-02)",
+      "note": "перечень пост-подписных полей неполный — CONFLICT-DOC-02"
+    },
+    {
+      "id": "order_date/order_internal_number",
+      "canonDirectChange": "нет (UNSUPPORTED, read-only)",
+      "viaDocument": "нет",
+      "viaProcessAction": "нет",
+      "computed": "нет",
+      "trulyImmutable": "да — реквизиты после регистрации неизменяемы (OD-ARM-02/INV-ORD-03)",
+      "note": "фактические реквизиты даты заказа"
+    }
+  ],
+  "limitations": [
+    "классификация из реестра — статическая; runtime 58 на DOM (Gate D owner) не исполнялся (нет браузера — 09 preflight)",
+    "полный runtime-перечень пост-подписных защищённых полей (D5 doc_signed_original) — владелец (CONFLICT-DOC-02)",
+    "mэкономика агрегатных колонок БД (on_hand/reserved/available двойное движение, транзакции) — R6-B, не объявляется PASS здесь"
+  ]
+}

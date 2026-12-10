@@ -1,0 +1,56 @@
+{
+  "task": "10.19-R6-A",
+  "phase": "F3 — самопроверка изолированного верификатора baseline (результаты прогона, не фабрикация)",
+  "verifier": {
+    "path": "tools/canon-baseline/verify-baseline.ts",
+    "run": "bun run tools/canon-baseline/verify-baseline.ts",
+    "selftestRun": "bun run tools/canon-baseline/verify-baseline.ts --selftest",
+    "mode": "read-only (в selftest пишет только .tmp/verifier-fixtures — gitignored scratch; manifest и контрольные суммы НЕ обновляет при расхождении)",
+    "dependencies": "нет (Bun + node:fs/crypto)",
+    "exitCodes": "0 = PASS baseline / совпавшие ожидания selftest; 1 = реальный провал baseline или selftest-мисконфиг; 2 = неверное использование/ожидание"
+  },
+  "selftest": {
+    "exitCode": 0,
+    "verdict": "SELFTEST VERDICT: PASS",
+    "scenarios": [
+      { "id": "BV-01", "scenario": "валидный baseline", "expected": "PASS", "got": "PASS", "status": "OK" },
+      { "id": "BV-02", "scenario": "изменён канонический файл", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-03", "scenario": "удалён канонический файл", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-04", "scenario": "дублируется ID колонки", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-05", "scenario": "некорректная сумма покрытия (counts раздуты)", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-06", "scenario": "неизвестный статус покрытия", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-07", "scenario": "PASS без исполнения (executed=false)", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-08", "scenario": "PASS без доказательства (counts/log пустые при исполненном exit 0)", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-09", "scenario": "отсутствует обязательный отчёт 06-canon-conflicts.json", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-10", "scenario": "BLOCKED без причины (blocker пуст)", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-11", "scenario": "повреждён manifest (schemaVersion 99)", "expected": "FAIL", "got": "FAIL", "status": "OK" },
+      { "id": "BV-12", "scenario": "повторный запуск без изменений", "expected": "PASS", "got": "PASS", "status": "OK" },
+      { "id": "BV-13", "scenario": "честный BLOCKED с причиной", "expected": "PASS структурной проверки", "got": "PASS", "status": "OK (структурный PASS; бизнес-проверка остаётся BLOCKED_ENV — не объявляется PASS)" },
+      { "id": "BV-14", "scenario": "несовпадение исходного SHA (blob-identity запись удалена из 00)", "expected": "FAIL", "got": "FAIL", "status": "OK" }
+    ],
+    "detections": "14/14 сценариев исполнили ожидания; негативные 12/12 обязаны обнаруживать нарушения; неизменённый baseline 2/2 (негатив BV-01-фон + BV-12) проходит",
+    "log": ".tmp/selftest-final.txt (gitignored scratch); артефакт 12 сам — фиксация"
+  },
+  "realBaseline": {
+    "run": "bun run tools/canon-baseline/verify-baseline.ts (без --selftest, артефакты из reports/canon-arm-ui02-r6-a)",
+    "exitCode": 0,
+    "verdict": "VERDICT: PASS",
+    "checks": [
+      { "id": "BV-01-manifest", "status": "PASS", "detail": "schemaVersion=1 task=10.19-R6-A" },
+      { "id": "BV-02-artifacts", "status": "PASS", "detail": "23 артефакта на месте" },
+      { "id": "BV-03-tool", "status": "PASS", "detail": "verifier присутствует" },
+      { "id": "BV-04-canon-sha256", "status": "PASS", "detail": "9/9 SHA-256 совпадают с записью fingerprint" },
+      { "id": "BV-05-unique-ids", "status": "PASS", "detail": "58 уникальных канонических ID" },
+      { "id": "BV-06-status-enum", "status": "PASS", "detail": "все статусы покрытия в закрытом перечне" },
+      { "id": "BV-07-coverage-sum", "status": "PASS", "detail": "сумма статусов = 58 (SUM-ключ не двойной счёт), списки согласованы" },
+      { "id": "BV-08-snimp-ids", "status": "PASS", "detail": "точные ID SOURCE_NOT_IMPLEMENTED согласованы" },
+      { "id": "BV-09-nv-ids", "status": "PASS", "detail": "точные ID NOT_VERIFIED установлены и согласованы" },
+      { "id": "BV-10-12-pass-rules", "status": "PASS", "detail": "PASS ⇒ исполнение+exit 0; неисполненные не PASS; BLOCKED ⇒ blocker" },
+      { "id": "BV-13-source-sha", "status": "PASS", "detail": "исходный SHA e2a17c6 blob columns.json присутствует и совпадает с git HEAD blob (реальный режим)" },
+      { "id": "BV-14-drift", "status": "PASS", "detail": "10 записей, типы из закрытого перечня, UNEXPLAINED_DRIFT/SOURCE_UNAVAILABLE честно зарегистрированы" },
+      { "id": "BV-15-canon-unchanged-this-run", "status": "PASS", "detail": "канон не изменён в прогоне (SHA-256 диска = записи fingerprint)" }
+    ],
+    "repeatRun": "второй прогон без изменений артефактов (после финализации 12) — тот же VERDICT PASS, exit 0 (воспроизводимость; BV-12 семантика)"
+  },
+  "gateF": "PASS: verifier реализован (tools/canon-baseline/verify-baseline.ts, Bun+node:crypto, read-only), 12/12 негативных обязаны FAIL и FAIL получен, неизменённый baseline воспроизводимо PASS (exit 0; повторный прогон совпадает)"
+}

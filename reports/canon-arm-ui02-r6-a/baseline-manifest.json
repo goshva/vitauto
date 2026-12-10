@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "task": "10.19-R6-A",
+  "source": {
+    "repository": "vitauto1c",
+    "originUrl": "git@github.com:goshva/vitauto1c.git",
+    "branch": "task/task-10-17",
+    "headSha": "842b1883e605590851bc3ab36116ab6947dbc7f0",
+    "baseSha": "e2a17c6156d51661236163b5a0b60c9e9b4db7e5",
+    "frozenCanonPath": "proto/spec/canon/*.json (9 файлов)",
+    "provenanceEvidence": "reports/canon-arm-ui02-r6-a/00-repository-baseline.json#extractionProvenance"
+  },
+  "target": {
+    "repository": "vitauto",
+    "originUrl": "https://github.com/goshva/vitauto.git",
+    "branch": "task/10-19-ui02-r4",
+    "headSha": "5bc6e296c43f54c053a87b19f83d81437bbb6478",
+    "canonBaselineCommit": "65967d0bc09a1c306336b858756d0ebdbb62e0df",
+    "canonCommitDate": "2026-12-06T22:47:37+03:00",
+    "workingTree": "CLEAN_TRACKED (git status --porcelain=v1 пуст до записи артефактов R6-A; spec/canon не изменён — SHA-256 диска = записи 01)"
+  },
+  "canonicalFiles": [
+    "spec/canon/columns.json",
+    "spec/canon/processes.json",
+    "spec/canon/statuses.json",
+    "spec/canon/roles.json",
+    "spec/canon/acl-matrix.json",
+    "spec/canon/documents.json",
+    "spec/canon/_census-control.json",
+    "spec/canon/source-manifest.json",
+    "spec/canon/unresolved.json"
+  ],
+  "canonicalCounts": { "columns": 58, "columnsUnique": true, "processesScenarios": 11, "processSteps": 121, "processMapRegistry": "12 сценариев/131 шаг (db/process-map.json — отдельный реестр трансляции)", "statuses": 15, "roles": 7, "aclRows": 406, "aclPositionalValues": 6090, "documents": 14, "nodes": 46, "zones": 13, "unresolvedRecords": 13 },
+  "ownerDecisions": { "register": "reports/canon-arm-ui02-r6-a/04-owner-decisions-register.json", "count": 13, "existingIdsPreserved": ["OD-ARM-01","OD-ARM-02","OD-ARM-03","OD-ARM-04","OD-ARM-05","OD-ARM-06","OD-ARM-07","OD-ARM-08","CANON-A2-001","CANON-A2-002","CANON-A2-003","CANON-A2-004"], "auditTechnicalIds": ["AUDIT-FIN-001","AUDIT-FIN-002","AUDIT-DOC-001","AUDIT-PROC-001","AUDIT-DOC-002","AUDIT-PROV-001","AUDIT-PROV-002"], "fabricatedDecisions": 0 },
+  "businessInvariants": { "register": "reports/canon-arm-ui02-r6-a/05-business-invariants.json", "domains": ["order-lifecycle","purchases","stock","documents","authorization"], "ruleCount": 31 },
+  "columnCoverage": { "register": "reports/canon-arm-ui02-r6-a/07-column-baseline.json", "classifier": "tests/canon-arm/column-coverage-58.test.ts (заморожен, не изменён R6-A)", "counts": { "READ_ONLY_IMPLEMENTED": 23, "FULLY_IMPLEMENTED": 10, "ACTION_BASED_IMPLEMENTED": 12, "SOURCE_NOT_IMPLEMENTED": 11, "SOURCE_UNAVAILABLE": 0, "NOT_VERIFIED": 2, "SUM": 58 }, "sourceNotImplementedIds": ["assembly_sent_date","payment_form","paid_status","invoice_number","invoice_date","receipt_date","upd_date","upd_number","supplier_ship_territory","supplier_order_date","delivery_term"], "notVerifiedIds": ["coefficient","extra_flag"], "mutualExclusion": "PASS (прогон классификатора exit 0)" },
+  "testBaseline": { "register": "reports/canon-arm-ui02-r6-a/10-test-baseline.json", "executedThisTurn": ["typecheck exit 0","lint exit 0 (0 нарушений)","bun test tests/canon-arm exit 0 (95 pass/0 fail; pure 18 / route-blocked 8)","bun test tests/unit exit 1 (98 pass/7 fail — именованные расхождения эталон/прототип ACL, предсуществующие)","bun run scripts/arch.ts exit 1 (14/244 — предсуществующий паттерн, delta=db/seed-arm добавлен 5bc6e29)"], "notExecutedReason": "verify:contract/-generated/-migration — генерируемые/отсутствующие артефакты (E3: изолированный worktree не создавался; открытый изменяемый openapi.json); тест-PG/e2e — нет CLI БД и браузеров (BLOCKED_ENV)" },
+  "environment": { "register": "reports/canon-arm-ui02-r6-a/09-environment-preflight.json", "bun": "1.4.4", "git": "2.56.0.windows.1", "node": "v26.13.0", "psql": "NOT_IN_PATH", "pgService": { "postgresql-1c-18": "Running", "postgresql-1c-15": "Stopped" }, "playwrightBrowsers": "not installed", "envVars": "DATABASE_URL/PORT не установлены (только .env.example-имена)" },
+  "existingGates": { "register": "reports/canon-arm-ui02-r6-a/11-existing-gates-register.json", "thisTaskGates": ["Gate A","Gate B","Gate C","Gate D","Gate E","Gate F","Gate G"], "historicalFromR5": ["Gate H (baseline 65967d0/final 0738ff8)","Gate J/K 64: PURE 18 / ROUTE 46 BLOCKED / FAIL 0","Gate L 58: 23/10/12/11/0/2 = 58","STANDALONE/UI.03 не объявлялись (запрет 17)"] },
+  "conflicts": { "register": "reports/canon-arm-ui02-r6-a/06-canon-conflicts.json", "total": 9, "resolvedByDecision": ["CONFLICT-FIN-01 (OD-ARM-03)"], "unresolved": ["CONFLICT-FIN-02","CONFLICT-FIN-03","CONFLICT-DOC-01","CONFLICT-DOC-02","CONFLICT-ACL-01","CONFLICT-PROC-01"], "ownerDecisionsRequired": 7 },
+  "limitations": [
+    "psql/pg_dump/pg_restore вне PATH; DATABASE_URL/PORT не установлены — БД-контур не доказан (BLOCKED_ENV, не PASS)",
+    "Playwright-браузеры не установлены — runtime DOM/58 (Gate D owner) BLOCKED_ENV",
+    "рабочее дерево исходного репозитория имеет незакоммиченное расхождение proto/spec/canon (SHA-256 vs HEAD-source blob); история чистая; целевой замороженный канон байт-идентичен (blob 9/9) — ограничение источника, не дефект цели",
+    "verify:contract/-generated/-migration повторно не исполнялись (генерируемые tracked-артефакты / A3-отсутствие) — исторические доказательства R5 записаны отдельно"
+  ],
+  "artifacts": [
+    "00-repository-baseline.json", "00-repository-baseline.md", "01-canon-fingerprint.json", "02-canon-structural-audit.json", "02-canon-structural-audit.md", "03-canon-drift-register.json", "04-owner-decisions-register.json", "04-owner-decisions-register.md", "05-business-invariants.json", "06-canon-conflicts.json", "07-column-baseline.json", "07-column-baseline.md", "08-column-semantic-gaps.json", "09-environment-preflight.json", "09-environment-preflight.md", "10-test-baseline.json", "10-test-baseline.md", "11-existing-gates-register.json", "12-baseline-verifier-selftest.json", "13-change-scope-verification.json", "14-next-stage-readiness.md", "15-final-acceptance.md", "baseline-manifest.json", "logs/"
+  ],
+  "verdict": "CANON_BASELINE_VERIFIED_WITH_LIMITATIONS",
+  "verdictRationale": "baseline установлен (канон 9/9 blob-идентичен e2a17c6; 58/unique/order; 406×15; происхождение 3 доказательствами; рабочее дерево известно). Ограничение некритичное и объективное: БД-контур (psql вне PATH, DATABASE_URL не установлена, postgresql-1c-18 Running не доказан доступными кредами) и браузеры Playwright не установлены в этом контуре — runtime/DOM-58 и живые INT-ARM-маршруты остаются честными BLOCKED_ENV/BLOCKED_DEPENDENCY (не PASS/не объявлены); verifier F read-only самопроверен (14/14, exit 0), реальный baseline PASS exit 0 повторяемо. Полный вердикт: не CANON_BASELINE_VERIFIED (runtime-часть доказательства объективно недоступна → «без ограничений» было бы фабрикованным), не BLOCKED (обязательный канон доступен, обязательные SHA установлены, отсутствие Git-родства покрыто допустимым доказательством A3, необъяснённого дрейфа нет — маркирован в 03), не FAILED (фактического нарушения обязательного канона нет, 0 фабрикаций, запрещённых изменений нет)."
+}

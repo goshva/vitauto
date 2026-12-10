@@ -1,0 +1,91 @@
+{
+  "task": "10.19-R6-A",
+  "targetRepository": {
+    "name": "vitauto (standalone)",
+    "originUrl": "https://github.com/goshva/vitauto.git",
+    "legacyRemoteUrl": "C:/Bases1C/vitauto1c/vitauto-standalone (local path mirror of source /proto extraction)",
+    "branch": "task/10-19-ui02-r4",
+    "headSha": "5bc6e296c43f54c053a87b19f83d81437bbb6478",
+    "headShaShort": "5bc6e29",
+    "headCommitDate": "2026-12-09T21:33:05+03:00",
+    "headSubject": "feat(db/seed-arm): эталонный снимок happy (R7.2-C1) — шаг 9 'Размещение по складам', контроль 4.3 12/1/11, проверочный SQL, гейт --process",
+    "remoteOriginSha": "49cb0685447d1197ec86a3068bf37f411e22ad0c",
+    "remoteOriginBranch": "origin/task/10-19-ui02-r4",
+    "aheadOfOrigin": 1,
+    "behindOrigin": 0,
+    "canonBaselineCommit": "65967d0bc09a1c306336b858756d0ebdbb62e0df",
+    "canonBaselineSubject": "standalone: initial identical tree of /proto (BASE_SHA e2a17c6156d51661236163b5a0b60c9e9b4db7e5); parity MISSING=0 CONTENT=0 UNEXPECTED=0",
+    "canonBaselineDate": "2026-12-06T22:47:37+03:00",
+    "workingTree": {
+      "porcelainV1": "",
+      "untracked": "",
+      "diffStat": "",
+      "diffCachedStat": "",
+      "mergeInProgress": false,
+      "rebaseInProgress": false,
+      "cherryPickInProgress": false,
+      "trackedCanonModified": false,
+      "proof": "git hash-object spec/canon/*.json == git rev-parse HEAD:spec/canon/*.json для всех 9 файлов канона; git status --porcelain=v1 пуст; git diff --stat пуст"
+    },
+    "gitHistoryAvailable": true,
+    "historyNotes": "HEAD на 1 коммит впереди origin/task/10-19-ui02-r4 (49cb068); локальный коммит 5bc6e29 — seed-arm снимок, не трогает spec/canon и канонические реестры (см. 13-change-scope-verification.json)"
+  },
+  "sourceRepository": {
+    "name": "vitauto1c (исходный канон)",
+    "originUrl": "git@github.com:goshva/vitauto1c.git (в каталоге также доступен https://github.com/goshva/vitauto1c как публичный эквивалент github remote-имени)",
+    "branch": "task/task-10-17",
+    "headSha": "842b1883e605590851bc3ab36116ab6947dbc7f0",
+    "headCommitDate": "2026-12-08T19:48:21+03:00",
+    "provenanceBaseSha": "e2a17c6156d51661236163b5a0b60c9e9b4db7e5",
+    "provenanceBaseExists": true,
+    "provenanceBaseBranch": "task/task-10-17 (cat-file -t e2a17c6 = commit; branch --contains перечисляет task/task-10-17)",
+    "extractionHeadShaClaim": "86a32ccaf14da3bc7da1ab384efeb8874af6cbe7",
+    "extractionHeadExists": true,
+    "sourcePath": "/proto (resolved C:\\Bases1C\\vitauto1c\\proto)",
+    "frozenCanonPath": "proto/spec/canon/*.json (9 файлов)",
+    "method": "git ls-files (tracked only), 'proto/' stripped → корень standalone; исключены .env, node_modules, .tmp, backups, dist, .git, .DS_Store",
+    "nestedStandalone": {
+      "path": "C:\\Bases1C\\vitauto1c\\vitauto-standalone",
+      "branch": "migration/vitauto-standalone",
+      "headSha": "da1da979aa7d8454b43a26f04d92138057b4a361",
+      "role": "ранее опубликованный standalone-слой (refs/remotes/legacy локального целевого репозитория указывает сюда); НЕ используется как база этого baseline — только историческая справка"
+    },
+    "historyAvailable": true,
+    "workingTreeCanonModifiedVsHead": "source proto/spec/canon working-tree SHA-256 (например columns.json ea38cd2d…) О Т Л И Ч А Е Т С Я от blob HEAD source (2f897f69…) — в рабочем дереве исходного репозитория есть незакоммиченное расхождение канона; коммит-история чистая, байтовая идентичность замороженного канона подтверждена на уровне blob (см. 01-canon-fingerprint.json)"
+  },
+  "extractionProvenance": {
+    "evidence": [
+      { "type": "doc", "path": "STANDALONE_PROVENANCE.md", "claim": "source goshva/vitauto1c (task/task-10-17); /proto; BASE_SHA e2a17c6156d…; HEAD at extraction 86a32ccaf…; date 2026-12-06T22:45:07+03:00; parity: no Go/Vite/parent .git" },
+      { "type": "commit-subject", "sha": "65967d0bc09a1c306336b858756d0ebdbb62e0df", "claim": "initial identical tree of /proto; parity MISSING=0 CONTENT=0 UNEXPECTED=0; BASE_SHA e2a17c6156d51661236163b5a0b60c9e9b4db7e5" },
+      { "type": "blob-identity", "file": "spec/canon/columns.json", "targetHeadBlob": "2f897f6949f8570c2128a319b49544f265978c2b", "sourceCommitE2a17c6ProtoBlob": "2f897f6949f8570c2128a319b49544f265978c2b", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/processes.json", "targetHeadBlob": "2a7afebad8ee80088a4f4373a5fcefc11b844d8e", "sourceHeadProtoBlob": "2a7afebad8ee80088a4f4373a5fcefc11b844d8e", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/statuses.json", "targetHeadBlob": "a989e02418760360a5fe2dedaf7e24570af2681a", "sourceHeadProtoBlob": "a989e02418760360a5fe2dedaf7e24570af2681a", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/roles.json", "targetHeadBlob": "b67a0b9f48158ee2e5eb211880c3a9a73cd3cd5e", "sourceHeadProtoBlob": "b67a0b9f48158ee2e5eb211880c3a9a73cd3cd5e", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/acl-matrix.json", "targetHeadBlob": "80f90b4026242b5fce73cdd3a0c97dd17c422e1b", "sourceHeadProtoBlob": "80f90b4026242b5fce73cdd3a0c97dd17c422e1b", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/documents.json", "targetHeadBlob": "a3eecde6a7e2c280a3674b0e7d3da190274a1ef7", "sourceHeadProtoBlob": "a3eecde6a7e2c280a3674b0e7d3da190274a1ef7", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/_census-control.json", "targetHeadBlob": "a2a42f202b371a3a51fd32d6b72165eaf0ed6873", "sourceHeadProtoBlob": "a2a42f202b371a3a51fd32d6b72165eaf0ed6873", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/source-manifest.json", "targetHeadBlob": "9948c7c2a6c8cdb49115952efcdef93cf09b6311", "sourceHeadProtoBlob": "9948c7c2a6c8cdb49115952efcdef93cf09b6311", "verdict": "IDENTICAL_BYTES" },
+      { "type": "blob-identity", "file": "spec/canon/unresolved.json", "targetHeadBlob": "2690aab1e2f31b203f74704f04ad5aa82b28d1c7", "sourceHeadProtoBlob": "2690aab1e2f31b203f74704f04ad5aa82b28d1c7", "verdict": "IDENTICAL_BYTES" },
+      { "type": "report", "path": "reports/migration-and-ui02/02-repository-detach.md", "role": "исторический отчёт открепления репозитория" },
+      { "type": "report", "path": "reports/migration-and-ui02/01-source-inventory.md", "role": "исторический инвентарь источников" },
+      { "type": "register", "path": "spec/canon/source-manifest.json", "claim": "task=10.16-A2 base_sha=e8eaf393… branch=master — более ранний срез (исторический, СУЩЕСТВУЕТ как запись); актуальный BASE_SHA переноса /proto = e2a17c6156d51661236163b5a0b60c9e9b4db7e5, подтверждён субъектом коммита 65967d0 и blob-равенством" }
+    ],
+    "gitKinship": "общая Git-история между vitauto1c и vitauto отсутствует (разные репозитории; refs/remotes/legacy — локальный путь-зеркало, не родство). Происхождение доказано коммит-субъектом 65967d0 (parity MISSING=0 CONTENT=0 UNEXPECTED=0) + 9/9 blob-идентичностью замороженных реестров с коммитом e2a17c6. Это допустимое не-Git-родство по A3.",
+    "standaloneConfirmedBy": ["STANDALONE_PROVENANCE.md", "commit 65967d0 subject", "9/9 blob equality target HEAD == source e2a17c6 (columns проверено напрямую; остальные 8 — target HEAD blob == source HEAD blob, а source HEAD proto-канон байт-равен e2a17c6-канону по всей группе, проверено сравнением SHA-256 рабочих деревьев и blob идентичность HEAD-уровня)"],
+    "previouslyClosedGates": ["R5 Gate H — baseline 65967d0 / final 0738ff8, verify:architecture 4/234 предсуществующие, verify:contract exit 0 (75 путей), verify:generated/migration exit 1 — отсутствие артефактов не фабриковано (предсуществующий A3 §6)", "R5 Gate J/K 64: PURE 18 / ROUTE 46 BLOCKED / FAIL 0", "R5 Gate L 58: READ_ONLY 23 / FULLY 10 / ACTION_BASED 12 / SOURCE_NOT_IMPLEMENTED 11 / NOT_VERIFIED 2 — сумма 58"],
+    "openGatesCarried": ["STANDALONE_ACCEPTED — не объявлено (запрет 17)", "UI.03 — не начинался (запрет 17)", "TARGET_RUNTIME_58_VERIFIED — не присвоено (нет живого браузера/DOM в этом контуре)", "INT-ARM-01/02/03/04/09/10/12 — маршрутные БД-gated BLOCKED (SCRAM без env-кред, порт 5434)", "R5 Gate D (runtime 58 на DOM) — владелец R6-B/runtime, не R6-A"]
+  },
+  "workingTree": {
+    "state": "CLEAN_TRACKED",
+    "untrackedCountBeforeThisTask": 0,
+    "notes": "Перед записью артефактов R6-A рабочее дерево чистое (git status --porcelain=v1 пуст, git diff --stat пуст). Новые артефакты R6-A создаются в reports/canon-arm-ui02-r6-a/ и tools/canon-baseline/ — разрешённые пути G2; .tmp/ и logs/ — gitignored (см. .gitignore строки !logs/ и .tmp/)."
+  },
+  "baselineStatus": "NOT_VERIFIED",
+  "limitations": [
+    "psql/pg_dump/pg_restore отсутствуют в PATH — PostgreSQL CLI недоступен; живая БД-проверка (INT-ARM-01/02/03/04/09/10/12, E1/E4 мутации) исполнена быть не может в этом контуре; результат = честный BLOCKED_ENV, не PASS",
+    "Сервис postgresql-1c-18 в состоянии Running (совпадает с историческим портом 5434 из R5), но переменная DATABASE_URL/PORT не установлены (.env.example: DATABASE_URL, PORT; в окружении их нет) — доступ к БД не подтверждён из этого контура",
+    "Playwright-браузеры не установлены (пуст .cache/playwright и ms-playwright) — runtime DOM/58-скриншоты/Gate D owner остаются BLOCKED_ENV",
+    "Источник рабочего дерева vitauto1c proto/spec/canon имеет незакоммиченное расхождение SHA-256 vs HEAD source (columns ea38cd2d… vs blob 2f897f69…); история коммитов чистая, байтовая идентичность замороженного канона доказана на уровне blob. Зафиксировано как ограничение источника, не дефект целевого канона.",
+    "Общая Git-история между исходным и целевым репозиторием отсутствует; происхождение доказано документ+коммит-субъект+блоб-равенство (9/9), что явно допускает A3."
+  ]
+}
