@@ -1,0 +1,15 @@
+{
+  "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "branch": "task/10-19-ui02-r4",
+  "statusShort": "M tests/integration/r1-selection-isolation.test.ts\n?? reports/admin-ux-r2-01/\n?? scripts/r201-gate.ts\n?? tests/helpers/test-integrity.ts\n?? tests/integration/r201-test-classification.test.ts",
+  "bunVersion": "1.4.4",
+  "dbContract": "MAINTENANCE_DATABASE_URL/DATABASE_URL (существующий контракт; без новых кредов)",
+  "liveUrlRedacted": "postgres://postgres:***@127.0.0.1:5433/vitauto_r201_scratch2",
+  "closedUrlRedacted": "postgres://postgres:***@127.0.0.1:5439/vitauto_proto",
+  "preChangeCapturedInSession": {
+    "typecheckExit": 0,
+    "lintExit": 0,
+    "note": "до изменений R2-01 (первый шаг сессии); миграция 0037 не зарегистрирована журналом в scratch-БД (факт контура мастера B2)"
+  },
+  "capturedAt": "2026-12-10T12:13:38.157Z"
+}

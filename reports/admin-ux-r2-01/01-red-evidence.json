@@ -1,0 +1,13 @@
+{
+  "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "reproduced": "R1: тест-заглушка E3 («no-db-route-run») и тихий return BLOCKED раннер регистрирует как PASS при недоступной БД",
+  "command": "DATABASE_URL=(контрактный fallback 5434 — БД недоступна) bun test /tests/integration/r201-baseline-r1-repro.test.ts --reporter=junit",
+  "exitCode": 0,
+  "runner": {
+    "pass": 3,
+    "fail": 0,
+    "skip": 0
+  },
+  "stubLiteralPresentInBaseline": true,
+  "verdict": "RED_PROVED"
+}

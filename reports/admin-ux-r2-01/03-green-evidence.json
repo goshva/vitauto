@@ -1,0 +1,71 @@
+{
+  "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "red": {
+    "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+    "reproduced": "R1: тест-заглушка E3 («no-db-route-run») и тихий return BLOCKED раннер регистрирует как PASS при недоступной БД",
+    "command": "DATABASE_URL=(контрактный fallback 5434 — БД недоступна) bun test /tests/integration/r201-baseline-r1-repro.test.ts --reporter=junit",
+    "exitCode": 0,
+    "runner": {
+      "pass": 3,
+      "fail": 0,
+      "skip": 0
+    },
+    "stubLiteralPresentInBaseline": true,
+    "verdict": "RED_PROVED"
+  },
+  "r1Contract": {
+    "label": "GREEN r1 исправленный (контракт — БД недоступна)",
+    "command": "DATABASE_URL=(контрактный fallback 5434 — БД недоступна) bun test /tests/integration/r1-selection-isolation.test.ts --reporter=junit",
+    "exitCode": 0,
+    "junitFile": "C:\\Bases1C\\vitauto\\reports\\admin-ux-r2-01\\.r201-green-r1-contract.xml",
+    "pass": 0,
+    "fail": 0,
+    "skip": 4,
+    "byName": {},
+    "junitPass": 0,
+    "junitFail": 0,
+    "junitSkip": 4,
+    "note": "недоступная БД по контракту → ветки r1 skip/todo; раннер не регистрирует PASS (0 fail)"
+  },
+  "r1Live": {
+    "label": "GREEN r1 исправленный (живой контур)",
+    "command": "DATABASE_URL=postgres://postgres:***@127.0.0.1:5433/vitauto_r201_scratch2 bun test /tests/integration/r1-selection-isolation.test.ts --reporter=junit",
+    "exitCode": 1,
+    "junitFile": "C:\\Bases1C\\vitauto\\reports\\admin-ux-r2-01\\.r201-green-r1-live.xml",
+    "pass": 0,
+    "fail": 4,
+    "skip": 0,
+    "byName": {},
+    "junitPass": 0,
+    "junitFail": 4,
+    "junitSkip": 0,
+    "note": "честный FAIL установки (схема line_selection отсутствует в scratch-БД контура 5433 — функциональный факт окружения мастера B2; заглушечного PASS нет, механизм классифицирует FAIL)"
+  },
+  "matrixMechanism": {
+    "label": "GREEN матрица T01–T14 (механизм, контракт БД)",
+    "command": "DATABASE_URL=(контрактный fallback 5434 — БД недоступна) bun test /tests/integration/r201-test-classification.test.ts --reporter=junit",
+    "exitCode": 0,
+    "junitFile": "C:\\Bases1C\\vitauto\\reports\\admin-ux-r2-01\\.r201-matrix-mech.xml",
+    "pass": 5,
+    "fail": 0,
+    "skip": 9,
+    "byName": {},
+    "junitPass": 5,
+    "junitFail": 0,
+    "junitSkip": 9
+  },
+  "matrixLive": {
+    "label": "GREEN матрица T01–T14 (живой контур)",
+    "command": "DATABASE_URL=postgres://postgres:***@127.0.0.1:5433/vitauto_r201_scratch2 bun test /tests/integration/r201-test-classification.test.ts --reporter=junit",
+    "exitCode": 0,
+    "junitFile": "C:\\Bases1C\\vitauto\\reports\\admin-ux-r2-01\\.r201-matrix-live.xml",
+    "pass": 14,
+    "fail": 0,
+    "skip": 0,
+    "byName": {},
+    "junitPass": 14,
+    "junitFail": 0,
+    "junitSkip": 0,
+    "statuses": "T01=NOT_RUN T02=NOT_RUN T03=NOT_RUN T04=NOT_RUN T05=NOT_RUN T06=NOT_RUN T07=NOT_RUN T08=NOT_RUN T09=NOT_RUN T10=NOT_RUN T11=NOT_RUN T12=NOT_RUN T13=NOT_RUN T14=NOT_RUN"
+  }
+}

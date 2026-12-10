@@ -1,0 +1,45 @@
+{
+  "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "preChangeCapturedInSession": {
+    "typecheckExit": 0,
+    "lintExit": 0,
+    "note": "до изменений R2-01; test:unit не изменялся (новые файлы вне tests/unit)"
+  },
+  "postChange": {
+    "typecheck": {
+      "exitCode": 0,
+      "outTail": "$ tsc --noEmit\n"
+    },
+    "lint": {
+      "exitCode": 0,
+      "outTail": "lint: 0 нарушений (scripts без npm/node/vite/go; vite-конфигов в /proto нет; entrypoint один: server.ts; домен изолирован; канон без заглушек)\n$ bun run scripts/lint.ts\n"
+    },
+    "testUnit": {
+      "exitCode": 1,
+      "outTail": " не даёт совпадений [0.07ms]\n(pass) похожесть · устойчивость > пустой справочник не роняет поиск [0.02ms]\n(pass) похожесть · устойчивость > оценка всегда в пределах от 0 до 1 [0.12ms]\n(pass) похожесть · устойчивость > оценка симметрична: порядок аргументов не меняет результат [0.07ms]\n\ntests\\unit\\pr"
+    },
+    "r1ContractRun": {
+      "exitCode": 0,
+      "pass": 0,
+      "fail": 0
+    },
+    "matrixMechanism": {
+      "exitCode": 0,
+      "pass": 5,
+      "fail": 0
+    },
+    "staticChecks": {
+      "g01_redProved": true,
+      "g02_noFalsePassWhenDbDown": true,
+      "g03_sqlNotMasked": false,
+      "g05_stubRemoved": true,
+      "g07_businessLogicUntouched": true,
+      "g08_noNewRegressions": false,
+      "g09_selfCheckDone": true,
+      "changedFiles": [
+        "tests/integration/r1-selection-isolation.test.ts"
+      ],
+      "changedSrc": []
+    }
+  }
+}

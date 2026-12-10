@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="14" assertions="19" failures="0" skipped="9" time="0.0534563">
+  <testsuite name="tests\integration\r201-test-classification.test.ts" file="tests\integration\r201-test-classification.test.ts" tests="14" assertions="19" failures="0" skipped="9" time="0.0472556" hostname="">
+    <testcase name="T01: недоступный адрес классифицируется preflight как DB_UNREACHABLE (не PASS)" classname="" time="0.001161" file="tests\integration\r201-test-classification.test.ts" line="64" assertions="5" />
+    <testcase name="T02: SQL-ошибка (деление на ноль) пробрасывается → FAIL — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T03: имитация нарушения FK пробрасывается → FAIL (не BLOCKED) — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T04: исключение поведения пробрасывается → FAIL (не BLOCKED) — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T05: невыполненная assertion пробрасывается → FAIL (не BLOCKED) — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T06: заглушка R1 (no-db-route-run / тихий return BLOCKED) отсутствует, реальный маршрут присутствует" classname="" time="0.000069" file="tests\integration\r201-test-classification.test.ts" line="108" assertions="3" />
+    <testcase name="T07: успешный запрос к доступной БД классифицируется PASS — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T08: при недоступной среде ни один статус раннера не равен PASS" classname="" time="0.011459" file="tests\integration\r201-test-classification.test.ts" line="125" assertions="3" />
+    <testcase name="T09: ошибочный SQL не маскируется как BLOCKED — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T10: в r1-файле маршрут перехода вызывается реально (app.request), не заглушкой" classname="" time="0.000042" file="tests\integration\r201-test-classification.test.ts" line="145" assertions="2" />
+    <testcase name="T11: ожидание неверного статуса (409≠200) пробрасывается → FAIL — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T12: расхождение «до/после» (мутация) пробрасывается → FAIL — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T13: успешный сценарий → PASS — BLOCKED_ENV: живой контур недоступен (DB_UNREACHABLE: connect ECONNREFUSED 127.0.0.1:5434)" classname="" time="0" file="tests\integration\r201-test-classification.test.ts" line="58" assertions="0">
+      <skipped message="TODO" />
+    </testcase>
+    <testcase name="T14: classifyLegacyReturn никогда не возвращает PASS; gateExitCode запрещает не-PASS" classname="" time="0.000158" file="tests\integration\r201-test-classification.test.ts" line="173" assertions="6" />
+  </testsuite>
+</testsuites>

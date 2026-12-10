@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="4" assertions="0" failures="4" skipped="0" time="0.6775566">
+  <testsuite name="tests\integration\r1-selection-isolation.test.ts" file="tests\integration\r1-selection-isolation.test.ts" tests="4" assertions="0" failures="4" skipped="0" time="0.6688961" hostname="">
+    <testsuite name="R1/E2 line_selection не смешивает выборы разных сеансов (БД доступна)" file="tests\integration\r1-selection-isolation.test.ts" line="66" tests="2" assertions="0" failures="2" skipped="0" time="0.255" hostname="">
+      <testcase name="два разных actor_id видят каждый свою отметку; временный выбор не пишет line_mark" classname="R1/E2 line_selection не смешивает выборы разных сеансов (БД доступна)" time="0.085325" file="tests\integration\r1-selection-isolation.test.ts" line="67" assertions="0">
+        <failure type="error" message="отношение &quot;line&quot; не существует">error: отношение &quot;line&quot; не существует&#10;      at node_modules/pg/lib/client.js:694:17&#10;      at processTicksAndRejections (native:7:39)&#10;</failure>
+      </testcase>
+      <testcase name="снятие выбора одного лица не затрагивает выбор другого лица" classname="R1/E2 line_selection не смешивает выборы разных сеансов (БД доступна)" time="0.170392" file="tests\integration\r1-selection-isolation.test.ts" line="83" assertions="0">
+        <failure type="error" message="отношение &quot;line&quot; не существует">error: отношение &quot;line&quot; не существует&#10;      at node_modules/pg/lib/client.js:694:17&#10;      at processTicksAndRejections (native:7:39)&#10;</failure>
+      </testcase>
+    </testsuite>
+    <testsuite name="R1/E3 состав скрытой отметки не выполняется без раскрытия (реальный маршрут)" file="tests\integration\r1-selection-isolation.test.ts" line="97" tests="2" assertions="0" failures="2" skipped="0" time="0.251" hostname="">
+      <testcase name="несовпадающий состав → HTTP 409 по контракту, состояние БД не изменено" classname="R1/E3 состав скрытой отметки не выполняется без раскрытия (реальный маршрут)" time="0.170476" file="tests\integration\r1-selection-isolation.test.ts" line="98" assertions="0">
+        <failure type="error" message="отношение &quot;line&quot; не существует">error: отношение &quot;line&quot; не существует&#10;      at node_modules/pg/lib/client.js:694:17&#10;      at processTicksAndRejections (native:7:39)&#10;</failure>
+      </testcase>
+      <testcase name="подтверждённый состав реально доходит до внутреннего маршрута перехода" classname="R1/E3 состав скрытой отметки не выполняется без раскрытия (реальный маршрут)" time="0.08179" file="tests\integration\r1-selection-isolation.test.ts" line="116" assertions="0">
+        <failure type="error" message="отношение &quot;line&quot; не существует">error: отношение &quot;line&quot; не существует&#10;      at node_modules/pg/lib/client.js:694:17&#10;      at processTicksAndRejections (native:7:39)&#10;</failure>
+      </testcase>
+    </testsuite>
+  </testsuite>
+</testsuites>
