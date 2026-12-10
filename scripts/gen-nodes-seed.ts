@@ -91,15 +91,18 @@ for (const proc of scenarios) {
       lines.push(
         `insert into line (id, customer_order_id, operation, status, quantity,`
         + ` nomenclature_id, customer_id, contract_id, order_date, comment,`
-        + ` internal_order_number, process_id, process_step)`
+        + ` internal_order_number, process_id, process_step, sale_price, cost_price, rrc,`
+        + ` norm_hours, coefficient, urgency, territory, supplier_id, service_type_id)`
         + ` values ('${lineId}', '${orderId}', 'sale', '${status}', 1,`
         + ` '77777777-7777-7777-7777-777777777702',`
         + ` '66666666-6666-6666-6666-666666666601',`
         + ` 'ee000000-0000-0000-0000-000000000003', current_date,`
         + ` '${comment.replace(/'/g, "''")}', 'ПРОВ-${processId}-${st.n}',`
-        + ` '${processId}', ${st.n})`
+        + ` '${processId}', ${st.n}, 1200, 820, 1416, null, 1.25, null, 'Москва', null, null)`
         + ` on conflict (id) do update set status = excluded.status, comment = excluded.comment,`
-        + ` process_id = excluded.process_id, process_step = excluded.process_step;`,
+        + ` process_id = excluded.process_id, process_step = excluded.process_step,`
+        + ` sale_price = excluded.sale_price, cost_price = excluded.cost_price,`
+        + ` rrc = excluded.rrc, coefficient = excluded.coefficient, territory = excluded.territory;`,
       );
 
       facts.push(

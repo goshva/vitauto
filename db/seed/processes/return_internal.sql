@@ -2,6 +2,7 @@
 -- Начальное состояние: статус «ready_to_ship», строк 1, остаток 3. товар собран и ждёт клиента (N2a), клиент отказывается при получении
 -- Фиксированные UUID: тест ссылается на конкретную строку, а не ищет «что-нибудь».
 -- Файл сгенерирован scripts/gen-process-seeds.ts — правки вносятся в таблицу процессов.
+-- Цена/срочность: sale_price=2250, cost_price=1500, rrc=2655, urgency=—. Заполняет колонки, которые в UI были пустыми.
 
 delete from line_mark where id = 'b0000000-0000-0000-0000-00000000000a';
 delete from line_fact where id = 'b0000000-0000-0000-0000-00000000000a';
@@ -12,15 +13,20 @@ delete from customer_order where id = 'a0000000-0000-0000-0000-00000000f00a';
 insert into customer_order (id, number, date, operation, client_order_number,
                             counterparty_id, contract_id, organization_id, ship_date, total)
 values ('a0000000-0000-0000-0000-00000000f00a', 'TEST-RETURN_INTERNAL-001', '2026-11-13', 'sale', 'ЗК-RETURN_INTERNAL-1',
-        '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', '2026-11-20', 1200);
+        '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', '2026-11-20', 2250);
 
 insert into line (id, customer_order_id, operation, status, quantity,
         nomenclature_id, customer_id, contract_id, order_date,
-        internal_order_number,
+        internal_order_number, process_id, process_step,
+        sale_price, cost_price, rrc, norm_hours, coefficient,
+        urgency, territory, comment, supplier_id, service_type_id,
         warehouse_id, cell_id)
 values ('b0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-00000000f00a', 'sale', 'ready_to_ship', 1,
         '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        '2026-11-13', 'ВТ-RETURN_INTERNAL-1',
+        '2026-11-13', 'ВТ-RETURN_INTERNAL-1', 'return_internal', 1, 2250, 1500, 2655,
+        null, 1.25,
+        'обычная', 'Москва', 'товар собран и ждёт клиента (N2a), клиент отказывается при получении',
+        null, null,
         '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888802');
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('b0000000-0000-0000-0000-00000000000a', 'ЗК-RETURN_INTERNAL-1', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');

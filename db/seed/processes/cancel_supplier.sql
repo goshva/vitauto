@@ -2,6 +2,7 @@
 -- Начальное состояние: статус «ordered», строк 1, остаток 0. заказ поставщику размещён — его и отменяют
 -- Фиксированные UUID: тест ссылается на конкретную строку, а не ищет «что-нибудь».
 -- Файл сгенерирован scripts/gen-process-seeds.ts — правки вносятся в таблицу процессов.
+-- Цена/срочность: sale_price=1200, cost_price=820, rrc=1416, urgency=—. Заполняет колонки, которые в UI были пустыми.
 
 delete from line_mark where id = 'b0000000-0000-0000-0000-000000000007';
 delete from line_fact where id = 'b0000000-0000-0000-0000-000000000007';
@@ -16,10 +17,15 @@ values ('a0000000-0000-0000-0000-00000000f007', 'TEST-CANCEL_SUPPLIER-001', '202
 
 insert into line (id, customer_order_id, operation, status, quantity,
         nomenclature_id, customer_id, contract_id, order_date,
-        internal_order_number)
+        internal_order_number, process_id, process_step,
+        sale_price, cost_price, rrc, norm_hours, coefficient,
+        urgency, territory, comment, supplier_id, service_type_id)
 values ('b0000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-00000000f007', 'sale', 'ordered', 1,
-        null, '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        '2026-11-13', 'ВТ-CANCEL_SUPPLIER-1');
+        '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
+        '2026-11-13', 'ВТ-CANCEL_SUPPLIER-1', 'cancel_supplier', 1, 1200, 820, 1416,
+        null, 1.25,
+        'обычная', 'Москва', 'заказ поставщику размещён — его и отменяют',
+        '66666666-6666-6666-6666-666666666604', null);
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('b0000000-0000-0000-0000-000000000007', 'ЗК-CANCEL_SUPPLIER-1', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
 insert into line_mark (id, marked, marked_by_id) values ('b0000000-0000-0000-0000-000000000007', false, null)
