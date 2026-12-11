@@ -32,7 +32,7 @@ export const projectCanonLine = (row: Record<string, unknown>, role: string): Ca
     // cell_select='marked' описывает канон-колонку, но её значением для чекбокса служит
     // персональный выбор: иначе чекбокс показывал бы состояние, не связанное с toggle.
     const vKey = c.id === 'cell_select'
-      ? ('actorMarked' in safeRow ? 'actorMarked' : 'marked')
+      ? 'actorMarked'
       : (c.viewField ?? null);
     const v = vKey ? safeRow[vKey] : safeRow[c.id];
     let state: CellState; let out: unknown = null;

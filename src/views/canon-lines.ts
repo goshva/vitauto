@@ -32,7 +32,7 @@ const markCellHtml = (lineId: string, marked: boolean): string => {
   return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc(lineId)}">
     <input type="checkbox" class="row-mark" name="selected" value="${marked ? 'false' : 'true'}" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
       hx-post="/ui/lines/${esc(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
-      hx-trigger="click change" hx-vals='js:{selected: this.checked}' role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
+      hx-trigger="change" hx-vals='js:{selected: this.checked}' role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
   </td>`;
 };
 

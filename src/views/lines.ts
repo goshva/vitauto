@@ -90,7 +90,7 @@ function offerCell(r: Row): string {
 }
 
 function row(r: Row, showPrices = true): string {
-  const checked = r.marked ? ' checked' : '';
+  const checked = (r.actorMarked ?? r.marked) ? ' checked' : '';
   // Срочность — ТОЛЬКО МЕТКА (ФТ v2 п. 9): подсвечивает строку цветом, но НЕ меняет
   // порядок формирования заказа поставщику. Порядок задаёт `order`, и путать эти
   // вещи нельзя: иначе «срочные» начнут обгонять уже оплаченные.
@@ -98,8 +98,8 @@ function row(r: Row, showPrices = true): string {
   return `<tr class="line-row${urgent}" data-testid="row-${esc(r.id)}" data-id="${esc(r.id)}" data-status="${esc(r.status)}"${
     r.urgency ? ` data-urgency="${esc(r.urgency)}"` : ''}>
   <td class="c-mark">
-    <input type="checkbox" data-testid="mark-${esc(r.id)}"${checked}
-           hx-post="/ui/lines/${esc(r.id)}/toggle"
+    <input type="checkbox" name="selected" value="${r.actorMarked ? 'true' : 'false'}" data-testid="mark-${esc(r.id)}"${checked}
+           hx-post="/ui/lines/${esc(r.id)}/toggle" hx-trigger="change" hx-vals='js:{selected: this.checked}'
            hx-target="#lines-panel" hx-swap="outerHTML">
   </td>
   <td data-filter="number" class="c-num">${cell(r.order)}</td>

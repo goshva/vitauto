@@ -1,4 +1,4 @@
-﻿// Обработчики действий экрана АРМ (POST /ui/lines/*): отметка, снятие, шаги процесса,
+// Обработчики действий экрана АРМ (POST /ui/lines/*): отметка, снятие, шаги процесса,
 // переход по отмеченным. Выделены из lines-ui.ts по лимиту размера (200 строк, архитектурное
 // правило): сама панель + GET-маршрут остались в lines-ui.ts.
 //
@@ -57,18 +57,21 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const form = await c.req.parseBody();
     const op = operation(typeof form.view === 'string' ? form.view : c.req.query('view'));
     const filters = filtersOfBody(form as Record<string, unknown>);
-    // Целевое состояние: явное selected из чекбокса; без него — прежний flip (совместимость).
+    // R2-04A: целевое состояние ТОЛЬКО явное selected=true|false из чекбокса. Отсутствующий
+    // или некорректный selected — HTTP 400 без мутации. Никакого flip-fallback: повтор
+    // запроса без явного состояния менял бы прежний результат и давал бы гонку.
     const raw = form.selected;
-    const wantSelected = raw === undefined ? null : !(raw === false || raw === 'false' || raw === '0' || raw === '');
+    const wantSelected = raw === true || raw === 'true' ? true : raw === false || raw === 'false' ? false : null;
+    if (wantSelected === null) {
+      return problemResponse(c, new Problem(400, 'bad_request', 'Отсутствует или некорректно selected: требуется true|false'));
+    }
     if (wantSelected === true) {
       await pool.query(
         `insert into line_selection (line_id, actor_id) values ($1, $2) on conflict (line_id, actor_id) do nothing`,
         [id, actorId],
       );
-    } else if (wantSelected === false) {
-      await pool.query(`delete from line_selection where line_id = $1 and actor_id = $2`, [id, actorId]);
     } else {
-      await toggleSelection(actorId, id);
+      await pool.query(`delete from line_selection where line_id = $1 and actor_id = $2`, [id, actorId]);
     }
     return c.html(await linesPanel(op, filters, roleOf(c), actorId));
   });
