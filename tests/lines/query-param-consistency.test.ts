@@ -97,7 +97,9 @@ describe('R6-HOTFIX-01: согласованность SQL LIST_SQL и масс�
 
   test('дополнительное: canonical LIMIT-вставка ВСЕГДА с префиксом $ (защита класса регрессий)', () => {
     const src = readFileSync('src/lines-query.ts', 'utf8');
-    expect(src).not.toMatch(/replace\('%LIMIT%', `\$\{params\.length\}`\)/);
-    expect(src).toMatch(/replace\('%LIMIT%', `\$\$\{params\.length\}`\)/);
+    // D02: LIMIT-слот — `${limitSlot}`, где limitSlot = params.length + 1
+    // (слот считается ДО push(limit)); префикс $ обязателен.
+    expect(src).not.toMatch(/replace\('%LIMIT%', `\$\{limitSlot\}`\)/);
+    expect(src).toMatch(/replace\('%LIMIT%', `\$\$\{limitSlot\}`\)/);
   });
 });

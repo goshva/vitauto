@@ -58,7 +58,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   /** Действующее лицо: выбор строки принадлежит лицу/сеансу (E2/E3), а не глобальной отметке. */
   actorId: string,
 ): Promise<string> {
-  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters), selectedLinesOf(actorId)]);
+  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters, 100, actorId), selectedLinesOf(actorId)]);
   const markedIds = new Set(marked.map((m) => m.id));
   const visibleIds = new Set(rows.map((r) => String((r as { id?: unknown })?.id)));
   const hiddenMarkedIds = marked.filter((m) => !visibleIds.has(m.id)).map((m) => m.id);

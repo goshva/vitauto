@@ -16,8 +16,11 @@ export const LIST_SQL = `
          v."comment", v."urgency",
          -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
          -- бизнес-отметка (line_mark.marked — семантику не трогаем). Два сеанса не смешиваются.
-         coalesce((select ls.line_id from line_selection ls
-                   where ls.line_id = v."id" and ls.actor_id = $ACTOR), false) as "actorMarked",
+         -- EXISTS (а не coalesce(line_id, false)): подзапрос возвращает uuid, и COALESCE
+         -- uuid/boolean PostgreSQL не согласует (SQLSTATE 42804). EXISTS даёт boolean
+         -- наличия записи выбора для лица.
+         exists (select 1 from line_selection ls
+                  where ls.line_id = v."id" and ls.actor_id = $ACTOR) as "actorMarked",
          -- Варианты поставки (ФТ v2 п. 12): поле выбора — В САМОЙ СТРОКЕ, как и
          -- требует ФТ, а не за кнопкой «показать варианты».
          --
@@ -60,10 +63,20 @@ export const LIST_SQL = `
 export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null): { sql: string; params: unknown[] } {
   const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
   const { where, params } = buildFilter(all);
+  // D02: единый порядок «SQL ↔ параметры»: слоты в SQL идут в порядке
+  // условия фильтра ($1..$n) → LIMIT ($n+1) → actorId ($n+2, если задан),
+  // и массив параметров строится в ТОМ ЖЕ порядке (без лишнего null и без
+  // «нумеровать в конце, класть в начало»).
+  const limitSlot = params.length + 1;
+  const dollar = '$';
+  const actorSql = actorId != null ? `${dollar}${limitSlot + 1}` : 'null';
+  const sql = LIST_SQL
+    .replace('%WHERE%', where)
+    .replace('%LIMIT%', `$${limitSlot}`)
+    .replace('$ACTOR', actorSql);
   params.push(limit);
-  const actorSql = actorId != null ? `$${params.length + 1}` : 'null';
-  const sql = LIST_SQL.replace('%WHERE%', where).replace('%LIMIT%', `$${params.length}`).replace('$ACTOR', actorSql);
-  return { sql, params: actorId != null ? [actorId, ...params] : [null, ...params] };
+  if (actorId != null) params.push(actorId);
+  return { sql, params };
 }
 
 export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null): Promise<Record<string, unknown>[]> {
