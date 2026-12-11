@@ -26,10 +26,13 @@ const offerCellHtml = (rowId: string, offers: unknown[] | null): string => {
 // сохраняет действующий отбор (E5); нативный checkbox даёт Tab/Space/Enter (E1 «клавиатура»).
 const markCellHtml = (lineId: string, marked: boolean): string => {
   const checked = marked ? ' checked' : '';
+  // R2-04A: чекбокс передаёт ЦЕЛЕВОЕ состояние (selected=true/false), а не полагается на
+  // flip. hx-vals подставляет актуальное checked-состояние в момент запроса; повтор одного
+  // и того же состояния идемпотентен на сервере. Нативный checkbox без name значение не шлёт.
   return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc(lineId)}">
-    <input type="checkbox" class="row-mark" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
+    <input type="checkbox" class="row-mark" name="selected" value="${marked ? 'false' : 'true'}" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
       hx-post="/ui/lines/${esc(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
-      hx-trigger="click change" role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
+      hx-trigger="click change" hx-vals='js:{selected: this.checked}' role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
   </td>`;
 };
 

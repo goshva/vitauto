@@ -36,12 +36,17 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
   };
   const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-  // --- POST /ui/lines/:id/toggle — отметка переключателем ------------------------------
+  // --- POST /ui/lines/:id/toggle — установка выбора строки ------------------------------
   //
   // Отметка = ВЫБОР ДЕЙСТВИЯ (line_selection по действующему лицу, E2/E3): она же
   // подсвечивает строку и наполняет счётчик/панель операций. Глобальная line_mark
-  // ОСТАЁТСЯ бизнес-отметкой с прежней семантикой (не трогаем — утверждена), но её
-  // запись дублируется с marked_by_id для совместимости читателей «кто отметил».
+  // ОСТАЁТСЯ бизнес-отметкой с прежней семантикой и ВРЕМЕННЫМ ВЫБОРОМ НЕ ТРОГАЕТСЯ (R2-04A).
+  //
+  // R2-04A: это НЕ flip, а установка конкретного состояния. Чекбокс присылает целевое
+  // значение (selected=true/false из его checked-состояния); повтор одного и того же
+  // запроса не меняет результат (идемпотентно): selected=true → выбор гарантированно
+  // есть (одна запись), selected=false → гарантированно нет. Неоднозначный toggle
+  // (flip) давал бы двойной клик = два разных состояния и гонку при повторе.
   ui.post('/ui/lines/:id/toggle', async (c) => {
     const id = c.req.param('id');
     const actorId = actorFor(c);
@@ -52,12 +57,19 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const form = await c.req.parseBody();
     const op = operation(typeof form.view === 'string' ? form.view : c.req.query('view'));
     const filters = filtersOfBody(form as Record<string, unknown>);
-    await toggleSelection(actorId, id);
-    await pool.query(
-      `insert into line_mark (id, marked, marked_by_id) values ($1, true, $2)
-       on conflict (id) do update set marked = not line_mark.marked, marked_by_id = $2`,
-      [id, actorId],
-    );
+    // Целевое состояние: явное selected из чекбокса; без него — прежний flip (совместимость).
+    const raw = form.selected;
+    const wantSelected = raw === undefined ? null : !(raw === false || raw === 'false' || raw === '0' || raw === '');
+    if (wantSelected === true) {
+      await pool.query(
+        `insert into line_selection (line_id, actor_id) values ($1, $2) on conflict (line_id, actor_id) do nothing`,
+        [id, actorId],
+      );
+    } else if (wantSelected === false) {
+      await pool.query(`delete from line_selection where line_id = $1 and actor_id = $2`, [id, actorId]);
+    } else {
+      await toggleSelection(actorId, id);
+    }
     return c.html(await linesPanel(op, filters, roleOf(c), actorId));
   });
 

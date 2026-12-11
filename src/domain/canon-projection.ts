@@ -27,7 +27,13 @@ export const stripRestrictedRow = (row: Record<string, unknown>, role: string): 
 export const projectCanonLine = (row: Record<string, unknown>, role: string): CanonLine => {
   const safeRow = costVisible(role) ? { ...row } : stripRestrictedRow(row, role);
   const cells = CANON_COLUMNS.map((c) => {
-    const vKey = c.viewField ?? (c.id === 'cell_select' ? ('actorMarked' in safeRow ? 'actorMarked' : 'marked') : null);
+    // E2/E3 (R2-04A): флажок выбора строки — ПЕРСОНАЛЬНЫЙ actorMarked (line_selection
+    // действующего лица), а НЕ глобальная бизнес-отметка marked (line_mark). viewField
+    // cell_select='marked' описывает канон-колонку, но её значением для чекбокса служит
+    // персональный выбор: иначе чекбокс показывал бы состояние, не связанное с toggle.
+    const vKey = c.id === 'cell_select'
+      ? ('actorMarked' in safeRow ? 'actorMarked' : 'marked')
+      : (c.viewField ?? null);
     const v = vKey ? safeRow[vKey] : safeRow[c.id];
     let state: CellState; let out: unknown = null;
     if (c.source === 'NOT_IMPLEMENTED' || NOT_IMPLEMENTED_IDS.has(c.id)) { state = 'SOURCE_NOT_IMPLEMENTED'; }
