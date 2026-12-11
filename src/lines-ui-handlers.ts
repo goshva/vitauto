@@ -13,6 +13,7 @@ import { clearSelection, selectedLinesOf, toggleSelection } from './selection.ts
 import { linesPanel, filtersOfBody } from './lines-ui.ts';
 import { sessionHeaders } from './internal-call.ts';
 import { Problem, problemResponse } from './problem.ts';
+import { MAX_FILE_BYTES } from './step-evidence.ts';
 
 export function registerLinesUiActions(ui: Hono): void {
   const operation = (view: string | undefined): string => (view === 'purchases' ? 'purchase' : 'sale');
@@ -100,6 +101,10 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
   ui.post('/ui/lines/step', async (c) => {
     const form = await c.req.parseBody();
     const dir = String(form.dir ?? 'next');
+    const file = form.evidence;
+    if (file instanceof File && file.size > MAX_FILE_BYTES) return c.json({ message: 'Максимальный размер файла — 5 МБ.' }, 413);
+    const attachment = file instanceof File && file.size
+      ? { filename: file.name, content: Buffer.from(await file.arrayBuffer()).toString('base64') } : undefined;
     const op = operation(typeof form.view === 'string' ? form.view : undefined);
     const filters = filtersOfBody(form as Record<string, unknown>);
     const actorId = actorFor(c);
@@ -108,13 +113,17 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const res = await app.request('/lines/step', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-      body: JSON.stringify({ dir }),
+      body: JSON.stringify({ dir, attachment, selection: { ids: String(form.ids ?? '').split(','), process: String(form.process ?? ''), step: Number(form.step) } }),
     });
     if (!res.ok) {
-      const text = await res.text().catch(() => 'сбой операции');
-      return armErrorFragment(res.status, text, op);
+      const problem = await res.json() as { message?: string };
+      return c.json({ message: problem.message ?? 'Не удалось переместить строку.' }, res.status as 409);
     }
-    return c.html(await linesPanel(op, filters, roleOf(c), actorId));
+    const result = await res.json() as { step: number; files: string[] };
+    const panel = await linesPanel(op, filters, roleOf(c), actorId);
+    const links = result.files.map(id => `<a href="/lines/step/evidence/${esc(id)}">Скачать приложенный документ</a>`);
+    return c.html(panel.replace('<div class="sheet-toolbar">',
+      `<p role="status">Выполнен переход на шаг ${result.step}. ${links.join(' ')}</p><div class="sheet-toolbar">`));
   });
 
   // --- POST /ui/lines/transition — переход по отмеченным ------------------------------

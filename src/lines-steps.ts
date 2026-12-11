@@ -3,7 +3,11 @@ import { createApi } from './api.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { notifyStatus } from './notices.ts';
-import { roleOf } from './auth.ts';
+import { roleOf, userIdOf } from './auth.ts';
+import { actorOfId } from './selection.ts';
+import { attachmentSchema, saveStepEvidence } from './step-evidence.ts';
+import { processById } from './domain/process-map.ts';
+import { uuid } from './domain/uuid.ts';
 import { record } from './audit.ts';
 import { canMove, neighbours } from './domain/step-move.ts';
 
@@ -27,7 +31,23 @@ import { canMove, neighbours } from './domain/step-move.ts';
 
 export const lineSteps = createApi();
 
+lineSteps.get('/lines/step/evidence/:id', async c => {
+  const id = z.string().uuid().safeParse(c.req.param('id'));
+  if (!id.success) return c.notFound();
+  const { rows } = await pool.query(
+    `select filename, contents from step_evidence where id=$1 and contents is not null
+       and (actor_id=$2 or $3='admin')`, [id.data, userIdOf(c), roleOf(c)]);
+  if (!rows[0]) return c.notFound();
+  return new Response(new Uint8Array(rows[0].contents), { headers: {
+    'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(rows[0].filename).replace(/'/g, '%27'),
+  } });
+});
+
 const StepBody = z.object({
+  attachment: attachmentSchema.optional(),
+  selection: z.object({ ids: z.array(uuid).min(1), process: z.string(), step: z.number().int() }).optional(),
   dir: z.enum(['next']).describe('next — на следующий шаг; движение назад запрещено (DEC-OWNER-16)'),
 });
 
@@ -58,7 +78,8 @@ lineSteps.openapi(stepRoute, async (c) => {
   // Схема тела принимает единственное значение `dir = next`; запрос с `prev` отклоняется
   // валидацией (400, `validation_failed`) ДО этого кода. Направление здесь не читается
   // намеренно: читать нечего — обратного движения в контракте нет (DEC-OWNER-16).
-  c.req.valid('json');
+  const { selection, attachment } = c.req.valid('json');
+  const actorId = actorOfId(userIdOf(c));
 
   // ВСЁ В ОДНОЙ ТРАНЗАКЦИИ — как и у переходов по состояниям: блокировка строк держится
   // до коммита, а журнал и уведомления пишутся в неё же (находка B3 аудита).
@@ -70,11 +91,11 @@ lineSteps.openapi(stepRoute, async (c) => {
       `select l.id, l.status, l.process_id, l.process_step,
               coalesce(f.fact_name, l.id::text) as name
          from line l
-         join line_mark m on m.id = l.id and m.marked
+         ${selection ? 'join line_selection s on s.line_id = l.id and s.actor_id = $1' : 'join line_mark m on m.id = l.id and m.marked'}
          left join line_fact f on f.id = l.id
         where not l.deleted
         order by l.order_date, l.id
-        for update of l`,
+        for update of l, ${selection ? 's' : 'm'}`, selection ? [actorId] : [],
     );
 
     if (marked.rowCount === 0) {
@@ -84,6 +105,14 @@ lineSteps.openapi(stepRoute, async (c) => {
     }
 
     const rows = marked.rows;
+    if (selection) {
+      const expected = new Set(selection.ids);
+      if (expected.size !== rows.length || rows.some(r => !expected.has(r.id)
+        || r.process_id !== selection.process || r.process_step !== selection.step)) {
+        await client.query('rollback');
+        return problemResponse(c, new Problem(409, 'selection_changed', 'Выбор или шаг изменился. Обновите список.'));
+      }
+    }
 
     // СТРОКИ ВНЕ ПРОЦЕССА СДВИГАТЬ НЕЛЬЗЯ: «следующий шаг» для них не определён, и выдумать
     // его значило бы поставить состояние, которого процесс не предусматривает.
@@ -116,7 +145,17 @@ lineSteps.openapi(stepRoute, async (c) => {
       return problemResponse(c, new Problem(409, 'at_boundary', why, 'dir'));
     }
 
+    const process = first.process_id!;
+    const step = processById(process)!.steps.find(s => s.n === first.process_step)!;
+    const role = roleOf(c);
+    if (role !== 'admin' && !step.roles.includes(role === 'mechanic' ? 'chief_mechanic' : role)) {
+      throw new Problem(403, 'step_role', 'Этот шаг выполняет другая роль. Обратитесь к администратору.');
+    }
+    if (attachment && rows.length !== 1) throw new Problem(409, 'attachment_scope', 'Для приложения файла выберите одну строку.');
+    const files: string[] = [];
     for (const line of rows) {
+      const evidence = await saveStepEvidence(client, line.id, process, step.n, step.nodes, actorId, attachment);
+      if (attachment) files.push(...evidence);
       await client.query(
         `update line set status = $2, process_step = $3, version = version + 1,
                 updated_at = now()
@@ -128,8 +167,9 @@ lineSteps.openapi(stepRoute, async (c) => {
       await record(c, {
         entity: 'line', entityId: line.id, action: 'step',
         field: 'process_step', oldValue: String(line.process_step), newValue: String(target.n),
+        details: { process, nodes: step.nodes, stepRoles: step.roles, evidence },
       }, client);
-      await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
+      if (!selection) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
       await notifyStatus(line.id, target.status, null, client, roleOf(c));
     }
 
@@ -138,10 +178,12 @@ lineSteps.openapi(stepRoute, async (c) => {
       processed: rows.length,
       total: marked.rowCount!,
       step: target.n,
+      files,
       status: target.status,
     }, 200);
   } catch (e) {
     await client.query('rollback');
+    if (e instanceof Problem) return problemResponse(c, e);
     throw e;
   } finally {
     client.release();

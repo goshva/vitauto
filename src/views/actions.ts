@@ -80,7 +80,7 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
   //
   // Для строк ВНЕ процесса кнопки шагов не строятся — «следующий шаг» для них не определён,
   // и там работают прежние переходы по состояниям.
-  const steps = stepsPanel(lines);
+  const steps = stepsPanel(lines, hiddenCount > 0);
 
   // Панель шагов отдаётся ВМЕСТО кнопок состояний, а не рядом: два набора кнопок на одно
   // действие оператор читает как выбор и жмёт наугад.

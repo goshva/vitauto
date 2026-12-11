@@ -1,4 +1,6 @@
 import { esc } from './html.ts';
+import { stepDocuments } from '../domain/step-documents.ts';
+import { processById } from '../domain/process-map.ts';
 import { neighbours, type StepInfo } from '../domain/step-move.ts';
 import { statusTitle } from '../domain/status.ts';
 import type { MarkedLine } from './chain.ts';
@@ -43,7 +45,7 @@ function stepLabel(s: StepInfo): string {
  * переходов по состояниям, и подменять её нельзя — для строки без процесса «следующий шаг»
  * не определён.
  */
-export function stepsPanel(lines: MarkedLine[]): string {
+export function stepsPanel(lines: MarkedLine[], hidden = false): string {
   const point = commonPoint(lines);
   if (!point) return '';
 
@@ -56,9 +58,16 @@ export function stepsPanel(lines: MarkedLine[]): string {
     ? '<span class="hint" data-testid="step-start">начало процесса</span>'
     : '';
 
+  const step = processById(point.processId)?.steps.find(s => s.n === point.step);
+  const required = stepDocuments(step?.nodes ?? []);
+  const upload = nb.forward && required.length
+    ? `<label class="step-evidence">Документ: ${esc(required.map(r => r.title).join(', '))}
+       <small>Связанный документ или файл до 5 МБ${lines.length > 1 ? ' (для файла выберите одну строку)' : ''}</small>
+       <input type="file" name="evidence" id="step-evidence"${lines.length !== 1 ? ' disabled' : ''}></label>` : '';
   const forward = nb.forward
     ? `<button type="button" data-testid="step-next"
-        hx-post="/ui/lines/step" hx-vals='{"dir":"next"}'
+        hx-post="/ui/lines/step" hx-encoding="multipart/form-data" hx-include="[id='lines-filter'],[id='step-evidence']"${hidden ? ' disabled' : ''}
+        hx-vals="${esc(JSON.stringify({ dir: 'next', ids: lines.map(l => l.id).join(','), process: point.processId, step: point.step }))}"
         hx-target="#lines-panel" hx-swap="outerHTML"
         title="${esc(stepLabel(nb.forward))}">Вперёд →</button>`
     : '<span class="hint" data-testid="step-end">процесс завершён</span>';
@@ -67,6 +76,6 @@ export function stepsPanel(lines: MarkedLine[]): string {
    data-step="${point.step}">
  <span class="hint" data-testid="steps-where">Процесс ${esc(point.processId)}, шаг
    <strong>${point.step}</strong> из ${nb.total}</span>
- <span class="buttons">${back} ${forward}</span>
+ ${upload}<span class="buttons">${back} ${forward}</span>
 </div>`;
 }

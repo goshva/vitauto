@@ -1,6 +1,14 @@
 // Делегирование сохраняет переходы после обновления реестра через HTMX.
 document.addEventListener('htmx:afterRequest', event => {
   const mark = event.detail.elt;
+  if (event.detail.failed && mark.matches('[data-testid="step-next"]')) {
+    const hint = document.querySelector('[data-testid="actions-hint"]');
+    let message = 'Не удалось переместить строку. Обновите список.';
+    try { message = JSON.parse(event.detail.xhr.responseText).message || message; } catch {}
+    if (hint) { hint.setAttribute('role', 'alert'); hint.textContent = message; }
+    const menu = mark.closest('details');
+    if (menu) menu.open = false;
+  }
   if (!event.detail.failed || !mark.matches('.row-mark')) return;
   mark.checked = mark.defaultChecked;
   const hint = document.querySelector('[data-testid="actions-hint"]');

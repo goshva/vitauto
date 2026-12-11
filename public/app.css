@@ -741,3 +741,6 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 .filter-chip:hover { text-decoration: underline; }
 .grid-scroll .c-col { border-right: 1px solid var(--line); }
 .grid-scroll tbody tr:nth-child(even):not(.row-marked):not(:hover) td { background: var(--surface-2); }
+.steps-panel:has(.step-evidence) { flex-wrap: wrap; }
+.step-evidence { display: grid; gap: 5px; max-width: 100%; }
+.step-evidence input { max-width: 100%; }
