@@ -6,8 +6,7 @@ import { layout } from './views/html.ts';
 import { canonTableHtml } from './views/canon-lines.ts';
 export type { FilterValues } from './views/filters.ts';
 import { actionsPanel, type ActionsContext, type MarkedLine } from './views/actions.ts';
-import { importPanel } from './lines-import-panel.ts';
-import { filtersPanel, type FilterValues } from './views/filters.ts';
+import { filterChips, filtersPanel, type FilterValues } from './views/filters.ts';
 import { filterCount, filtersOf, type LineFilters } from './lines-filters.ts';
 import { STATUSES } from './domain/status.ts';
 import { canonLoadRows } from './lines-query.ts';
@@ -67,7 +66,6 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}"
       data-marked-count="${marked.length}" data-hidden-marked="${hiddenMarkedIds.length}"
       data-marked-ids="${escAttr(markedIds.size ? [...markedIds].join(',') : '')}">
-  ${actionsBlock(marked, { hiddenMarkedIds, view: operation })}
   <form class="filter" data-testid="view-filter">
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
       ${operation === 'sale' ? 'checked' : ''}
@@ -76,7 +74,11 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
       ${operation === 'purchase' ? 'checked' : ''}
       hx-get="/ui/lines/panel" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
   </form>
-  ${filtersPanel(filters, { operation, active })}
+  <div class="sheet-toolbar">
+    ${filtersPanel(filters, { operation, active })}
+    ${actionsBlock(marked, { hiddenMarkedIds, view: operation })}
+  </div>
+  ${filterChips(filters, operation === 'purchase' ? 'purchases' : 'sales')}
   ${rows.length === 0 && active > 0
     ? `<p class="hint" data-testid="lines-filtered-empty">
          Под заданный отбор не подходит ни одна строка.
@@ -110,8 +112,7 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
     active: 'lines',
     title: 'Строки заказов',
     testId: 'page-lines',
-    body: `${importPanel()}
-    ${await linesPanel(operation, filters, role, actorId)}`,
+    body: await linesPanel(operation, filters, role, actorId),
   });
 }
 

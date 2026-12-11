@@ -75,12 +75,15 @@ export function chainPanel(lines: MarkedLine[]): string {
   ).join('\n    ');
 
   return `  <div class="chain" data-testid="chain-panel">
-    <span class="chain-label">Цепочка:</span>
+    <div class="chain"><span class="chain-label">Работа со строкой</span>
     ${job}
     ${purchase}
-    ${supply}
+    </div>
+    <div class="chain"><span class="chain-label">Снабжение</span>${supply}</div>
+    <div class="chain"><span class="chain-label">Склад</span>
     <span class="chain-cell">${cell}</span>
     <span class="chain-cell">${zone}</span>
+    </div>
   </div>
   <div id="purchase-panel" data-testid="purchase-panel"></div>
   <div class="chain print-links" data-testid="print-panel">

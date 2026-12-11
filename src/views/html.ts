@@ -110,6 +110,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/registerSW.js" defer></script>
   <script src="/static/htmx.min.js" defer></script>
+  ${active === 'lines' ? '<script src="/static/order-grid.js" defer></script>' : ''}
 </head>
 <body data-testid="${esc(testId)}">
 <div class="app">

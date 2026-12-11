@@ -29,6 +29,7 @@ export const NAV: {
   { key: 'dashboard', href: '/', title: 'Сводка', icon: 'summary', testId: 'nav-dashboard',
     roles: ['admin'] },
   { key: 'lines', href: '/lines', title: 'Строки', icon: 'lines', testId: 'nav-lines' },
+  { key: 'client-import', href: '/ui/lines/paste-form', title: 'Загрузить лист клиента', icon: 'documents', testId: 'nav-client-import' },
   { key: 'supply', href: '/supply', title: 'Снабжение', icon: 'supply', testId: 'nav-supply' },
   { key: 'documents', href: '/documents/returns', title: 'Документы', icon: 'documents',
     testId: 'nav-documents' },

@@ -11,19 +11,17 @@
  * и вставлять её надо ЦЕЛИКОМ, а не по одной строке. Шаблон скачивают, заполняют и вставляют
  * одним куском — это быстрее и меньше поводов ошибиться.
  */
-export function importPanel(): string {
-  return `<details class="import" data-testid="import-panel">
-      <summary>Загрузить лист клиента (N1 → M1)</summary>
-
-      <p class="hint">Вставить заявку таблицей из Excel —
-        <a href="/ui/lines/paste-form" data-testid="paste-open"
-           hx-get="/ui/lines/paste-form" hx-target="#paste-panel" hx-swap="outerHTML">открыть
-        вставку из буфера</a>: скачайте шаблон, заполните и вставьте целиком.</p>
-      <div id="paste-panel" data-testid="paste-panel"></div>
+export function clientSheetPage(paste: string): string {
+  return `<section class="card" data-testid="import-panel">
+      <h2>Вставить заявку из Excel</h2>
+      ${paste}
+    </section>
+    <details class="import">
+      <summary>Ввести одну позицию вручную</summary>
 
       <form data-testid="import-form" hx-post="/ui/lines/import"
-            hx-target="#lines-panel" hx-swap="outerHTML">
-        <label>Наименование <input name="name" data-testid="import-name" required></label>
+            hx-swap="none" hx-on::after-request="if (event.detail.successful) location.assign('/lines')">
+        <label>Наименование <input name="name" data-testid="import-name" pattern=".*\\S.*" required></label>
         <label>Артикул <input name="article" data-testid="import-article"></label>
         <label>Кол-во <input name="qty" data-testid="import-qty" size="4"></label>
         <label>Ед. <input name="unit" data-testid="import-unit" size="4" value="шт"></label>

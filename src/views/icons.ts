@@ -7,6 +7,8 @@
 // Linux и на печати, а шрифт иконок требует отдельного файла и мигает при загрузке.
 
 const PATHS: Record<string, string> = {
+  filter: '<path d="M1.5 2.5h13L9.5 8v4.5l-3 1V8z"/>',
+  actions: '<circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/>',
   // Сводка: четыре квадрата.
   summary: '<rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/>',
   // Строки: список с отметками.

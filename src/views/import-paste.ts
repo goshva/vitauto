@@ -32,7 +32,8 @@ export function importPanel(
       </p>`
     : '';
 
-  return `<div id="paste-panel" data-testid="paste-panel">
+  return `<div id="paste-panel" data-testid="paste-panel"
+    hx-on::before-swap="if (event.detail.xhr.status === 400 &amp;&amp; event.detail.xhr.getResponseHeader('Content-Type')?.includes('text/html')) event.detail.shouldSwap = true">
   ${doneBlock}
   ${errorBlock}
 

@@ -1,4 +1,5 @@
 import { esc } from './html.ts';
+import { icon } from './icons.ts';
 import { STATUS_TITLES } from '../domain/status.ts';
 
 // Панель отбора по КАЖДОМУ полю (ФТ v2 п. 14).
@@ -43,11 +44,34 @@ const FIELDS: { name: keyof FilterValues; label: string; wide?: boolean }[] = [
   { name: 'plate', label: 'Гос. номер' },
   { name: 'urgency', label: 'Срочно' },
   { name: 'qtyFrom', label: 'Кол-во от' },
-  { name: 'qtyTo', label: 'до' },
+  { name: 'qtyTo', label: 'Кол-во до' },
   { name: 'dateFrom', label: 'Дата с' },
-  { name: 'dateTo', label: 'по' },
+  { name: 'dateTo', label: 'Дата по' },
   { name: 'comment', label: 'Комментарий', wide: true },
 ];
+
+export function filterChips(v: FilterValues, view: string): string {
+  const fields: { name: keyof FilterValues; label: string }[] = [
+    { name: 'status', label: 'Состояние' }, { name: 'marked', label: 'Отметка' }, ...FIELDS,
+  ];
+  const applied = fields.filter(f => v[f.name] !== undefined && v[f.name] !== '');
+  if (!applied.length) return '';
+  const query = new URLSearchParams({ view });
+  for (const { name } of applied) query.set(name, String(v[name]));
+  const chips = applied.map(({ name, label }) => {
+    const remaining = new URLSearchParams(query);
+    remaining.delete(name);
+    const value = String(v[name]);
+    let display = value;
+    if (name === 'status') display = STATUS_TITLES[value as keyof typeof STATUS_TITLES] ?? value;
+    if (name === 'marked') display = value === 'true' ? 'отмеченные' : 'без отметки';
+    const title = esc(`${label}: ${display}`);
+    const params = esc(remaining.toString());
+    return `<a class="filter-chip" href="/lines?${params}" hx-get="/ui/lines/panel?${params}"
+      hx-target="#lines-panel" hx-swap="outerHTML" aria-label="Снять фильтр — ${title}">${title}<b aria-hidden="true">×</b></a>`;
+  });
+  return `<nav class="filter-chips" aria-label="Применённые фильтры">${chips.join('')}</nav>`;
+}
 
 export function filtersPanel(v: FilterValues, options: {
   operation: string;
@@ -72,9 +96,12 @@ export function filtersPanel(v: FilterValues, options: {
 
   return `<form id="lines-filter" class="filters" data-testid="filters-panel"
       hx-get="/ui/lines/panel" hx-target="#lines-panel" hx-swap="outerHTML"
-      hx-trigger="change, submit, keyup[key=='Enter'] from:find input">
-    <input type="hidden" name="view" value="${esc(options.operation)}">
+      hx-trigger="submit">
+    <input type="hidden" name="view" value="${options.operation === 'purchase' ? 'purchases' : 'sales'}">
 
+    <details class="order-filters">
+    <summary>${icon('filter')} Фильтры${options.active ? ` · ${options.active}` : ''}</summary>
+    <div class="filter-popup">
     <div class="filters-row">
       <label class="f">
         <span>Состояние</span>
@@ -95,10 +122,11 @@ export function filtersPanel(v: FilterValues, options: {
     </div>
 
     <div class="filters-actions">
-      <button type="submit" data-testid="filters-apply">Показать</button>
-      <a href="/lines" data-testid="filters-reset">Сбросить</a>
+      <button type="submit" data-testid="filters-apply">Применить</button>
+      <a href="/lines?view=${options.operation === 'purchase' ? 'purchases' : 'sales'}" data-testid="filters-reset">Сбросить все</a>
       <span class="hint" data-testid="filters-active">${
         options.active === 0 ? 'Отбор не задан' : `Условий: ${options.active}`}</span>
     </div>
+    </div></details>
   </form>`;
 }

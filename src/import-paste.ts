@@ -4,6 +4,8 @@ import { guard, userIdOf } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import { parsePasted, templateText } from './import-template.ts';
 import { importPanel } from './views/import-paste.ts';
+import { layout } from './views/html.ts';
+import { clientSheetPage } from './lines-import-panel.ts';
 
 // Заявка из буфера обмена и шаблон для неё (ФТ v2 п. 8).
 //
@@ -30,7 +32,12 @@ importPaste.get('/ui/lines/template', (c) => {
 });
 
 // --- GET /ui/lines/paste-form — открыть форму вставки --------------------------------
-importPaste.get('/ui/lines/paste-form', async (c) => c.html(await importPanel(templateText())));
+importPaste.get('/ui/lines/paste-form', (c) => {
+  const paste = importPanel(templateText());
+  if (c.req.header('HX-Request')) return c.html(paste);
+  return c.html(layout({ active: 'client-import', title: 'Загрузить лист клиента (N1 → M1)',
+    testId: 'page-client-import', body: clientSheetPage(paste) }));
+});
 
 // --- POST /ui/lines/paste — разобрать и создать заказ --------------------------------
 importPaste.post('/ui/lines/paste', async (c) => {

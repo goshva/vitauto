@@ -1,5 +1,6 @@
 ﻿import { allowedFrom, TRANSITIONS, type Transition } from '../domain/transition.ts';
 import { esc } from './html.ts';
+import { icon } from './icons.ts';
 import { chainPanel } from './chain.ts';
 import type { MarkedLine } from './chain.ts';
 export type { MarkedLine } from './chain.ts';
@@ -131,23 +132,25 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
   // ПРОПАДАЛИ ссылки на печатные формы. Тест печати на этом и остановился.
   const chain = chainPanel(lines);
 
-  const floating = buttons !== '' || steps !== '' || note !== '' || chain !== ''
-    ? `<div class="floating-bottom">
+  const commands = `<details class="order-commands">
+    <summary>${icon('actions')} Действия</summary>
+    <div class="command-list">
   ${buttons !== '' ? `<div class="chain"><span class="chain-label">Действие:</span>
       <span class="buttons">${buttons}</span></div>` : ''}
   ${steps}
-  ${note}
-  ${hiddenComposition(ctx)}
   ${chain}
-</div>`
-    : '';
+</div></details>`;
 
   // E7: единственный id="actions" — обёртка НЕ добавляет id (дублирование убрано; id остался
   // у прежней разметки панели в другом месте); панель рисуется всегда, счётчик отмеченных —
   // ВЫБОР ЛИЦА (E2), не глобальная отметка БД.
   return `<div data-testid="actions-panel" data-count="${lines.length}"${composeAttrs}>
-  <span class="marked-count" data-testid="mark-count">${lines.length}</span>
+  <div class="selection-tools">
+  ${commands}
+  <span>Выбрано <strong class="marked-count" data-testid="mark-count">${lines.length}</strong></span>
   <span class="hint" data-testid="actions-hint">${esc(hint(lines))}</span>
-${floating}
+  </div>
+  ${note}
+  ${hiddenComposition(ctx)}
 </div>`;
 }

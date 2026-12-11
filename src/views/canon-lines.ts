@@ -26,21 +26,32 @@ const offerCellHtml = (rowId: string, offers: unknown[] | null): string => {
 // сохраняет действующий отбор (E5); нативный checkbox даёт Tab/Space/Enter (E1 «клавиатура»).
 const markCellHtml = (lineId: string, marked: boolean): string => {
   const checked = marked ? ' checked' : '';
-  // R2-04A: чекбокс передаёт ЦЕЛЕВОЕ состояние (selected=true/false), а не полагается на
-  // flip. hx-vals подставляет актуальное checked-состояние в момент запроса; повтор одного
-  // и того же состояния идемпотентен на сервере. Нативный checkbox без name значение не шлёт.
+  // После каждого подтверждённого изменения сервер заново рисует чекбокс и его следующее значение.
   return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc(lineId)}">
-    <input type="checkbox" class="row-mark" name="selected" value="${marked ? 'false' : 'true'}" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
+    <input type="checkbox" class="row-mark" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
       hx-post="/ui/lines/${esc(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
-      hx-trigger="change" hx-vals='js:{selected: this.checked}' role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
+      hx-trigger="change" hx-vals='{"selected":"${marked ? 'false' : 'true'}"}' hx-disabled-elt=".row-mark" role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
   </td>`;
 };
 
 export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   // групповой заголовок (H.2/H.4): канон-группы, sticky-шапка, закреплённые первые колонки классом
-  const groups: string[] = [];
-  CANON_COLUMNS.forEach((c) => { if (!groups.includes(c.group)) groups.push(c.group); });
-  const groupHead = groups.map((g) => `<th class="c-group" colspan="1">${esc(g)}</th>`).join('');
+  const titles: Record<string, string> = {
+    system: 'Строка', doc_flag: 'Документы', auto: 'Реквизиты', order_header: 'Заказ',
+    fact: 'Данные заявки', fact_editable: 'Уточнения', nomenclature: 'Номенклатура',
+    stock: 'Склад', status: 'Состояние', pricing: 'Цены', payment: 'Оплата',
+    margin_locked: 'Расчёт цены', margin_open: 'Наценка', receipt: 'Поступление', comment: 'Комментарии',
+  };
+  const bands: { group: string; span: number }[] = [];
+  for (const column of CANON_COLUMNS) {
+    const last = bands.at(-1);
+    if (last?.group === column.group) last.span++;
+    else bands.push({ group: column.group, span: 1 });
+  }
+  const groupHead = bands.map(({ group, span }) =>
+    `<th class="c-group" colspan="${span}">${esc(titles[group] ?? group)}</th>`).join('');
+  const choices = CANON_COLUMNS.map(c =>
+    `<option value="${esc(c.id)}">${c.order}. ${esc(c.title)}</option>`).join('');
   const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${esc(c.title)}</th>`).join('\n      ');
   const tbody = rows.map((r) => {
     const line = projectCanonLine(r, opts.role);
@@ -66,7 +77,12 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     // E1: визуальное выделение отмеченной строки классом row-marked (без дополнительной канон-колонки)
     return `<tr class="line-row${isMarked ? ' row-marked' : ''}" data-row-id="${esc(line.id)}" data-testid="row-${esc(line.id)}">\n      ${tds}\n    </tr>`;
   }).join('\n    ');
-  return `<table class="lines canon-lines" data-testid="lines-table" data-view="${opts.view}" data-role="${opts.role}" data-canon="58" data-canon-version="od-arm-2026-12-08.ui02">
+  return `<section class="order-grid" aria-label="Реестр строк">
+  <div class="grid-tools"><strong>Строк в списке · ${rows.length}</strong>
+    <label>Перейти к столбцу <select class="column-jump"><option value="">Выберите столбец</option>${choices}</select></label>
+  </div>
+  <div class="grid-scroll" tabindex="0" role="region" aria-label="Таблица заказов, горизонтальная прокрутка">
+  <table class="lines canon-lines" data-testid="lines-table" data-view="${opts.view}" data-role="${opts.role}" data-canon="58" data-canon-version="od-arm-2026-12-08.ui02">
   <thead>
     <tr class="c-groups">${groupHead}</tr>
     <tr>${ths}</tr>
@@ -74,5 +90,5 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   <tbody id="lines-body" data-testid="lines-body">
     ${tbody}
   </tbody>
-</table>`;
+</table></div></section>`;
 };
