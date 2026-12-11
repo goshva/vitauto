@@ -1,0 +1,27 @@
+{
+  "artifact_id": "12-runtime-smoke",
+  "task": "DEMO-01-B",
+  "step": "B6",
+  "generated_at": "2026-12-11T21:15:00+03:00",
+  "evidence_root": "reports/demo-01/phase-b/",
+  "runtime": {
+    "entrypoint": "src/server.ts (существующий, без изменений дерева)",
+    "executable": "C:\\Users\\User02\\AppData\\Roaming\\npm\\node_modules\\bun\\bin\\bun.exe (реальный bun.exe, не shim)",
+    "command": "bun.exe run src/server.ts",
+    "env": { "PORT": "18190 (штатная переменная из src/server.ts:129: Bun.env.PORT ?? 18190; порт 18190 был свободен до старта по netstat)", "DATABASE_URL": "postgresql://postgres@127.0.0.1:15432/vitauto_demo01b_demo01b-20261211-2046 (изолированный кластер Gate B2; НЕ fallback 5434/vitauto_proto)" },
+    "process": { "pid": 26668, "parent": "фоновый job pwsh-b98626f960fc4175 (создан и идентифицирован текущим запуском)", "listen": "127.0.0.1:18190 LISTENING (netstat: TCP 127.0.0.1:18190 0.0.0.0:0 LISTENING 26668)", "started_at": "2026-12-11T20:53 MSK (лог: 'vitauto-proto слушает http://127.0.0.1:18190', 'планировщик поднят: проверка каждые 60 с')", "cwd": "C:\\Bases1C\\vitauto (git root)", "bun_version": "1.4.4", "head_sha": "b4a64b50827353600ee29550bd9e333dc104b2b1" },
+    "logs": "reports/demo-01/phase-b/evidence/app-stdout.log (utf8 копия: app-stdout-utf8.txt); stderr-артефакт отсутствует (2>&1 объединён)"
+  },
+  "identification": "HTTP-ответы принадлежат именно запущенному экземпляру: (1) командная строка job'а = bun.exe run src/server.ts с PORT=18190/DATABASE_URL=15432 (наш контур); (2) лог процесса печатает 'vitauto-proto слушает http://127.0.0.1:18190' — единственный слушатель 18190 (netstat PID 26668, наш процесс); (3) /health возвращает {status:ok, service:'vitauto-proto', version:'0.1.0', db:'up'} — db:'up' означает успешный pool.query('select 1') на DATABASE_URL=127.0.0.1:15432 (наш кластер; 5434 никто не слушает — db:up не мог прийти от другого сервера); (4) отдельный процесс curl/Invoke-WebRequest с другой машины невозможен (bind 127.0.0.1).",
+  "http_smoke": {
+    "health": { "url": "GET /health", "status": 200, "body": "{\"status\":\"ok\",\"service\":\"vitauto-proto\",\"version\":\"0.1.0\",\"db\":\"up\"}", "note": "historical ориентир 200 — подтверждён фактическим контрактом" },
+    "login_page": { "url": "GET /login", "status": 200, "len": 18772, "contains": "форма входа (data-testid=login-form/name/пароль/submit), демо-кнопки admin/manager/store/mechanic с теми же паролями, что seed (admin123/manager123/store123/mechanic123), ссылка 'Войти под другой ролью'; страница целиком серверный рендер" },
+    "root_unauthenticated": { "url": "GET /", "status": 401, "note": "фактический контракт гварда (src/session-guard.ts: OPEN_PATHS=['/health','/ready','/login','/logout']); для не-HTML запроса — 401, для browser Accept text/html — 302 /login. Оба варианта — штатный контракт, не дефект." },
+    "protected_unauthenticated": { "url": "GET /api/lines (без сессии)", "status": 401, "body": "{\"code\":\"unauthorized\",\"status\":401,\"message\":\"Нужен вход: сессия не найдена или истекла. ...\"}", "note": "401 JSON, не пустой объект (контракт /api/whoami §B7: 401, не пусто)" },
+    "unknown_route": { "url": "GET /no-such-route", "status": 401, "note": "гвард смонтирован app.use('*', requireSession) ПЕРЕД маршрутами: неизвестный путь получает 401 до таблицы маршрутов (фактический контракт; OPEN_PATHS — только health/ready/login/logout). Это поведение приложения, не 404-недоступность." },
+    "lines_html_authenticated_manager": { "url": "GET /lines?view=sales (Accept text/html, cookie arm_session менеджера)", "status": 200, "contains": "data-testid=lines-table data-canon=58 data-role=manager; чекбокс name=selected hx-post=/ui/lines/<id>/toggle hx-trigger=change hx-vals='js:{selected: this.checked}'; счётчик mark-count; nav (Свернуть/Строки/Снабжение/Документы/Автопарк/Склад/Неопознанные/Счета/Карта процессов/Счета...); фильтры-panel; цепочки/purchase-panel/print-links. HTML-артефакт: evidence/b8-b9-manager-lines-page.html" },
+    "lines_json_contract": { "url": "GET /lines?view=sales (Accept */*, cookie менеджера)", "status": 200, "body": "{\"items\":[{...,\"marked\":false,...}],\"nextCursor\":null,\"total\":1}", "invalid_view": "GET /lines?view=sale → 400 {code:'validation_failed', field:'view', expected: sales|purchases} — фактический контракт view-селектора, не обвал" }
+  },
+  "scheduler_note": "внутренний job:backup при попытке spawn'а 'bun' из планировщика логирует EPERM (uv_spawn 'bun') — блокирует только периодический backup-джоб приложения внутри песочницы (не сам сервер, не health, не HTTP-контур); планировщик штатно работает: [job:stock-check] ok, [job:notices-daily] ok.",
+  "gate_b6": "PASS — реальный экземпляр Vitauto запущен (Bun 1.4.4 + src/server.ts на штатном PORT=18190 с DATABASE_URL изолированного контура), идентифицирован (PID 26668, единственный слушатель 18190, db:'up' на 15432, лог процесса), HTTP smoke по фактическому контракту: health 200, /login 200 с формой и демо-входом, неавторизованный защищённый запрос 401, неизвестный маршрут 401 (гвард-контракт; не 404-недоступность), авторизованная страница линий 200 с таблицей/чекбоксом/счётчиком/навигацией. Приложение оставлено живым для PHASE C (job не останавливался)."
+}

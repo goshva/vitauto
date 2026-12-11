@@ -1,0 +1,21 @@
+﻿B9 toggle cycle (manager), line=b0000000-0000-0000-0000-000000000001, actor manager=11111111-aaaa-1111-1111-111111111102
+baseline: line_selection|0|0
+line_mark_marked|0
+
+toggle true #1 HTTP -> 200
+after_true_1: 1|11111111-aaaa-1111-1111-111111111102
+1
+
+toggle true #2 HTTP -> 200
+after_true_2 (idempotent): 1
+
+toggle false #1 HTTP -> 200
+after_false_1: 0
+
+toggle false #2 HTTP -> 200
+after_false_2 (idempotent): 0
+
+line_mark_marked_after: 0
+
+manager view checkbox state after select (SQL actorMarked): 0
+

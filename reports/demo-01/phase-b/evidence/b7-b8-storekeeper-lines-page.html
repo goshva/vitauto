@@ -1,0 +1,612 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>Строки заказов</title>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <script>(function(){try{
+var t=localStorage.getItem('arm.theme');if(t)document.documentElement.setAttribute('data-theme',t);
+var n=localStorage.getItem('arm.nav');document.documentElement.setAttribute('data-nav',n||'expanded');
+}catch(e){document.documentElement.setAttribute('data-nav','expanded');}})();
+function armTheme(){var r=document.documentElement;
+var now=r.getAttribute('data-theme')||'';
+var next=now==='dark'?'light':now==='light'?'':'dark';
+if(next)r.setAttribute('data-theme',next);else r.removeAttribute('data-theme');
+try{localStorage.setItem('arm.theme',next||'');}catch(e){}}
+function armNav(){var r=document.documentElement;
+var collapsed=r.getAttribute('data-nav')==='collapsed';
+var next=collapsed?'expanded':'collapsed';
+r.setAttribute('data-nav',next);
+var b=document.getElementById('nav-toggle');
+if(b){b.setAttribute('aria-expanded',String(!(next==='collapsed')));
+b.setAttribute('title',collapsed?'Свернуть меню':'Развернуть меню');
+b.setAttribute('aria-label',collapsed?'Свернуть меню':'Развернуть меню');}
+try{localStorage.setItem('arm.nav',next);}catch(e){}}
+/* ОТБОР ПО КЛИКУ НА ЯЧЕЙКУ РЕЕСТРА.
+ *
+ * Поле отбора берётся из атрибута data-filter у ячейки — связь задана в разметке, а не
+ * порядковым номером колонки: номер пришлось бы держать в двух местах, и первая же
+ * вставка колонки сломала бы отбор молча.
+ *
+ * ДЛЯ СПИСКА СРАВНИВАЕМ ПО ПОДПИСИ, А НЕ ПО ЗНАЧЕНИЮ. В ячейке написано «Новый», а в
+ * списке состояний значение — new. Искать по значению значило бы переводить одно в
+ * другое здесь же; подпись уже переведена на сервере, и она у них общая.
+ *
+ * ПУСТАЯ ЯЧЕЙКА («—») ОТБОР НЕ ЗАПОЛНЯЕТ: отбор «по пустоте» не предусмотрен, и
+ * подставлять туда прочерк значило бы искать строки со словом «—».
+ *
+ * ВНИМАНИЕ: обратные кавычки в этом тексте НЕДОПУСТИМЫ — он сам внутри шаблонной
+ * строки, и первая же кавычка закрыла бы её. Я на этом попался: пометки вокруг имён
+ * атрибутов порвали разметку страницы.
+ */
+function armFilter(td){
+  var name=td.getAttribute('data-filter');
+  if(!name)return;
+  var form=document.querySelector('[data-testid="filters-panel"]');
+  if(!form)return;
+  var field=form.querySelector('[name="'+name+'"]');
+  if(!field)return;
+  var text=(td.textContent||'').trim();
+  if(!text||text==='—')return;
+  if(field.tagName==='SELECT'){
+    var hit=null;
+    for(var i=0;i<field.options.length;i++){
+      if(field.options[i].textContent.trim()===text){hit=field.options[i];break;}
+    }
+    if(!hit)return;
+    field.value=hit.value;
+  }else{
+    field.value=text;
+  }
+  /* Отбор применяется СРАЗУ: «автоматическое заполнение по клику» — это про то, чтобы
+   * не ходить за кнопкой. Значения остальных полей сохраняются: форма отправляется
+   * целиком, и условия складываются. */
+  form.requestSubmit?form.requestSubmit():form.submit();
+}
+document.addEventListener('click',function(e){
+  var td=e.target.closest?e.target.closest('table.lines td[data-filter]'):null;
+  if(!td)return;
+  /* Клик по вложенному полю (флажок отметки, список варианта) — это работа с ним, а не
+   * отбор: иначе выбор варианта поставки заодно навязывал бы отбор. */
+  if(e.target.closest('input,select,button,a,label'))return;
+  armFilter(td);
+});
+/* РОЛЬ В МЕНЮ ПОЛЬЗОВАТЕЛЯ — ОДНИМ МЕСТОМ.
+ *
+ * Раньше роль брали из параметра страницы, и его не передавал НИ ОДИН из 23 вызовов
+ * разметки: меню показывало «Администратор» независимо от того, кто вошёл. Нашлось тестом
+ * на смену роли.
+ *
+ * Протянуть роль через 23 вызова значило бы повторить одно и то же в 23 местах и однажды
+ * снова забыть. Здесь она спрашивается у сервера один раз — и всегда верна.
+ *
+ * БЕЗ СКРИПТА МЕНЮ НЕ ВРЁТ: там стоит «…», а не чужая роль.
+ */
+/* ВКЛАДКИ, ДОСТУПНЫЕ НЕ ВСЕМ, СКРЫВАЮТСЯ ПО РОЛИ.
+ *
+ * Проверка запросом показала: из девяти вкладок ограничена ОДНА — «Сводка», и та закрыта
+ * только администратору. Остальные открыты любой роли, и скрывать их «на глаз» нельзя:
+ * правила доступа к ЭКРАНАМ в эталоне нет вовсе — там про права на колонки.
+ *
+ * Поэтому скрывается ровно то, что помечено в разметке (data-role-only), а не то, что
+ * показалось. Остальное — открытый вопрос к заказчику.
+ *
+ * Вкладка ведёт на экран, который может её не пустить. Скрытие — это ПОДСКАЗКА, а не
+ * защита: защита стоит на экране, и она проверяется отдельно.
+ */
+function armNavRoles(role){
+  var links=document.querySelectorAll('[data-role-only]');
+  for(var i=0;i<links.length;i++){
+    var allowed=(links[i].getAttribute('data-role-only')||'').split(/s+/);
+    var ok=allowed.indexOf(role)!==-1;
+    /* Скрываем АТРИБУТОМ, а не удалением: так пункт остаётся в разметке, и по ней видно,
+     * кому он положен — это проверяется тестом. */
+    if(ok)links[i].removeAttribute('hidden');else links[i].setAttribute('hidden','');
+  }
+}
+function armWho(){
+  var slots=document.querySelectorAll('[data-testid="user-menu-role-name"]');
+  if(!slots.length)return;
+  fetch('/api/whoami',{headers:{accept:'application/json'}})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(u){
+      if(!u||!u.role)return;
+      for(var i=0;i<slots.length;i++)slots[i].textContent=u.fullName||u.role;
+      var codes=document.querySelectorAll('[data-testid="user-menu-role-code"]');
+      for(var j=0;j<codes.length;j++)codes[j].textContent=u.role;
+      armNavRoles(u.role);
+    })
+    .catch(function(){});
+}
+/* МОДАЛЬНОЕ ОКНО ПОЛЬЗОВАТЕЛЯ.
+ *
+ * "showModal()" — нативный способ: окно встаёт ПО ЦЕНТРУ, получает подложку, закрывается по
+ * ESC и рисуется в top layer поверх всей страницы. Своё модальное окно пришлось бы писать
+ * руками — с ловушкой фокуса, блокировкой прокрутки и закрытием по клику мимо, — и всё это
+ * уже сделано в браузере.
+ *
+ * ПОЧЕМУ НЕ ОБЫЧНЫЙ "fixed". У шапки есть "backdrop-filter", а он создаёт containing block
+ * для потомков с "position: fixed": окно внутри шапки встало бы по центру ШАПКИ, а не
+ * экрана. Top layer от этого не зависит.
+ */
+function armMenu(){
+  var d=document.getElementById('user-modal');
+  if(!d)return;
+  if(d.showModal)d.showModal();
+  else d.setAttribute('open','');
+}
+/* Закрытие по клику ВНЕ окна: нативный "dialog" этого не делает — он закрывается по ESC и
+ * по кнопке. Без этого окно кажется «залипшим». */
+document.addEventListener('click',function(e){
+  var d=document.getElementById('user-modal');
+  if(!d||!d.open)return;
+  if(e.target===d)d.close();
+});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',armWho);
+else armWho();</script>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/registerSW.js" defer></script>
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body data-testid="page-lines">
+<div class="app">
+  <nav class="navbar" aria-label="Разделы">
+    <div class="brand"><span class="logo">А</span><span class="label">АРМ</span></div>
+    <button type="button" class="nav-toggle" id="nav-toggle" onclick="armNav()"
+      data-testid="nav-toggle" aria-expanded="true" title="Свернуть меню" aria-label="Свернуть меню">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3v10"/><path d="M13 8H6"/><path d="M9 5l-3 3 3 3"/></svg></span><span class="label">Свернуть</span>
+    </button>
+    <a href="/" data-testid="nav-dashboard"
+      title="Сводка" aria-label="Сводка" data-role-only="admin">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg></span><span class="label">Сводка</span>
+    </a>
+    <a href="/lines" data-testid="nav-lines"
+      title="Строки" aria-label="Строки" class="active">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h2M2 8h2M2 12h2"/><path d="M7 4h7M7 8h7M7 12h7"/></svg></span><span class="label">Строки</span>
+    </a>
+    <a href="/supply" data-testid="nav-supply"
+      title="Снабжение" aria-label="Снабжение">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 4h8v7h-8z"/><path d="M9.5 7h3l2 2v2h-5z"/><circle cx="4" cy="13" r="1.5"/><circle cx="12" cy="13" r="1.5"/></svg></span><span class="label">Снабжение</span>
+    </a>
+    <a href="/documents/returns" data-testid="nav-documents"
+      title="Документы" aria-label="Документы">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5l3.5 3.5v9.5H4z"/><path d="M9 1.5V5h3.5"/></svg></span><span class="label">Документы</span>
+    </a>
+    <a href="/fleet" data-testid="nav-fleet"
+      title="Автопарк" aria-label="Автопарк">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10l1.5-4.5h9L14 10"/><path d="M1.5 10h13v3h-13z"/><circle cx="4.5" cy="13" r="1.2"/><circle cx="11.5" cy="13" r="1.2"/></svg></span><span class="label">Автопарк</span>
+    </a>
+    <a href="/stock" data-testid="nav-stock"
+      title="Склад" aria-label="Склад">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5.5l6 3 6-3M8 8.5v6"/></svg></span><span class="label">Склад</span>
+    </a>
+    <a href="/unidentified" data-testid="nav-unidentified"
+      title="Неопознанные" aria-label="Неопознанные">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg></span><span class="label">Неопознанные</span>
+    </a>
+    <a href="/invoices" data-testid="nav-invoices"
+      title="Счета" aria-label="Счета">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9v13l-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M6 5.5h4M6 8.5h4"/></svg></span><span class="label">Счета</span>
+    </a>
+    <a href="/processes" data-testid="nav-process"
+      title="Карта процессов" aria-label="Карта процессов">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l6 3-6 3-6-3z"/><path d="M2 8l6 3 6-3M2 11.5l6 3 6-3"/></svg></span><span class="label">Карта процессов</span>
+    </a>
+    <div class="spacer"></div>
+    <button type="button" onclick="armTheme()" data-testid="theme-toggle"
+      title="Сменить тему" aria-label="Сменить тему">
+      <span class="pill"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></span><span class="label">Тема</span>
+    </button>
+    <button type="button" class="who" data-testid="user-menu"
+      onclick="armMenu()" aria-haspopup="dialog" title="Пользователь: выход и смена роли">
+      <span class="who-icon"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.5 14.5c0-3 2.5-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/></svg></span>
+      <span class="who-text"><b data-testid="user-menu-role-name">…</b><span class="muted" data-testid="user-menu-role-code"></span></span>
+    </button>
+  </nav>
+
+  <div class="content">
+    <header class="appbar">
+      <div class="title">Строки заказов</div>
+    </header>
+    <main class="main">
+      <div class="page">
+<details class="import" data-testid="import-panel">
+      <summary>Загрузить лист клиента (N1 → M1)</summary>
+
+      <p class="hint">Вставить заявку таблицей из Excel —
+        <a href="/ui/lines/paste-form" data-testid="paste-open"
+           hx-get="/ui/lines/paste-form" hx-target="#paste-panel" hx-swap="outerHTML">открыть
+        вставку из буфера</a>: скачайте шаблон, заполните и вставьте целиком.</p>
+      <div id="paste-panel" data-testid="paste-panel"></div>
+
+      <form data-testid="import-form" hx-post="/ui/lines/import"
+            hx-target="#lines-panel" hx-swap="outerHTML">
+        <label>Наименование <input name="name" data-testid="import-name" required></label>
+        <label>Артикул <input name="article" data-testid="import-article"></label>
+        <label>Кол-во <input name="qty" data-testid="import-qty" size="4"></label>
+        <label>Ед. <input name="unit" data-testid="import-unit" size="4" value="шт"></label>
+        <label>№ заказа клиента <input name="clientNumber" data-testid="import-client-number"></label>
+        <button type="submit" data-testid="import-submit">Создать заказ</button>
+      </form>
+    </details>
+    <div id="lines-panel" data-testid="lines-panel" data-rows="1"
+      data-marked-count="1" data-hidden-marked="0"
+      data-marked-ids="b0000000-0000-0000-0000-000000000001">
+  <div data-testid="actions-block"><div data-testid="actions-panel" data-count="1" data-selected-ids="b0000000-0000-0000-0000-000000000001" data-hidden-count="0">
+  <span class="marked-count" data-testid="mark-count">1</span>
+  <span class="hint" data-testid="actions-hint">Отмечено: 1 · статус «new»</span>
+<div class="floating-bottom">
+  
+  <div class="steps-panel" data-testid="steps-panel" data-process="happy"
+   data-step="1">
+ <span class="hint" data-testid="steps-where">Процесс happy, шаг
+   <strong>1</strong> из 17</span>
+ <span class="buttons"><span class="hint" data-testid="step-start">начало процесса</span> <button type="button" data-testid="step-next"
+        hx-post="/ui/lines/step" hx-vals='{"dir":"next"}'
+        hx-target="#lines-panel" hx-swap="outerHTML"
+        title="шаг 2, узел M1 — Новый">Вперёд →</button></span>
+</div>
+  
+  
+    <div class="chain" data-testid="chain-panel">
+    <span class="chain-label">Цепочка:</span>
+    <button type="button" data-testid="chain-job"
+      hx-post="/ui/lines/job" hx-target="#lines-panel" hx-swap="outerHTML">В работе (M4)</button>
+    <button type="button" data-testid="chain-purchase"
+      hx-get="/ui/supply/new-purchase" hx-target="#purchase-panel" hx-swap="outerHTML"
+      title="Подскажу, у кого и по какой цене брали">Новая закупка</button>
+    <button type="button" data-testid="chain-supply-paid"
+      hx-post="/ui/lines/supply" hx-vals='{"status":"paid"}'
+      hx-target="#lines-panel" hx-swap="outerHTML">Оплачен (M7)</button>
+      <button type="button" data-testid="chain-supply-in_transit"
+      hx-post="/ui/lines/supply" hx-vals='{"status":"in_transit"}'
+      hx-target="#lines-panel" hx-swap="outerHTML">В пути (P2)</button>
+      <button type="button" data-testid="chain-supply-acceptance"
+      hx-post="/ui/lines/supply" hx-vals='{"status":"acceptance"}'
+      hx-target="#lines-panel" hx-swap="outerHTML">Приёмка (K1)</button>
+      <button type="button" data-testid="chain-supply-to_stock"
+      hx-post="/ui/lines/supply" hx-vals='{"status":"to_stock"}'
+      hx-target="#lines-panel" hx-swap="outerHTML">На склад (K2)</button>
+      <button type="button" data-testid="chain-supply-assembly"
+      hx-post="/ui/lines/supply" hx-vals='{"status":"assembly"}'
+      hx-target="#lines-panel" hx-swap="outerHTML">Комплектация (M9)</button>
+      <button type="button" data-testid="chain-supply-assembled"
+      hx-post="/ui/lines/supply" hx-vals='{"status":"assembled"}'
+      hx-target="#lines-panel" hx-swap="outerHTML">Собрано (K3)</button>
+    <span class="chain-cell"><select name="cellId" data-testid="chain-cell-select">
+        <option value="88888888-8888-8888-8888-888888888802">A-01</option>
+        <option value="88888888-8888-8888-8888-888888888803">A-02</option>
+        <option value="88888888-8888-8888-8888-888888888804">B-01</option>
+        <option value="88888888-8888-8888-8888-888888888811">D-01</option>
+        <option value="88888888-8888-8888-8888-888888888809">K-01</option>
+        <option value="88888888-8888-8888-8888-888888888807">M-01</option>
+        <option value="88888888-8888-8888-8888-888888888810">O-01</option>
+        <option value="88888888-8888-8888-8888-888888888801">P-01</option>
+        <option value="88888888-8888-8888-8888-888888888806">R-01</option>
+        <option value="88888888-8888-8888-8888-888888888808">S-01</option>
+        <option value="88888888-8888-8888-8888-888888888812">V-01</option>
+        <option value="88888888-8888-8888-8888-888888888813">W-01</option>
+      </select>
+      <button type="button" data-testid="chain-cell"
+        hx-post="/ui/lines/cell" hx-include="[name='cellId']"
+        hx-target="#lines-panel" hx-swap="outerHTML">Разместить (K2)</button></span>
+    <span class="chain-cell"><select name="zoneId" data-testid="chain-zone-select">
+        <option value="99999999-9999-9999-9999-999999999901">Зона приёмки</option>
+        <option value="99999999-9999-9999-9999-999999999902">Малый склад</option>
+        <option value="99999999-9999-9999-9999-999999999903">Большой склад</option>
+        <option value="99999999-9999-9999-9999-999999999904">Неопознанные и возвраты</option>
+        <option value="99999999-9999-9999-9999-999999999906">Ремонтная зона</option>
+        <option value="99999999-9999-9999-9999-999999999907">Зона укомплектованных</option>
+        <option value="99999999-9999-9999-9999-999999999908">Резерв / Комплектация</option>
+        <option value="99999999-9999-9999-9999-999999999909">Отгрузка клиенту / ТК</option>
+        <option value="99999999-9999-9999-9999-999999999910">Админ: опознание</option>
+        <option value="99999999-9999-9999-9999-999999999911">Возврат поставщику</option>
+        <option value="99999999-9999-9999-9999-999999999912">Списание по ЗН</option>
+      </select>
+      <button type="button" data-testid="chain-zone"
+        hx-post="/ui/lines/zone" hx-include="[name='zoneId']"
+        hx-target="#lines-panel" hx-swap="outerHTML">Переместить</button></span>
+  </div>
+  <div id="purchase-panel" data-testid="purchase-panel"></div>
+  <div class="chain print-links" data-testid="print-panel">
+    <span class="chain-label">Печать:</span>
+    <a href="/print/assembly_sheet" target="_blank" rel="noopener"
+      data-testid="print-assembly_sheet">Сборочный лист</a>
+    <a href="/print/shipment_sheet" target="_blank" rel="noopener"
+      data-testid="print-shipment_sheet">Отгрузочная ведомость</a>
+    <a href="/print/shipment_correction" target="_blank" rel="noopener"
+      data-testid="print-shipment_correction">Корректировка ведомости</a>
+  </div>
+</div>
+</div></div>
+  <form class="filter" data-testid="view-filter">
+    <label><input type="radio" name="view" value="sales" data-testid="view-sales"
+      checked
+      hx-get="/ui/lines/panel" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи</label>
+    <label><input type="radio" name="view" value="purchases" data-testid="view-purchases"
+      
+      hx-get="/ui/lines/panel" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
+  </form>
+  <form id="lines-filter" class="filters" data-testid="filters-panel"
+      hx-get="/ui/lines/panel" hx-target="#lines-panel" hx-swap="outerHTML"
+      hx-trigger="change, submit, keyup[key=='Enter'] from:find input">
+    <input type="hidden" name="view" value="sale">
+
+    <div class="filters-row">
+      <label class="f">
+        <span>Состояние</span>
+        <select name="status" data-testid="filter-status">
+          <option value="">все</option>
+          <option value="new">Новый</option>
+        <option value="in_work">В работе</option>
+        <option value="partially_ordered">Частично заказан</option>
+        <option value="ordered">Заказан</option>
+        <option value="paid">Оплачен</option>
+        <option value="in_transit">В пути</option>
+        <option value="acceptance">Приёмка</option>
+        <option value="to_stock">На склад</option>
+        <option value="reserve">Резерв</option>
+        <option value="assembly">Комплектация</option>
+        <option value="ready_to_ship">Собрано</option>
+        <option value="shipped">Отгружен</option>
+        <option value="return">Возврат</option>
+        <option value="closed">Закрыт</option>
+        <option value="cancelled">Отменён</option>
+        <option value="refused">Отказался</option>
+        </select>
+      </label>
+      <label class="f">
+        <span>Отметка</span>
+        <select name="marked" data-testid="filter-marked">
+          <option value="">все</option>
+          <option value="true">только отмеченные</option>
+          <option value="false">без отметки</option>
+        </select>
+      </label>
+      <label class="f">
+        <span>№</span>
+        <input type="text" name="number" data-testid="filter-number"
+               value="">
+      </label>
+      <label class="f">
+        <span>Заказ клиента</span>
+        <input type="text" name="clientNumber" data-testid="filter-clientNumber"
+               value="">
+      </label>
+      <label class="f wide">
+        <span>Наименование</span>
+        <input type="text" name="name" data-testid="filter-name"
+               value="">
+      </label>
+      <label class="f">
+        <span>Артикул</span>
+        <input type="text" name="article" data-testid="filter-article"
+               value="">
+      </label>
+      <label class="f">
+        <span>Заказчик</span>
+        <input type="text" name="customer" data-testid="filter-customer"
+               value="">
+      </label>
+      <label class="f">
+        <span>Поставщик</span>
+        <input type="text" name="supplier" data-testid="filter-supplier"
+               value="">
+      </label>
+      <label class="f">
+        <span>База</span>
+        <input type="text" name="base" data-testid="filter-base"
+               value="">
+      </label>
+      <label class="f">
+        <span>Гос. номер</span>
+        <input type="text" name="plate" data-testid="filter-plate"
+               value="">
+      </label>
+      <label class="f">
+        <span>Срочно</span>
+        <input type="text" name="urgency" data-testid="filter-urgency"
+               value="">
+      </label>
+      <label class="f">
+        <span>Кол-во от</span>
+        <input type="number" name="qtyFrom" data-testid="filter-qtyFrom"
+               value="" step="any">
+      </label>
+      <label class="f">
+        <span>до</span>
+        <input type="number" name="qtyTo" data-testid="filter-qtyTo"
+               value="" step="any">
+      </label>
+      <label class="f">
+        <span>Дата с</span>
+        <input type="date" name="dateFrom" data-testid="filter-dateFrom"
+               value="">
+      </label>
+      <label class="f">
+        <span>по</span>
+        <input type="date" name="dateTo" data-testid="filter-dateTo"
+               value="">
+      </label>
+      <label class="f wide">
+        <span>Комментарий</span>
+        <input type="text" name="comment" data-testid="filter-comment"
+               value="">
+      </label>
+    </div>
+
+    <div class="filters-actions">
+      <button type="submit" data-testid="filters-apply">Показать</button>
+      <a href="/lines" data-testid="filters-reset">Сбросить</a>
+      <span class="hint" data-testid="filters-active">Отбор не задан</span>
+    </div>
+  </form>
+  
+  <table class="lines canon-lines" data-testid="lines-table" data-view="sales" data-role="storekeeper" data-canon="58" data-canon-version="od-arm-2026-12-08.ui02">
+  <thead>
+    <tr class="c-groups"><th class="c-group" colspan="1">system</th><th class="c-group" colspan="1">doc_flag</th><th class="c-group" colspan="1">auto</th><th class="c-group" colspan="1">order_header</th><th class="c-group" colspan="1">fact</th><th class="c-group" colspan="1">fact_editable</th><th class="c-group" colspan="1">nomenclature</th><th class="c-group" colspan="1">stock</th><th class="c-group" colspan="1">status</th><th class="c-group" colspan="1">pricing</th><th class="c-group" colspan="1">payment</th><th class="c-group" colspan="1">margin_locked</th><th class="c-group" colspan="1">margin_open</th><th class="c-group" colspan="1">receipt</th><th class="c-group" colspan="1">comment</th></tr>
+    <tr><th class="c-col c-cell_select" data-column-id="cell_select" data-order="1">поле выбора ячеек</th>
+      <th class="c-col c-row_number" data-column-id="row_number" data-order="2">№ п/п</th>
+      <th class="c-col c-doc_signed_original" data-column-id="doc_signed_original" data-order="3">Документ подписан оригинал</th>
+      <th class="c-col c-shipment_date" data-column-id="shipment_date" data-order="4">Дата отгрузки</th>
+      <th class="c-col c-shipment_number" data-column-id="shipment_number" data-order="5">Номер отгрузки</th>
+      <th class="c-col c-order_date" data-column-id="order_date" data-order="6">Дата заказа</th>
+      <th class="c-col c-order_internal_number" data-column-id="order_internal_number" data-order="7">№ заказ внутренний наш</th>
+      <th class="c-col c-order_client_number" data-column-id="order_client_number" data-order="8">№ заказ клиент</th>
+      <th class="c-col c-customer" data-column-id="customer" data-order="9">Заказчик</th>
+      <th class="c-col c-contract" data-column-id="contract" data-order="10">Договор с заказчиком</th>
+      <th class="c-col c-service_type" data-column-id="service_type" data-order="11">Вид услуги</th>
+      <th class="c-col c-assembly_sent_date" data-column-id="assembly_sent_date" data-order="12">Дата отправки на сборку</th>
+      <th class="c-col c-brand_fact" data-column-id="brand_fact" data-order="13">Марка</th>
+      <th class="c-col c-model_fact" data-column-id="model_fact" data-order="14">Модель</th>
+      <th class="c-col c-aggregate_fact" data-column-id="aggregate_fact" data-order="15">Агрегат</th>
+      <th class="c-col c-gosnomer_fact" data-column-id="gosnomer_fact" data-order="16">Госномер</th>
+      <th class="c-col c-grz_fact" data-column-id="grz_fact" data-order="17">№ Шасси</th>
+      <th class="c-col c-vin_fact" data-column-id="vin_fact" data-order="18">VIN (ХТС)</th>
+      <th class="c-col c-engine_fact" data-column-id="engine_fact" data-order="19">Двигатель</th>
+      <th class="c-col c-urgency_fact" data-column-id="urgency_fact" data-order="20">Срочность (ФАКТ) / комментарий заказчика</th>
+      <th class="c-col c-vehicle_plate_fact" data-column-id="vehicle_plate_fact" data-order="21">Машина ГРЗ (ФАКТ)</th>
+      <th class="c-col c-territory_fact" data-column-id="territory_fact" data-order="22">Территория (ФАКТ)</th>
+      <th class="c-col c-name_fact" data-column-id="name_fact" data-order="23">Наименование (ФАКТ)</th>
+      <th class="c-col c-article_fact" data-column-id="article_fact" data-order="24">Артикул (ФАКТ)</th>
+      <th class="c-col c-qty_fact" data-column-id="qty_fact" data-order="25">Кол-во (ФАКТ)</th>
+      <th class="c-col c-unit_fact" data-column-id="unit_fact" data-order="26">Ед. изм. (ФАКТ)</th>
+      <th class="c-col c-name" data-column-id="name" data-order="27">Наименование</th>
+      <th class="c-col c-article" data-column-id="article" data-order="28">Артикул</th>
+      <th class="c-col c-code_aa" data-column-id="code_aa" data-order="29">Код А-А / код поставщика</th>
+      <th class="c-col c-unit" data-column-id="unit" data-order="30">Ед. изм.</th>
+      <th class="c-col c-qty" data-column-id="qty" data-order="31">Кол-во</th>
+      <th class="c-col c-stock_qty" data-column-id="stock_qty" data-order="32">Кол-во в наличии на складе</th>
+      <th class="c-col c-reserve_qty" data-column-id="reserve_qty" data-order="33">Кол-во в резерве</th>
+      <th class="c-col c-ordered_in_transit_qty" data-column-id="ordered_in_transit_qty" data-order="34">Кол-во заказанного в пути / свободное</th>
+      <th class="c-col c-batch_fifo" data-column-id="batch_fifo" data-order="35">№ партии ФИФО / выбор партии</th>
+      <th class="c-col c-line_status" data-column-id="line_status" data-order="36">Статус заявки</th>
+      <th class="c-col c-stock_cell" data-column-id="stock_cell" data-order="37">Ячейка склада (на склад)</th>
+      <th class="c-col c-price" data-column-id="price" data-order="38">Цена (себес.)</th>
+      <th class="c-col c-sum" data-column-id="sum" data-order="39">Сумма (себес.)</th>
+      <th class="c-col c-payment_form" data-column-id="payment_form" data-order="40">Форма оплаты</th>
+      <th class="c-col c-rrc" data-column-id="rrc" data-order="41">РРЦ</th>
+      <th class="c-col c-paid_status" data-column-id="paid_status" data-order="42">Оплачено (счёт, оплата, постоплата)</th>
+      <th class="c-col c-invoice_number" data-column-id="invoice_number" data-order="43">Счёт №</th>
+      <th class="c-col c-invoice_date" data-column-id="invoice_date" data-order="44">Дата счёта</th>
+      <th class="c-col c-qty_norm_hours_client" data-column-id="qty_norm_hours_client" data-order="45">Кол-во норма час товар для клиента</th>
+      <th class="c-col c-coefficient" data-column-id="coefficient" data-order="46">Наценка, %</th>
+      <th class="c-col c-extra_field_1" data-column-id="extra_field_1" data-order="47">Цена продажи</th>
+      <th class="c-col c-extra_field_2" data-column-id="extra_field_2" data-order="48">Сумма продажи</th>
+      <th class="c-col c-supplier" data-column-id="supplier" data-order="49">Поставщик</th>
+      <th class="c-col c-receipt_date" data-column-id="receipt_date" data-order="50">Дата получения</th>
+      <th class="c-col c-upd_date" data-column-id="upd_date" data-order="51">Дата УПД</th>
+      <th class="c-col c-upd_number" data-column-id="upd_number" data-order="52">№ УПД</th>
+      <th class="c-col c-supplier_ship_territory" data-column-id="supplier_ship_territory" data-order="53">Территория отгрузки поставщиком</th>
+      <th class="c-col c-supplier_order_date" data-column-id="supplier_order_date" data-order="54">Дата заказа поставщику</th>
+      <th class="c-col c-delivery_term" data-column-id="delivery_term" data-order="55">Срок поставки</th>
+      <th class="c-col c-comment" data-column-id="comment" data-order="56">Комментарий</th>
+      <th class="c-col c-comment_2" data-column-id="comment_2" data-order="57">Комментарий 2</th>
+      <th class="c-col c-extra_flag" data-column-id="extra_flag" data-order="58">Доп. признак (AD)</th></tr>
+  </thead>
+  <tbody id="lines-body" data-testid="lines-body">
+    <tr class="line-row row-marked" data-row-id="b0000000-0000-0000-0000-000000000001" data-testid="row-b0000000-0000-0000-0000-000000000001">
+      <td class="c-cell-select" data-column-id="cell_select" data-row-id="b0000000-0000-0000-0000-000000000001">
+    <input type="checkbox" class="row-mark" name="selected" value="false" data-testid="mark-canon-b0000000-0000-0000-0000-000000000001" data-row-id="b0000000-0000-0000-0000-000000000001" checked
+      hx-post="/ui/lines/b0000000-0000-0000-0000-000000000001/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
+      hx-trigger="change" hx-vals='js:{selected: this.checked}' role="checkbox" aria-checked="true" aria-label="Отметить строку">
+  </td>
+      <td class="c-row_number ec-editable" data-column-id="row_number" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" title="только чтение">1</td>
+      <td class="c-doc_signed_original ec-null" data-column-id="doc_signed_original" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-shipment_date ec-null" data-column-id="shipment_date" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-shipment_number ec-null" data-column-id="shipment_number" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-order_date ec-null" data-column-id="order_date" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-order_internal_number ec-null" data-column-id="order_internal_number" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-order_client_number ec-editable" data-column-id="order_client_number" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" title="только чтение">ЗК-HAPPY-1</td>
+      <td class="c-customer ec-editable" data-column-id="customer" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" title="только чтение">ИП Иванов И.И.</td>
+      <td class="c-contract ec-null" data-column-id="contract" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-service_type ec-null" data-column-id="service_type" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-assembly_sent_date ec-unavailable" data-column-id="assembly_sent_date" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-brand_fact ec-null" data-column-id="brand_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-model_fact ec-null" data-column-id="model_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-aggregate_fact ec-null" data-column-id="aggregate_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-gosnomer_fact ec-null" data-column-id="gosnomer_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-grz_fact ec-null" data-column-id="grz_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-vin_fact ec-null" data-column-id="vin_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-engine_fact ec-null" data-column-id="engine_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-urgency_fact ec-editable" data-column-id="urgency_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" data-cell-policy="VISIBLE_EDITABLE" title="редактируется (доказанный write path)">срочно</td>
+      <td class="c-vehicle_plate_fact ec-null" data-column-id="vehicle_plate_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-territory_fact ec-null" data-column-id="territory_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-name_fact ec-editable" data-column-id="name_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" title="только чтение">Фильтр масляный</td>
+      <td class="c-article_fact ec-null" data-column-id="article_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-qty_fact ec-null" data-column-id="qty_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-unit_fact ec-null" data-column-id="unit_fact" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-name ec-editable" data-column-id="name" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" data-cell-policy="VISIBLE_EDITABLE" title="редактируется (доказанный write path)">Фильтр масляный</td>
+      <td class="c-article ec-editable" data-column-id="article" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" title="только чтение">FLT-OIL-001</td>
+      <td class="c-code_aa ec-null" data-column-id="code_aa" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-unit ec-null" data-column-id="unit" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-qty ec-editable" data-column-id="qty" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" data-cell-policy="VISIBLE_EDITABLE" title="редактируется (доказанный write path)">1.00</td>
+      <td class="c-stock_qty ec-zero" data-column-id="stock_qty" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="ZERO_VALUE" title="только чтение">0</td>
+      <td class="c-reserve_qty ec-zero" data-column-id="reserve_qty" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="ZERO_VALUE" title="только чтение">0</td>
+      <td class="c-ordered_in_transit_qty ec-null" data-column-id="ordered_in_transit_qty" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-batch_fifo ec-null" data-column-id="batch_fifo" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-line_status ec-editable" data-column-id="line_status" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" title="только чтение">new</td>
+      <td class="c-stock_cell ec-null" data-column-id="stock_cell" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-price ec-restricted" data-column-id="price" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="RESTRICTED_VALUE" title="значение закрыто серверной границей"><span class="restricted">закрыто</span></td>
+      <td class="c-sum ec-null" data-column-id="sum" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-payment_form ec-unavailable" data-column-id="payment_form" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-rrc ec-null" data-column-id="rrc" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-paid_status ec-unavailable" data-column-id="paid_status" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-invoice_number ec-unavailable" data-column-id="invoice_number" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-invoice_date ec-unavailable" data-column-id="invoice_date" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-qty_norm_hours_client ec-null" data-column-id="qty_norm_hours_client" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-coefficient ec-null" data-column-id="coefficient" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-extra_field_1 ec-editable" data-column-id="extra_field_1" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" data-cell-policy="VISIBLE_EDITABLE" title="редактируется (доказанный write path)">500.00</td>
+      <td class="c-extra_field_2 ec-editable" data-column-id="extra_field_2" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" title="только чтение">500.0000</td>
+      <td class="c-supplier ec-null" data-column-id="supplier" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-receipt_date ec-unavailable" data-column-id="receipt_date" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-upd_date ec-unavailable" data-column-id="upd_date" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-upd_number ec-unavailable" data-column-id="upd_number" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-supplier_ship_territory ec-unavailable" data-column-id="supplier_ship_territory" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-supplier_order_date ec-unavailable" data-column-id="supplier_order_date" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="источник не подключён"><span class="unavailable">источник не подключён</span></td>
+      <td class="c-offer" data-column-id="delivery_term"><select data-testid="offer-b0000000-0000-0000-0000-000000000001" hx-post="/ui/lines/b0000000-0000-0000-0000-000000000001/offer" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="">— выберите —</option><option value="aa000000-0000-0000-0000-000000000001">АвтоДеталь Сервис · 480.00 ₽ · 0</option><option value="aa000000-0000-0000-0000-000000000003">ДеталиОпт · 520.00 ₽ · 1</option><option value="aa000000-0000-0000-0000-000000000002">АвтооптТорг · 395.00 ₽ · 21</option></select></td>
+      <td class="c-comment ec-editable" data-column-id="comment" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="VALUE" data-cell-policy="VISIBLE_EDITABLE" title="редактируется (доказанный write path)">остатка нет намеренно — путь идёт через закупку у поставщика (M4)</td>
+      <td class="c-comment_2 ec-null" data-column-id="comment_2" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="NULL_VALUE" title="только чтение"><span class="empty">—</span></td>
+      <td class="c-extra_flag ec-unavailable" data-column-id="extra_flag" data-row-id="b0000000-0000-0000-0000-000000000001" data-source-state="SOURCE_NOT_IMPLEMENTED" title="только чтение"><span class="unavailable">источник не подключён</span></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+
+<dialog id="user-modal" class="modal" data-testid="user-modal">
+  <h2 data-testid="user-modal-title">Пользователь</h2>
+  <p class="hint" data-testid="user-menu-role">Вы вошли как
+    <b data-testid="user-menu-role-name">…</b>
+    (<span data-testid="user-menu-role-code"></span>)</p>
+
+  <form method="post" action="/logout" data-testid="logout-form">
+    <button type="submit" data-testid="logout" class="modal-primary">Выйти</button>
+  </form>
+  <a href="/login" data-testid="switch-role" class="modal-secondary">Войти под другой ролью</a>
+
+  <form method="dialog" class="modal-close">
+    <button type="submit" data-testid="user-modal-close">Закрыть</button>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "artifact_id": "07-synthetic-data-baseline",
+  "task": "DEMO-01-B",
+  "step": "B4",
+  "generated_at": "2026-12-11T21:08:00+03:00",
+  "evidence_root": "reports/demo-01/phase-b/",
+  "mechanism": "штатный db:seed (db/seed.ts:102 seedRefs = templates/refs.sql ON CONFLICT DO UPDATE + templates/users.sql — сгенерирован scripts/gen-users.ts, bcrypt-хеши паролей) + штатный `seedProcess('happy')` (db/seed.ts:94 — БЕЗ очистки транзакций; `--all`/resetTo НЕ использовались: clearTransactions/truncate запрещены на неизвестной БД и не нужны в изолированном контуре)",
+  "commands_run": [
+    "DATABASE_URL=<изолированный контур 15432> bun.exe run db:seed happy -> exit 0",
+    "лог: reports/demo-01/phase-b/evidence/b4-seed-run.log («шаблоны справочников применены», «процесс happy: состояние применено»)"
+  ],
+  "users": { "total": 4, "roles": 4, "by_role": { "admin": 1, "manager": 1, "storekeeper": 1, "mechanic": 1 }, "required_accounts": { "admin": "11111111-aaaa-1111-1111-111111111101 (пароль admin123, не публикуется)", "manager": "11111111-aaaa-…-1102 (manager123)", "storekeeper": "11111111-aaaa-…-1103 (store123)", "mechanic": "11111111-aaaa-…-1104 (mechanic123)" }, "passwords_in_reports": false },
+  "catalogs": { "nomenclature": 9, "counterparty": 5, "warehouse": 1, "warehouse_zone": 11, "unit": 2, "stock_balance_rows": 0, "line_fact": 1, "line_totals": 1, "line_view": 1 },
+  "transactions": { "customer_order": 1, "line": 1, "stock_move": 0, "receipt": 0, "shipment": 0, "invoice": 0, "supplier_order": 0, "line_selection": 0 },
+  "line_id": "b0000000-0000-0000-0000-000000000001 (sale, status new, order 1, customer_order ВТ-HAPPY-1 / ЗК-HAPPY-1, клиент ИП Иванов И.И., поставщик АвтооптТорг, номенклатура Фильтр масляный FLT-OIL-001, qty 1.00, stock 0, coefficient 1.250, sale_price null в строке канона — financial в JSON-ответе присутствует: rrc 590.00, salePrice 500.00, saleSum 500.0000)",
+  "required_minimum_coverage": {
+    "administrator": "PASS (app_user admin)",
+    "manager": "PASS (app_user manager)",
+    "storekeeper": "PASS (app_user store)",
+    "client": "PASS (counterparty 5 строк: ИП Иванов И.И. — клиент; поставщик АвтооптТорг — supplier)",
+    "supplier": "PASS",
+    "nomenclature": "PASS (9)",
+    "warehouse_zone": "PASS (warehouse 1 + warehouse_zone 11)",
+    "stock_balance": "PARTIAL: представление stock_balance существует и запросилось (0 строк в happy-состоянии); товарный остаток (движения stock_move=0, receipt/shipment=0) в `happy`-сиде ОТСУТСТВУЕТ — см. ограничение",
+    "order_lines": "PASS минимально: line 1 (customer_order 1)",
+    "demo_documents": "PARTIAL/NOT in happy: receipt/shipment/invoice/supplier_order = 0 штатного сида `happy`"
+  },
+  "limitations": [
+    "штатный seed `happy` — состояние ОДНОГО процесса: строки заказа есть (1), товарный остаток/движения и демонстрационные документы в этом состоянии не заливаются (это дизайн сида: `seed-arm`-снимок happy — 17 шагов/18 строк + документы/движения — отдельный механизм `db:seed:arm --process=happy --run`, а он gated на контур владельца: plan жёстко кодирует target {database:'ui02_final_ui02r1', host:'127.0.0.1', port:55432} (db/seed-arm.ts:59,77) и gate armTargetAuthorized; на нашем изолированном кластере не исполнялся и не должен был: 55432 — контур владельца, §4.1 «не существующий кластер заказчика для изменяющих операций»)",
+    "демо-документы/остаток НЕ подменялись произвольными SQL-вставками (запрет §B4.2) — факт дефицита зафиксирован как есть",
+    "ledgerCounts в db/seed-arm.ts:35 — статические литералы (10/1/1/2…), не факт БД: B0.5-риск «статические значения результатов» подтверждён чтением (не запускался скрипт)",
+    "stock_move=0/line_selection=0 после сида — базовая линия отчёта (B4.3), не дефект сида (состояние воспроизводимо: повтор `db:seed happy` идемпотентен по refs)"
+  ],
+  "gate_b4": "PASS с ограничением: синтетический контур подготовлен ШТАТНЫМ механизмом (refs+users ON CONFLICT, процесс happy без деструктивного reset), обязательные учётные записи/справочники/строка заказа присутствуют; товарный остаток и демо-документы в happy-состоянии отсутствуют (зарегистрировано, не подменялось) — не блокирует инфраструктурную диагностику; покрытие «демо-документы» = NOT_VERIFIED на изолированном контуре (доступно на контуре владельца по решению владельца, PHASE C/отдельное задание)"
+}

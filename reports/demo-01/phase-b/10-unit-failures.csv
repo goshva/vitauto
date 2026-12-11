@@ -1,0 +1,9 @@
+file,test_name,result,cause,classification,historical_match
+tests/unit/problem.test.ts,"ошибка валидации приходит как Problem > ошибка уровня обработчика остаётся Problem",FAIL,"ECONNREFUSED 127.0.0.1:5434 (дефолтный пул приложения; изолированный кластер на 15432; default URL в тесте не заменён)",ENVIRONMENT_BLOCKER,"да — имя и причина совпадают с исторической семёркой (problem → 5434)"
+tests/unit/roles-reference.test.ts,"эталон index.html читается > в нём семь ролей",FAIL,"ENOENT ../index.html — файл-эталон отсутствует в дереве (тест ищет tests/../index.html)",TEST_DEFECT,"да — имя и причина совпадают"
+tests/unit/roles-reference.test.ts,"эталон index.html читается > профили разобраны по группам колонок",FAIL,"ENOENT ../index.html",TEST_DEFECT,"да"
+tests/unit/roles-reference.test.ts,"РОЛИ: эталон и прототип > расхождение названо, а не спрятано",FAIL,"ENOENT ../index.html",TEST_DEFECT,"да"
+tests/unit/roles-reference.test.ts,"ЗАКРЫТЫЕ КОЛОНКИ: эталон и прототип > кладовщику эталон закрывает платёжные и маржинальные группы",FAIL,"ENOENT ../index.html",TEST_DEFECT,"да"
+tests/unit/roles-reference.test.ts,"ПРАВА ПО ДЕЙСТВИЯМ: эталон и прототип > кладовщик в эталоне правит склад, приёмку и номенклатуру",FAIL,"ENOENT ../index.html",TEST_DEFECT,"да"
+tests/unit/roles-reference.test.ts,"ПРАВА ПО ДЕЙСТВИЯМ: эталон и прототип > КЛИЕНТ И ПОСТАВЩИК: в эталоне есть, в прототипе нет — и это открытый вопрос",FAIL,"ENOENT ../index.html",TEST_DEFECT,"да"
+SUMMARY,,,,,"119 tests / 11 files / 112 pass / 7 fail / 0 skip; exit 1; полный лог: evidence/b5-unit.log (274 строки)"

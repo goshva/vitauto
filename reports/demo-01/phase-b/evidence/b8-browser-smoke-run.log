@@ -1,0 +1,53 @@
+﻿node.exe : node:internal/process/promises:324
+строка:1 знак:129
++ ... ew($false); & 'C:\Program Files\nodejs\node.exe' 'reports\demo-01\pha ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node:internal/process/promises:324:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+browserType.launch: spawn EPERM
+Call log:
+[2m  - <launching> C:\Program Files\Google\Chrome\Application\chrome.exe --disable-field-trial-config --disable-backgr
+ound-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-c
+ache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-br
+owser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-feature
+s=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,Len
+sOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizatio
+nWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunch
+ServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commi
+t-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --
+disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-fir
+st-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely
+-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profi
+ler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=pr
+imaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --no-sandbox --disable
+-gpu --user-data-dir=C:\Users\User02\AppData\Local\Temp\2\dsh-60ZRHl\playwright_chromiumdev_profile-ZNE6a0 --remote-deb
+ugging-pipe --no-startup-window[22m
+
+    at C:\Bases1C\vitauto\reports\demo-01\phase-b\evidence\b8-browser-smoke.cjs:38:30 {
+  log: [
+    '  - <launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-
+background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-for
+ward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-defa
+ult-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-f
+eatures=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnab
+le,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandom
+izationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdate
+LaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre
+-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-rep
+ost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --
+no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --un
+safely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack
+-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-setti
+ngs=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --no-sandbox --d
+isable-gpu --user-data-dir=C:\\Users\\User02\\AppData\\Local\\Temp\\2\\dsh-60ZRHl\\playwright_chromiumdev_profile-ZNE6a
+0 --remote-debugging-pipe --no-startup-window'
+  ],
+  name: 'Error',
+  code: 'EPERM'
+}
+
+Node.js v26.13.0

@@ -1,0 +1,8 @@
+﻿B9.10 isolation: storekeeper toggles SAME line selected=true (HTTP 200)
+line_selection rows after storekeeper toggle: 1|11111111-aaaa-1111-1111-111111111103
+
+manager actor rows (must stay 0): 0
+
+storekeeper actor rows (must be 1): 1
+
+manager self-view actor_marked (page render SQL per-actor): 0 manager rows means manager checkbox unchecked for its own session

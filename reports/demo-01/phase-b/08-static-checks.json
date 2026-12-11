@@ -1,0 +1,21 @@
+{
+  "artifact_id": "08-static-checks",
+  "task": "DEMO-01-B",
+  "step": "B5",
+  "generated_at": "2026-12-11T21:10:00+03:00",
+  "evidence_root": "reports/demo-01/phase-b/",
+  "safety_precheck": "каждая команда проверена на побочные действия перед запуском: typecheck (tsc --noEmit — без записи), lint (scripts/lint.ts — статика без сети/БД), verify:architecture (scripts/arch.ts — статика), test:unit (bun test tests/unit — только чтение; пул приложения на default 5434 не исполнялся изолированно: подключения единичных тестов на 5434 падают ECONNREFUSED, БД не создаётся/не меняется; app-процесс на 15432 не тронут тестами)",
+  "commands": [
+    { "cmd": "bun run typecheck", "exit": 1, "log": "evidence/b5-typecheck.log (полный, utf8)" },
+    { "cmd": "bun run lint", "exit": 0, "log": "evidence/b5-lint.log" },
+    { "cmd": "bun run verify:architecture", "exit": 1, "log": "evidence/b5-architecture.log" },
+    { "cmd": "bun run test:unit", "exit": 1, "log": "evidence/b5-unit.log (полный: 274 строки, не последние 300 символов)" },
+    { "cmd": "bun build src/server.ts --target node --outdir <отдельный temp: C:\\Users\\User02\\AppData\\Local\\Temp\\2\\dsh-60ZRHl\\vitauto-demo01b\\b5-build-out>", "exit": 0, "log": "evidence/b5-build.log", "output": "server.js 1 551 884 б", "dist_overwritten": false }
+  ],
+  "typecheck": { "exit": 1, "errors": 5, "classification": "APP_DEFECT (pre-existing, 2 из них historical actorMarked; 3 в lines-ui-handlers.ts)", "detail_artifact": "09-typecheck-findings.md", "runtime_impact": "tsc не исполняет Bun-рантайм; реальный сервер запущен и работает (12-runtime-smoke.json) — FAIL typecheck не является доказательством невозможности runtime-запуска (§B5.1)" },
+  "lint": { "exit": 0, "summary": "0 нарушений (scripts без npm/node/vite/go; vite-конфигов в /proto нет; entrypoint один: server.ts; домен изолирован; канон без заглушек)" },
+  "architecture": { "exit": 1, "findings": [ "db/seed-arm-plan.ts: экспорты — 22 (лимит 5)", "scripts/r201-gate.ts: размер — 274 строк (лимит 200)" ], "classification": "pre-existing (дерево не менялось: git diff 1ed561c..HEAD по src/db/spec/canon/tests/e2e/package.json/bun.lock пусто); r201-gate — известный B0.5/R2-01 риск; seed-arm-plan — модуль плана канон-arm-сида (дубликат лимита экспортов)", "gate_note": "§B5: Gate B5 фиксирует фактическое состояние (2 находки класс P3), НЕ запрещает независимую runtime-проверку при безопасном запуске" },
+  "unit": { "exit": 1, "ran": 119, "pass": 112, "fail": 7, "skip": 0, "files": 11, "classification": "TEST_DEFECT (2 гнезда): 6× roles-reference.test.ts — ENOENT ../index.html (файл-эталон отсутствует в дереве; те же имена/причины, что исторические семь); 1× problem.test.ts — ECONNREFUSED 127.0.0.1:5434 (дефолтный порт БД не запущен; isolated-кластер на 15432, приложение живо). Полные имена/причины: 10-unit-failures.csv", "historical_seven": "совпадает по именам и причинам (не по exit code): roles-reference ×6 + problem ×1" },
+  "build": { "exit": 0, "outdir_separate": true, "dist_not_overwritten": true, "artifact": "server.js (1 551 884 б) во временном каталоге вне проекта" },
+  "gate_b5": "ФИКСАЦИЯ ФАКТИЧЕСКОГО СОСТОЯНИЯ (не блокер runtime): typecheck FAIL 5 (APP_DEFECT P2 — actorMarked + lines-ui-handlers; найденные, не исправлялись, §9), lint PASS, arch FAIL 2 pre-existing (P3), unit 112/119 (7 падают ТОЛЬКО по отсутствию index.html-эталона и неработающему default-порту БД — TEST_DEFECT/ENV; не дефекты приложения), build OK в отдельный каталог. Runtime-проверка (B6) выполнена независимо и PASS."
+}

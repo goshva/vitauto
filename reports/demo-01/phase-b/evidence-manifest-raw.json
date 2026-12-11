@@ -1,0 +1,192 @@
+﻿[
+    {
+        "path":  "reports\\demo-01\\phase-b\\00-input-baseline-verification.md",
+        "sha256":  "A3A8DFD52ABE43E444E815EDD782DA0110B507EFBC162DA4B45FB442497D7449",
+        "bytes":  10134
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\01-toolchain-runtime-preflight.json",
+        "sha256":  "62FC85CC16CB941B2DB319C53EBE32241BDA8FA6D1ABC6A096277C9CF0AB8AA8",
+        "bytes":  5178
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\02-database-ownership.json",
+        "sha256":  "DB684E55AE037C40DACFE2D262C57A86790CC5446B04B7B546E7CF6E3FD7A940",
+        "bytes":  3419
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\03-database-isolation-verification.md",
+        "sha256":  "B7DDDEBB0D03FFF0F3CD62830B6243B80E3A162B4B0B9C0433498AC2BC9FCC40",
+        "bytes":  5991
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\04-migration-results.json",
+        "sha256":  "22E3F2C6C343E32F97BCD5170B4FABDC4D54665B6C66901B6F1F2C0D1FD03304",
+        "bytes":  5293
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\05-schema-verification.md",
+        "sha256":  "DE47FC76F37183C3D07C99C5195F495C6F0FDE7F4AC7F5453CEC8721F7D9841D",
+        "bytes":  6296
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\06-line-selection-verification.md",
+        "sha256":  "A19204D4DCBEF01069DD5C5FAD26815A72BE754AFBABB24C3549427342752886",
+        "bytes":  7563
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\07-synthetic-data-baseline.json",
+        "sha256":  "6ED9A30A076FBEDDE1F4F6ADCDDBF19D62B45D6B08996FC4CB16BC03BC7026A4",
+        "bytes":  5845
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\08-static-checks.json",
+        "sha256":  "FA1BFB36B76409926DF7BB1E6C92AE93452D851980F73CB875B994F66518ACCA",
+        "bytes":  4571
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\09-typecheck-findings.md",
+        "sha256":  "2A455855CE65D721FCA7366ED278A3EAFDDE9C94363600DE40426CA3CA7CCD55",
+        "bytes":  3416
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\10-unit-failures.csv",
+        "sha256":  "CE7CB883C0493D97414FC0B210C8363F37764A1D88BFABF2866284CA94D21C7C",
+        "bytes":  2202
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\11-build-results.md",
+        "sha256":  "A460FB46F692F792146402B66723ED6C45F342FFB5CDDEA031281D96F1FA84D9",
+        "bytes":  1524
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\12-runtime-smoke.json",
+        "sha256":  "8E88842DB1B0FE5795121FE15AA54AD00FEA4CA9DA639781233E2803BFB3034E",
+        "bytes":  6815
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\13-authentication-smoke.md",
+        "sha256":  "E61F744677CD56C6428CED7644BC8292CD7A4A311A875CCE872B1D62E0735621",
+        "bytes":  6542
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\14-browser-smoke.json",
+        "sha256":  "0E144B1F161E6E1F4DB30E3D5BE6AD8DB1F2AEEAB9DDC1D9066F5546AAA775FF",
+        "bytes":  4775
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\14-browser-smoke.md",
+        "sha256":  "BA77ED5FF0CACD917E215DDA11B9BE72E12D4B5E05EE5AE46AC7A7412D114C58",
+        "bytes":  4844
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\15-selection-runtime-verification.md",
+        "sha256":  "92FD0551BBFBDDB5BDC9D4F390FA4CB31A6429D53219EFDF4E7CF3F210F00353",
+        "bytes":  6971
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\16-deleted-test-coverage-audit.md",
+        "sha256":  "8462861E42740F20F605DF167018A7D81BCEC33F24BF0B27F3FABCF2536C1E7D",
+        "bytes":  7512
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\17-runtime-blockers-register.csv",
+        "sha256":  "328AC5EEF697C1481482B0F2AA8B7B6A350998D67CA19B6F9422B1173E96CAA8",
+        "bytes":  12476
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\18-phase-c-handoff.md",
+        "sha256":  "0DA6ADD7B2ABCC0AB181F4B5FB14033036028B0F4F9CEAC0B75AA7A8EFECE48D",
+        "bytes":  11002
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\b3-migrate-run.log",
+        "sha256":  "33C95A12752175D37939114E1CB0B9715EF0A380708FED77C5B6AE8092DBB48D",
+        "bytes":  8242
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\b4-seed-run.log",
+        "sha256":  "67118D2F1E920BEFF50B00CFA23ED36474D4AF0B185FF5C5B66D2594D23C2F6D",
+        "bytes":  876
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\b5-architecture.log",
+        "sha256":  "FA31B910BF6879C25F4F83C73A6435DB0AE1A07E17E2CB3FD46BDCBDB4182681",
+        "bytes":  2532
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\b5-build.log",
+        "sha256":  "4026E359C460DFD8E04353FC144C2BB5B9CD99607898079BF88B0E91602C9276",
+        "bytes":  73
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\b5-lint.log",
+        "sha256":  "9B4FF611660D694E88FD4C2A04FB90F5763ABE18E922AB22F29FE92D117F7CAC",
+        "bytes":  1024
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\b5-typecheck.log",
+        "sha256":  "BF76A90E63388F4EFAAF7D27A61C31793DC61C0314AEF4A61634E65E83D76051",
+        "bytes":  1040
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\b5-unit.log",
+        "sha256":  "9920D84A1CA05F75F33591BD034523DD58E111EDCEAA6006363434C5CAB507AE",
+        "bytes":  27883
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\app-stdout.log",
+        "sha256":  "9920D84A1CA05F75F33591BD034523DD58E111EDCEAA6006363434C5CAB507AE",
+        "bytes":  1372
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b7-b8-storekeeper-lines-page.html",
+        "sha256":  "A3A2D3537A8829A5255CF2A646D05645E0620E8496149F6FC3352C55DACFFD02",
+        "bytes":  51683
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b7-storekeeper-lines.html",
+        "sha256":  "9B0AF4DF785FF0E150D8B65CF2D669F8D341134C59976887271A4D52B7F1F2D3",
+        "bytes":  1610
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b8-b9-manager-lines-page.html",
+        "sha256":  "51332F6F47A08E4A40EC7D27E1A572C1BAB702AE15A44073925DC74450E986E9",
+        "bytes":  51012
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b8-browser-smoke-run.log",
+        "sha256":  "261CEB200C06889ADF85CCDA01C7D6F43344B231C59A956A209D48035B4143E9",
+        "bytes":  4393
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b8-browser-smoke.cjs",
+        "sha256":  "CC02F19FEF712C9723BF074B705C9271D6EA5C2F804CFD8CF096616FF1693A95",
+        "bytes":  5595
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b9-deleted-r2-runtime-test.ts",
+        "sha256":  "855E4FDDAEBE5B05BBD321D4A37C47C0B7108E6F2F0E28387FE526E71CCD632A",
+        "bytes":  4118
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b9-isolation.txt",
+        "sha256":  "6700950445A57A01CAD493608DEF80435467EA695A40A96FFCD313AC1BD1064A",
+        "bytes":  373
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\b9-toggle-cycle.txt",
+        "sha256":  "05C51DFE98CB96A2CEE40D32CDD27C637E1EFDFDC05D671B7ADE3D99ED974A21",
+        "bytes":  529
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\chrome-dump.txt",
+        "sha256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+        "bytes":  0
+    },
+    {
+        "path":  "reports\\demo-01\\phase-b\\evidence\\chrome-err.txt",
+        "sha256":  "05362D180821692C9188F96518319701DC1ECEF757DA0EFA77CE35E95D61DF5D",
+        "bytes":  144
+    }
+]

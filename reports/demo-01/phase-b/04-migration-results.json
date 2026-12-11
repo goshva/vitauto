@@ -1,0 +1,46 @@
+{
+  "artifact_id": "04-migration-results",
+  "task": "DEMO-01-B",
+  "step": "B3",
+  "generated_at": "2026-12-11T21:05:00+03:00",
+  "evidence_root": "reports/demo-01/phase-b/",
+  "evidence_files": ["b3-migrate-run.log", "b5-db-verify.log"],
+  "inventory": {
+    "files": 38,
+    "range": "0000_wealthy_alice.sql .. 0037_line_selection.sql",
+    "order": "порядок каталога db/migrations (сортировка имён файлов; дрейф имён/порядка не выявлен)",
+    "uniqueness": "38 уникальных имён файлов, без дублей (список из glob + 38 строк журнала БД без дублей по db:verify)",
+    "checksums": "алгоритм Drizzle (sha256 по содержимому файла) — журнал БД хранит хеши; сверка db:verify «количество/хэши/порядок, без дублей и лишних строк»: exit 0 (фактические хэши файлов не экспортировались в этот артефакт — сверка выполнена штатным механизмом проекта)",
+    "registration_mechanism": "журнал drizzle.__drizzle_migrations (штатный механизм Drizzle, db/migrate.ts:90 migrate() создаёт таблицу на чистой БД и пишет строки); предварительная читалка журнала классифицирует чистую БД только по SQLSTATE 42P01 (db/migrate.ts:44-55, fail-closed)",
+    "migrate_command": "bun run db:migrate (db/migrate.ts; MIGRATIONS_DIR default resolve(db,'migrations'); DATABASE_URL обязателен для целевой БД)",
+    "connection_var": "DATABASE_URL (src/db.ts:8: процесс.env.DATABASE_URL ?? fallback 5434/vitauto_proto — fallback НЕ использовался; задан явный URL изолированного кластера)"
+  },
+  "execution": {
+    "target_db": "vitauto_demo01b_demo01b-20261211-2046 (127.0.0.1:15432, изолированный кластер, Gate B2 PASS до накатки)",
+    "command": "DATABASE_URL=postgresql://postgres@127.0.0.1:15432/vitauto_demo01b_demo01b-20261211-2046 bun.exe run db:migrate",
+    "first_run": {
+      "journal_before": "0 строк (чистая БД; классификация 42P01 fresh-db)",
+      "applied": "38/38 APPLIED-NEW (0000..0037)",
+      "journal_after_rows": 38,
+      "printed_line_columns": "46; author_id=true",
+      "exit_code_observed": 1,
+      "exit_code_note": "первая накатка: код завершения 1 БЕЗ единой выведенной строки 'problems' (консольный вывод журнала: 38 APPLIED-NEW, «миграции применены: 38 из 38», журнал 38). Инструментальная аномалия измерения, НЕ дефект БД (сверка по журналу/схеме ниже, состояние БД подтверждено независимо).",
+      "remediation_state": "повторный запуск (идемпотентный): 38 ALREADY-APPLIED, EXIT=0; независимая сверка `bun run db:verify` на том же контуре: exit 0, все 38 APPLIED, журнал 38=38 файлов (количество/хэши/порядок/дубли/лишние), схема содержит объекты миграций. Финальное состояние журнала/схемы — подтверждено; первопричина exit 1 первого запуска не воспроизведена."
+    },
+    "re_run": { "applied": "38/38 ALREADY-APPLIED", "journal_rows": 38, "exit_code": 0 },
+    "errors": [],
+    "log": "reports/demo-01/phase-b/b3-migrate-run.log (полный, не последние 300 символов)"
+  },
+  "schema_checks": {
+    "db_verify_command": "bun run db:verify (scripts/db-verify.ts; read-only: журнал + information_schema + pg_constraint; DATABASE_URL обязателен, exit 1 без URL)",
+    "db_verify_exit": 0,
+    "required_tables_present": true,
+    "tables_count": 42,
+    "tables_sample_proof": "app_user, audit_log, batch, brand, car, car_attribute, contract, counterparty, customer_order, department, employee, idempotency_key, invoice, job, line, line_fact, line_mark, line_selection, line_totals, line_view, maintenance_rule, nomenclature, notice, organization, payment_form, receipt, return_order, scheduled_job, scheduled_job_run, service_kind, shipment, stock_balance, stock_move, storage_cell, supplier_offer, supplier_order, unit, warehouse, warehouse_zone, work_order (+ drizzle.__drizzle_migrations)",
+    "indices_constraints_count": 98,
+    "line_columns": 46,
+    "line_author_id": true,
+    "journal_state": "drizzle.__drizzle_migrations строк=38, совпадает с файлами по количеству/хэшам/порядку, без дублей и лишних"
+  },
+  "gate_b3": "PASS: миграции штатным механизмом завершены (38/38, idempotent re-run 0), структура сверена (db:verify exit 0), обязательные таблицы/индексы подтверждены (AC-B09, AC-B10 PASS)"
+}

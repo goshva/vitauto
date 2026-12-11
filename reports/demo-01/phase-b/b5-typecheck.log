@@ -1,0 +1,13 @@
+﻿bun.exe : $ tsc --noEmit
+строка:1 знак:148
++ ... _COLOR='1'; & 'C:\Users\User02\AppData\Roaming\npm\node_modules\bun\b ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ tsc --noEmit:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+src/lines-ui-handlers.ts(12,43): error TS6133: 'toggleSelection' is declared but its value is never read.
+src/lines-ui-handlers.ts(64,26): error TS2367: This comparison appears to be unintentional because the types 'string | File | undefined' and 'boolean' have no overlap.
+src/lines-ui-handlers.ts(64,66): error TS2367: This comparison appears to be unintentional because the types 'string | File | undefined' and 'boolean' have no overlap.
+src/views/lines.ts(93,22): error TS2339: Property 'actorMarked' does not exist on type 'Row'.
+src/views/lines.ts(101,55): error TS2339: Property 'actorMarked' does not exist on type 'Row'.
+error: script "typecheck" exited with code 1

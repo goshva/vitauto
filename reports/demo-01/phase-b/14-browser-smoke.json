@@ -1,0 +1,21 @@
+{
+  "artifact_id": "14-browser-smoke",
+  "task": "DEMO-01-B",
+  "step": "B8",
+  "generated_at": "2026-12-11T21:18:00+03:00",
+  "evidence_root": "reports/demo-01/phase-b/",
+  "input": {
+    "playwright": "@playwright/test 1.65.0 installed (node_modules)",
+    "bundled_chromium": "NOT installed (ms-playwright содержит только .settings)",
+    "system_chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe EXISTS; 17 процессов chrome.exe уже работают в интерактивной сессии владельца (не наши)",
+    "system_edge": "не найден в проверенных путях Program Files",
+    "config_constraint": "существующий playwright.config.ts не изменялся; дополнительные браузеры не устанавливались (разрешено §B1.3); скрипт — в разрешённом каталоге reports/demo-01/phase-b/evidence/"
+  },
+  "attempt_1_playwright": { "tool": "reports/demo-01/phase-b/evidence/b8-browser-smoke.cjs (запуск: node.exe ... b8-browser-smoke.cjs)", "log": "evidence/b8-browser-smoke-run.log", "result": "browserType.launch: spawn EPERM при запуске chrome.exe (профиль Playwright в dsh-temp создан; процесс Chrome не стартовал)", "exit_code": 1 },
+  "attempt_2_direct_start_process": { "cmd": "Start-Process chrome.exe --headless=new --no-sandbox --disable-gpu --dump-dom http://127.0.0.1:18190/health", "result": "Access is denied (политика запуска процессов сессии запрещает spawn chrome.exe)", "stderr_evidence": "crashpad OpenProcess: Отказано в доступе (0x5) — процесс Chrome не создан в нашем контуре" },
+  "verdict": "BLOCKED_ENV",
+  "blocker_class": "ENVIRONMENT_BLOCKER (спавн браузера запрещён политикой запуска процессов текущей сессии; не дефект приложения: бинарник установлен и работает у владельца, Playwright установлен, bun/postgres/application контур жив и прослушивает 18190)",
+  "app_ui_evidence_not_browser_substitute": "HTML-страницы ролей (менеджер/кладовщик) получены через HTTP с Accept:text/html и сохранены (evidence/b8-b9-manager-lines-page.html, evidence/b7-b8-storekeeper-lines-page.html): таблица data-testid=lines-table data-canon=58 data-role=<роль сессии>, чекбокс отметки (name=selected, hx-post=/ui/lines/<id>/toggle, hx-trigger=change, hx-vals js:{selected: this.checked}), счётчик mark-count, навигация, форма входа. Это DOM-уровневое доказательство рендера, НЕ «браузер открыл рабочее место»: чтение HTML через HTTP-клиент не выдаётся за браузерный PASS (§B8).",
+  "unblock": "1) разрешить spawn chrome.exe (политика процессов сессии/спавна Playwright) и прогнать готовый evidence/b8-browser-smoke.cjs — ожидаемые артефакты: evidence/screenshots/b8-admin.png, b8-manager.png, b8-storekeeper.png (каталог создан, screenshots не снимались из-за BLOCKED_ENV); 2) либо прогнать скрипт в сессии вне ограничительной политики (job приложения 18190 и БД-контур 15432 живы и задокументированы в 18-phase-c-handoff.md). Скрипт готов и задокументирован; повторный запуск воспроизводим одной командой.",
+  "gate_b8": "BLOCKED_ENV — реальный браузерный контур существует (Chrome установлен, Playwright установлен, приложение отдаёт полную страницу и чекбоксы/счётчик — рендер доказан на уровне DOM), но исполнение в реальном браузере из данной сессии запрещено политикой запуска процессов. Не объявлено PASS; не скрыто; не дефект приложения. §3/§6: отсутствие браузера как такового не блокирует независимое API-тестирование — именно поэтому B9 и B7 исполнены по HTTP/SQL-маршрутам; именно UI-клик (чекбокс/счётчик, скриншоты) остался BLOCKED_ENV."
+}

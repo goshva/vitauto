@@ -1,0 +1,61 @@
+{
+  "artifact_id": "01-toolchain-runtime-preflight",
+  "task": "DEMO-01-B",
+  "step": "B1",
+  "generated_at": "2026-12-11T20:56:00+03:00",
+  "evidence_root": "reports/demo-01/phase-b/",
+  "bun": {
+    "version": "1.4.4",
+    "bun_version_file": "1.4.4",
+    "match_bun_version": true,
+    "shim_path": "C:\\Users\\User02\\AppData\\Roaming\\npm\\bun.ps1",
+    "shim_type": "PowerShell shim (NOT a Windows process executable)",
+    "real_executable": "C:\\Users\\User02\\AppData\\Roaming\\npm\\node_modules\\bun\\bin\\bun.exe",
+    "real_executable_type": "bun.exe 115281496 bytes",
+    "shim_warning_applied": true,
+    "child_process_exe_used": "absolute bun.exe path in every invocation (migrate, verify, seed, typecheck, lint, arch, unit, build, runtime)",
+    "candidate_sources_checked": ["node_modules/bun/bin/bun.exe exists", "npm shim bun.ps1/bun.cmd/bun wrapper only", "system PATH: only the shim"],
+    "do_not_upgrade": true
+  },
+  "postgresql": {
+    "psql_in_PATH": false,
+    "psql_absolute": "C:\\Program Files\\PostgreSQL 1C\\18\\bin\\psql.exe (778240 bytes)",
+    "pg_ctl_absolute": "C:\\Program Files\\PostgreSQL 1C\\18\\bin\\pg_ctl.exe (260096 bytes)",
+    "initdb_absolute": "C:\\Program Files\\PostgreSQL 1C\\18\\bin\\initdb.exe (374784 bytes)",
+    "postgres_absolute": "C:\\Program Files\\PostgreSQL 1C\\18\\bin\\postgres.exe (10400256 bytes)",
+    "pg_isready_absolute": "C:\\Program Files\\PostgreSQL 1C\\18\\bin\\pg_isready.exe",
+    "pg15_bin_dir_found": false,
+    "pg15_note": "expected C:\\Program Files\\PostgreSQL 15.13-1.1C\\bin missing; service postgresql-1c-15 Stopped; exact 15 localization not completed because Win32_Service PathName query was AccessDenied (0x80041003); non-blocker: live 18 service + our cluster are 18",
+    "services": [
+      { "name": "postgresql-1c-18", "state": "Running", "start_type": "Automatic", "image_path": "C:\\Program Files\\PostgreSQL 1C\\18\\bin\\pg_ctl.exe runservice -N postgresql-1c-18 -D D:\\PostgreSQL 1C\\18\\data -w", "owner": "customer service, not touched" },
+      { "name": "postgresql-1c-15", "state": "Stopped", "start_type": "Automatic", "image_path": "C:\\Program Files\\PostgreSQL 15.13-1.1C\\bin\\pg_ctl.exe runservice -N postgresql-1c-15 -D C:\\PGDATA15 -w", "owner": "customer service, not touched" }
+    ],
+    "services_query_limitation": "Win32_Service PathName denied (AccessDenied); ImagePath read from registry HKLM\\SYSTEM\\CurrentControlSet\\Services\\<name>\\ImagePath (read-only). Get-Service OK.",
+    "listening_ports_netstat": [
+      { "addr": "0.0.0.0:5433 and [::]:5433", "pid": 4936, "owner_note": "pre-existing scratch contour of the previous era (5433); not used by us for mutating ops; forbidden by B2.1" },
+      { "addr": "127.0.0.1:55432", "pid": 5948, "owner_note": "ui02_final_ui02r1 contour from seed-arm plan; NOT ours, not touched, no writes" }
+    ],
+    "free_ports_verified_before_use": ["15432 (our cluster 27172 started after check)", "18190 (empty before app start; app 26668)"],
+    "not_listening_when_checked": ["5432", "5434 (src/db.ts fallback default; nobody listens)", "3000", "3001", "5173", "8080"],
+    "connection_cli_path": "psql.exe absolute path AND node_modules/pg 8.23.1 both work; B1.2/§3 rule applied: psql absence in PATH is not BLOCKED_ENV",
+    "customer_db_not_touched": true
+  },
+  "browser": {
+    "playwright_package": "@playwright/test 1.65.0 installed (node_modules/@playwright/test exists)",
+    "playwright_browsers_dir": "C:\\Users\\User02\\AppData\\Local\\ms-playwright contains only .settings; no browser directories (Chromium not installed)",
+    "system_chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe exists; owner interactive session already has 17 chrome.exe processes running (Get-Process)",
+    "system_edge": "not found in checked program-files locations",
+    "spawn_policy": "session launch policy DENIES chrome.exe spawn: Start-Process -> Access is denied; Playwright browserType.launch(executablePath=chrome.exe) -> spawn EPERM. bun.exe/node.exe from the same session launch fine; the denial is specific to chrome.exe path/class, not a global spawn ban.",
+    "browser_ui_execution": "BLOCKED_ENV",
+    "ready_script": "reports/demo-01/phase-b/evidence/b8-browser-smoke.cjs (1920x1080, 3 roles login -> /lines, lines-table, mark-checkbox, mark-count, nav, logout, screenshots evidence/screenshots/b8-<role>.png)",
+    "unblock_path": "allow chrome.exe spawn in the session process policy, or run the ready script outside the sandbox; app on 127.0.0.1:18190 + isolated DB contour are live and documented",
+    "playwright_config_untouched": true,
+    "no_browser_installed_by_agent": true
+  },
+  "runtime_exe": {
+    "app_cmd": "absolute bun.exe run src/server.ts",
+    "env": { "PORT": "18190 (штатный src/server.ts:129 Bun.env.PORT ?? 18190)", "DATABASE_URL": "явно задан на изолированный кластер 127.0.0.1:15432/vitauto_demo01b_demo01b-20261211-2046; fallback 5434/vitauto_proto (src/db.ts:8) не использовался" },
+    "working_dir": "C:\\Bases1C\\vitauto (git root)",
+    "head_sha": "b4a64b50827353600ee29550bd9e333dc104b2b1"
+  }
+}

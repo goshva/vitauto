@@ -1,0 +1,33 @@
+{
+  "artifact_id": "02-database-ownership",
+  "task": "DEMO-01-B",
+  "step": "B2",
+  "generated_at": "2026-12-11T21:02:00+03:00",
+  "evidence_root": "reports/demo-01/phase-b/",
+  "mechanism": "новый независимый кластер (§B2.1 предпочтительный вариант), initdb + postgres.exe (не сервис заказчика), pg_hba: trust только 127.0.0.1/::1 на нашем PGDATA",
+  "run_id": "demo01b-20261211-2046",
+  "pgdata": "C:\\Users\\User02\\AppData\\Local\\Temp\\2\\dsh-60ZRHl\\vitauto-demo01b\\demo01b-20261211-2046\\pgdata",
+  "pgdata_source": "created by THIS run: New-Item + \"C:\\Program Files\\PostgreSQL 1C\\18\\bin\\initdb.exe\" -U postgres --encoding=UTF8",
+  "port": 15432,
+  "port_freed_precheck": "netstat до старта: 15432 не слушал; 5433/55432 заняты контурами владельца (не использованы)",
+  "db_name": "vitauto_demo01b_demo01b-20261211-2046",
+  "db_name_not_forbidden": "не vitauto_app, не vitauto_proto, не рабочая БД; не фиксированные базы прошлых аудитов; не 55432/5433-контур владельца",
+  "postgres_process_pid": 27172,
+  "postgres_process_parent": "наш фоновый job pwsh-4e53c7d97ab04b69 (запущен этим запуском, команда: postgres.exe -D <pgdata>, listen 127.0.0.1)",
+  "server_version": "PostgreSQL 18.4 on x86_64-windows, compiled by msvc-19.41.34120, 64-bit",
+  "current_user": "postgres (суперпользователь созданного кластера)",
+  "current_database_proof": "SELECT current_database() -> vitauto_demo01b_demo01b-20261211-2046 (совпадает с созданным именем)",
+  "inet_server_port_proof": 15432,
+  "data_directory_proof": "current_setting('data_directory') = C:/Users/User02/AppData/Local/Temp/2/dsh-60ZRHl/vitauto-demo01b/demo01b-20261211-2046/pgdata (строковое равенство с созданным каталогом; НЕ D:\\PostgreSQL 1C\\18\\data сервиса, НЕ C:\\PGDATA15)",
+  "ownership_marker": "RUN_ID в имени БД + PGDATA; post-initdir кластера создан с нуля (журнал пуст до накатки: line_selection 0, __drizzle_migrations создан Drizzle при первой накатке)",
+  "database_url_source": "явно задан во всех командах (bun: DATABASE_URL=postgresql://postgres@127.0.0.1:15432/vitauto_demo01b_demo01b-20261211-2046); в отчётах пароль отсутствует (trust-аут, секретов нет)",
+  "conformance": "кластер = ожидаемый контур (один и тот же PGDATA в initdb, pg_ctl/postgres, psql data_directory, DATABASE_URL рантайма и db:migrate/db:verify/db:seed)",
+  "forbidden_not_done": {
+    "no_db_dropped": true,
+    "no_db_reset": true,
+    "customer_services_stopped": false,
+    "customer_5433_55432_not_connected_for_writes": true,
+    "scratch_name_not_used_as_isolation_proof": true
+  },
+  "gate_b2": "PASS (изоляция доказана: отдельный кластер в отдельном временном каталоге, отдельный порт, строковое совпадение data_directory, PID процесса-ребёнка нашего запуска; БД не из списка запрещённых)"
+}

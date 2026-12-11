@@ -1,0 +1,13 @@
+﻿vitauto-proto слушает http://127.0.0.1:18190
+планировщик поднят: проверка каждые 60 с
+bun.exe : [job:backup] не выполнено: EPERM: operation not permitted, uv_spawn 'bun'
+строка:1 знак:468
++ ... lyContinue; & 'C:\Users\User02\AppData\Roaming\npm\node_modules\bun\b ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([job:backup] не... uv_spawn 'bun':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[job:backup] failed за 12 мс — 2026-12-11T17:53:46.708Z
+[job:stock-check] ok за 28 мс — 2026-12-11T17:53:46.708Z
+[job:notices-daily] ok за 2 мс — 2026-12-11T17:53:46.708Z
+
