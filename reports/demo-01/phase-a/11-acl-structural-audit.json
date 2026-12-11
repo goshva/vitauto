@@ -1,0 +1,37 @@
+{
+  "artifact_id": "11-acl-structural-audit",
+  "task": "DEMO-01-A",
+  "step": "A5.3",
+  "generated_at": "2026-12-11T18:39:30+03:00",
+  "method": "структурное сопоставление spec/canon/acl-matrix.json (.rows) с roles.json (7) и columns.json (58); без арифметики как единственного доказательства — фактические строки пересчитаны, неизвестные роли/колонки/пропуски/дубли выявлены",
+  "facts": {
+    "rows_total": 406,
+    "unique_role_x_column": 406,
+    "expected_role_x_column": 406,
+    "missing_combinations": [],
+    "missing_count": 0,
+    "duplicated_combinations": [],
+    "duplicated_count": 0,
+    "extra_combinations": [],
+    "extra_count": 0,
+    "unknown_roles": [],
+    "unknown_columns": [],
+    "per_role_row_counts": { "manager": 58, "storekeeper": 58, "chief_mechanic": 58, "admin": 58, "supplier": 58, "client": 58, "supply": 58 },
+    "per_column_row_counts_min_max": [7, 7],
+    "rights_mask_lengths": "15 у всех 406 строк",
+    "structural_positions": 6090,
+    "conflicting_rules": "не выявлены на структурном уровне (семантический конфликт прав требует runtime — вне PHASE A)"
+  },
+  "coverage_separation": {
+    "structural_coverage": "полное: все 406 комбинаций роль×колонка присутствуют, 0 пропусков, 0 дублей, 0 неизвестных ролей/колонок; каждая комбинация несёт ровно 15-статусную маску",
+    "semantic_coverage": "НЕ ПРОВЕРЯЛОСЬ в PHASE A (семантика прав по статусам требует runtime/схемы статусов документов; статически только длина маски 15 и алфавитный валидатор AI.TODO в данных)",
+    "runtime_coverage": "НЕ ПРОВЕРЯЛОСЬ (PHASE B/C)"
+  },
+  "matrix_identity": {
+    "sha256": "B3C3295644AC41E66D9D1700F75B7DF8E2D43CDC04858CB12463E1D88061EF80",
+    "source_manifest_matrix_identity_sha256_16": "46d3d4ca493cbf61",
+    "source_manifest_matrix_files_identical": true,
+    "note": "в source-manifest эпохи извлечения matrix.json источника и производные файлы одинаковы (matrix_files_identical=true)"
+  },
+  "result": { "check_id": "A5.3-ACL-STRUCTURAL", "status": "PASS", "expected": "структурная полнота матрицы проверена фактически (не только 58×7 арифметикой)", "actual": "406 строк = 58×7 ровно; 0 пропусков/дублей/экстра/неизвестных ролей/колонок; 6090 структурных позиций; семантическое и runtime покрытие явно отделены (не проверялись)", "evidence": ["11-acl-structural-audit.json", "10-canon-census.json (rows=406, unique=406, min/max=58/7)", "spec/canon/acl-matrix.json SHA-256 B3C32956…"], "limitation": "конфликтующие правила на уровне значений прав (например, «кладовщик не видит цену» DEC-OWNER-01) не сверялись с каждой маской — это семантический слой, нужен PHASE C/канон-прогон; в данных уже есть alphabet_valid=true (встроенный валидатор канона)", "next_action": "STEP A5.4" }
+}

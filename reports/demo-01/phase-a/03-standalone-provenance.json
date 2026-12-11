@@ -1,0 +1,54 @@
+{
+  "artifact_id": "03-standalone-provenance",
+  "task": "DEMO-01-A",
+  "step": "A2",
+  "generated_at": "2026-12-11T18:33:00+03:00",
+  "provenance_record": {
+    "source_documents": [
+      "STANDALONE_PROVENANCE.md",
+      "reports/project-design/82-task-10-18-manifest.json",
+      "reports/project-design/83-proto-independence-audit.md",
+      "reports/project-design/84-proto-extraction-plan.md",
+      "reports/project-design/83-task-10-17-canon-6090-coverage-and-runtime-isolation.md",
+      "reports/project-design/85-task-10-17-contract-determinism-single-source.md",
+      "reports/project-design/86-task-10-17-canon-bun-determinism-command-singular.md",
+      "git log --reverse (первый коммит 65967d0)"
+    ],
+    "source_repository": "goshva/vitauto1c",
+    "source_branch": "task/task-10-17",
+    "source_path": "/proto (resolved C:\\Bases1C\\vitauto1c\\proto)",
+    "base_sha_task_10_19": "e2a17c6156d51661236163b5a0b60c9e9b4db7e5 (HISTORY_UNKNOWN в source-manifest; в локальном объектном хранилище НЕ присутствует: git cat-file -t -> could not get object info)",
+    "head_at_extraction": "86a32ccaf14da3bc7da1ab384efeb8874af6cbe7 (в локальном объектном хранилище НЕ присутствует)",
+    "extraction_date": "2026-12-06T22:45:07+03:00",
+    "extraction_method": "git ls-files (tracked only), prefix 'proto/' stripped to root; excluded .env, node_modules, .tmp, backups, dist, .git, .DS_Store",
+    "target_repository": "goshva/vitauto (origin URL confirmed locally as https://github.com/goshva/vitauto.git)",
+    "target_initial_commit": "65967d0bc09a1c306336b858756d0ebdbb62e0df (2026-12-06) — сообщение содержит явную parity-формулировку MISSING=0 CONTENT=0 UNEXPECTED=0",
+    "evidence_levels": {
+      "git_kinship_vitauto1c": "NOT_CONFIRMED: SHA e2a17c61…/86a32cc… в локальном репозитории отсутствуют; общий commit/parent-объект не найден. Способ переноса (git ls-files extraction) не оставляет git-родства по построению.",
+      "file_origin_proof": "COMMIT_MESSAGE_PARITY + STANDALONE_PROVENANCE.md + source-manifest.json (sha256 списки index.html / process.html / pwa/src/odata/matrix.json). Текстовый отчёт НЕ является доказательством git-родства; файловое происхождение опирается на parity-заявление 65967d0 и совпадение структуры (spec/canon, db/, src/ извлечены из /proto).",
+      "historical_claim": "ранее заявленное происхождение (vitauto1c task/task-10-17 -> /proto -> vitauto-standalone -> goshva/vitauto) согласовано во всех доступных документах",
+      "unconfirmed": "фактический git-объект источника недоступен; SHA источника не проверяем по объектам"
+    },
+    "subsequent_changes": "после переноса: 28 коммитов истории (feature/fix доменных контуров, seed-arm, line-selection 0037, интеграция canon-arm, r201-контур); standalone-копия C:\\Bases1C\\vitauto-standalone остаётся на 65967d0/main и расходится с текущей историей",
+    "standalone_independence_static_check": {
+      "src_markers_found": ["server.ts:130 console.log «vitauto-proto слушает…» — ИСТОРИЧЕСКОЕ упоминание имени в лог-строке; не зависимость"],
+      "/proto_references_in_src": 0,
+      "vitauto1c_path_references_in_src": 0,
+      "absolute_developer_paths_in_src": 0,
+      "go_references_in_src": 0,
+      "vite_config_references_in_src": 0,
+      "parent_node_modules_dependency": "не обнаружена статически (node_modules присутствует локально; вне src — инфраструктурно)",
+      "conclusion": "исполняемых зависимостей от прежнего репозитория в src/ не найдено; упоминание «vitauto-proto» — имя приложения в логе (историческое упоминание), НЕ блокирующая зависимость"
+    },
+    "other_copies_note": "C:\\Bases1C\\ содержит vitauto-acceptance, vitauto-acceptance-02, vitauto-standalone (git main@65967d0), vitauto1c (git HEAD 842b1883…), vitauto-ui02-backup-…, _backup_before_cleanup — отдельные копии/резервы; проверяемая копия — C:\\Bases1C\\vitauto (корень репозитория)"
+  },
+  "result": {
+    "check_id": "A2-PROVENANCE",
+    "expected": "происхождение установлено настолько, насколько позволяют доступные доказательства; отсутствующие доказательства явно классифицированы",
+    "actual": "файловое происхождение подтверждено (parity-заявление коммита 65967d0 + STANDALONE_PROVENANCE.md + source-manifest fingerprints); git-родство не подтверждено и не требуется методом переноса; исполняемых зависимостей от proto/vitauto1c в src/ не найдено",
+    "status": "PASS",
+    "evidence": ["03-standalone-provenance.json", "03-standalone-provenance.md", "STANDALONE_PROVENANCE.md", "reports/project-design/82-task-10-18-manifest.json", "git log --reverse"],
+    "limitation": "BASE_SHA/Extraction HEAD недоступны как git-объекты — уровень доказанности «файловое происхождение + исторически заявленное», не «git-родство»",
+    "next_action": "STEP A3"
+  }
+}

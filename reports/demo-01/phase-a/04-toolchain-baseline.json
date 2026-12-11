@@ -1,0 +1,76 @@
+{
+  "artifact_id": "04-toolchain-baseline",
+  "task": "DEMO-01-A",
+  "step": "A3",
+  "generated_at": "2026-12-11T18:34:00+03:00",
+  "method": "Get-Command presence + --version; Get-Service postgresql*; Get-NetTCPConnection; node_modules package.json versions; только read-only",
+  "environment": {
+    "os": "Windows_NT (PowerShell 5.1.17763.9376)",
+    "shell": "pwsh tool (Windows PowerShell 5.1)",
+    "working_dir": "C:\\Bases1C\\vitauto",
+    "tools": {
+      "bun": { "available": true, "path": "C:\\Users\\User02\\AppData\\Roaming\\npm\\bun.ps1 (shim)", "version": "1.4.4", "version_source": "bun --version" },
+      "git": { "available": true, "path": "C:\\Program Files\\Git\\cmd\\git.exe", "version": "2.56.0.windows.1" },
+      "node": { "available": true, "path": "C:\\Program Files\\nodejs\\node.exe", "version": "v26.13.0" },
+      "bunx": { "available": true, "path": "npm shim bunx.ps1" },
+      "npx": { "available": true, "path": "C:\\Program Files\\nodejs\\npx.ps1" },
+      "psql": { "available": false, "path": null, "note": "не в PATH; имя не распознано" },
+      "pg_ctl": { "available": false },
+      "initdb": { "available": false },
+      "pwsh": { "available": true, "note": "сам инструмент диагностики (pwsh 5.1); Get-Command pwsh внутри сессии не находит shim — процесс уже запущен" },
+      "tsc": { "available": false, "note": "нет глобального tsc; typescript@7.0.2 установлен локально в node_modules (bun run typecheck использует node_modules/.bin через bun)" },
+      "playwright_cli": { "available": true, "note": "bunx playwright test объявлен package.json (e2e); исполняемый прогон браузеров НЕ проверен" }
+    },
+    "bun_pin": {
+      "dot_bun_version": "1.4.4",
+      "package_json_engines_bun": "не объявлен в package.json (нет поля engines/bun в прочитанном manifest)",
+      "actual_bun": "1.4.4",
+      "mismatch": false,
+      "historical_reference": "Bun 1.4.4 — совпадает с историческим ориентиром"
+    },
+    "postgres": {
+      "service_postgresql_1c_15": "Stopped",
+      "service_postgresql_1c_18": "Running",
+      "cli_in_path": false,
+      "listening_ports_5432_3000_5173_8080_443_3001": "не найдено слушающих (Get-NetTCPConnection пуст)",
+      "database_url_env": "не установлен (и в живых env нет VITAUTO_*/PG_*/DATABASE_URL/PORT)",
+      "dot_env_file_present": false,
+      "dot_env_example_present": true,
+      "note": "живой сервис postgresql-1c-18 существует, но CLI и контур доступа к БД НЕ подтверждены; доступ к БД не доказан — проверки БД принадлежат PHASE B (BLOCKED_ENV/BLOCKED_DEPENDENCY, не PASS)"
+    },
+    "playwright": {
+      "cli_package": "@playwright/test@1.65.0 (devDependency)",
+      "browser_cache": "ms-playwright содержит только .settings (browser binaries НЕ установлены)",
+      "browser_binaries_installed": false,
+      "note": "исполняемый прогон e2e = BLOCKED_ENV до установки браузеров (не выполняется в PHASE A)"
+    },
+    "dependencies": {
+      "node_modules_present": true,
+      "node_modules_dir_count": 41,
+      "key_versions": {
+        "hono": "4.13.18",
+        "drizzle-orm": "0.45.4",
+        "pg": "8.23.1",
+        "zod": "4.6.7",
+        "@hono/zod-openapi": "1.6.3",
+        "@types/bun": "1.4.5",
+        "@types/pg": "8.23.1",
+        "drizzle-kit": "0.31.11",
+        "typescript": "7.0.2",
+        "@playwright/test": "1.65.0"
+      },
+      "bun_install_executed": false,
+      "lockfile_modified": false
+    }
+  },
+  "readiness_table": [
+    { "component": "Bun", "required_version": "1.4.4 (.bun-version)", "actual_version": "1.4.4", "available": true, "constraint": "нет" },
+    { "component": "Git", "required_version": "любая рабочая", "actual_version": "2.56.0.windows.1", "available": true, "constraint": "нет; ls-remote недоступен (credential) — REMOTE_NOT_VERIFIED" },
+    { "component": "PostgreSQL CLI (psql/pg_ctl/initdb)", "required_version": "—", "actual_version": "NOT_FOUND", "available": false, "constraint": "BLOCKED_ENV для PG-проверок; PHASE B" },
+    { "component": "PostgreSQL server", "required_version": "—", "actual_version": "service postgresql-1c-18 Running; 1c-15 Stopped", "available": "PARTIAL (сервис жив, доступ не доказан)", "constraint": "не подтверждены CLI/креды/порт/принадлежность БД — PHASE B" },
+    { "component": "TypeScript (tsc)", "required_version": "7.0.2 локально", "actual_version": "7.0.2 (node_modules); глобальный tsc отсутствует", "available": true, "constraint": "через bun run typecheck, не глобальный tsc" },
+    { "component": "Playwright", "required_version": "1.65.0", "actual_version": "1.65.0 (cli)", "available": "PARTIAL (браузеры не установлены)", "constraint": "browser smoke = BLOCKED_ENV до установки браузеров" },
+    { "component": "node_modules", "required_version": "—", "actual_version": "41 пакетов, ключевые версии совпадают с package.json", "available": true, "constraint": "не равно корректности всех зависимостей (проверяется PHASE B сборкой)" }
+  ],
+  "result": { "check_id": "A3-TOOLCHAIN", "status": "PASS", "expected": "доступность инструментов и действующих команд установлена; для отсутствующих — конкретные диагностические записи", "actual": "bun 1.4.4/git 2.56.0/node 26.13.0/bunx/npx доступны; psql/pg_ctl/initdb отсутствуют; postgresql-1c-18 Running, но CLI/доступ не доказаны; браузеры Playwright не установлены; версии ключевых пакетов зафиксированы", "evidence": ["04-toolchain-baseline.json", "04-toolchain-baseline.md", "05-command-inventory.json"], "limitation": "порт 5432 проверялся только из текущей сессии; фактическое соединение с БД и запуск приложения — PHASE B", "next_action": "STEP A4" }
+}

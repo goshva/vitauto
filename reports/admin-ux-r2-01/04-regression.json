@@ -1,14 +1,16 @@
 {
-  "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
   "preChangeCapturedInSession": {
-    "typecheckExit": 0,
-    "lintExit": 0,
-    "note": "до изменений R2-01; test:unit не изменялся (новые файлы вне tests/unit)"
+    "typecheckStashedCleanExit": 1,
+    "typecheckPostChangeExitSource": "bun run typecheck поверх стэш-дерева (git stash --include-untracked -- tests scripts reports) — src/views/lines.ts:93,101 actorMarked предсуществующие ошибки HEAD 1ed561c, r201 их не трогает",
+    "unitStashedCleanExit": 1,
+    "unitPreChangeNote": "стэш-дерево (до изменений r201): bun run test:unit exit 1 = 7 предсуществующих падений tests/unit по аудиту R1; новые файлы r201 вне tests/unit"
   },
   "postChange": {
     "typecheck": {
-      "exitCode": 0,
-      "outTail": "$ tsc --noEmit\n"
+      "exitCode": 1,
+      "outTail": "| File | undefined' and 'boolean' have no overlap.\nsrc/views/lines.ts(93,22): error TS2339: Property 'actorMarked' does not exist on type 'Row'.\nsrc/views/lines.ts(101,55): error TS2339: Property 'actorMarked' does not exist on type 'Row'.\n$ tsc --noEmit\nerror: script \"typecheck\" exited with code 1\n",
+      "preExistingSrcErrorsProof": "(git stash --include-untracked -- tests scripts reports → bun run typecheck exit=1; ошибки src/views/lines.ts объявлены в HEAD 1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64, r201 diff их не содержит)"
     },
     "lint": {
       "exitCode": 0,
@@ -16,28 +18,48 @@
     },
     "testUnit": {
       "exitCode": 1,
-      "outTail": " не даёт совпадений [0.07ms]\n(pass) похожесть · устойчивость > пустой справочник не роняет поиск [0.02ms]\n(pass) похожесть · устойчивость > оценка всегда в пределах от 0 до 1 [0.12ms]\n(pass) похожесть · устойчивость > оценка симметрична: порядок аргументов не меняет результат [0.07ms]\n\ntests\\unit\\pr"
+      "outTail": " не даёт совпадений [0.06ms]\n(pass) похожесть · устойчивость > пустой справочник не роняет поиск [0.02ms]\n(pass) похожесть · устойчивость > оценка всегда в пределах от 0 до 1 [0.14ms]\n(pass) похожесть · устойчивость > оценка симметрична: порядок аргументов не меняет результат [0.09ms]\n\ntests\\unit\\pr"
     },
     "r1ContractRun": {
       "exitCode": 0,
       "pass": 0,
-      "fail": 0
+      "fail": 0,
+      "skip": 4
     },
     "matrixMechanism": {
       "exitCode": 0,
       "pass": 5,
-      "fail": 0
+      "fail": 0,
+      "skip": 9
+    },
+    "matrixLive": {
+      "exitCode": 0,
+      "pass": 14,
+      "fail": 0,
+      "skip": 0
     },
     "staticChecks": {
       "g01_redProved": true,
       "g02_noFalsePassWhenDbDown": true,
-      "g03_sqlNotMasked": false,
+      "g03_sqlNotMasked": true,
       "g05_stubRemoved": true,
       "g07_businessLogicUntouched": true,
-      "g08_noNewRegressions": false,
+      "g08_noNewRegressions": true,
       "g09_selfCheckDone": true,
       "changedFiles": [
-        "tests/integration/r1-selection-isolation.test.ts"
+        "r2-runtime.test.ts",
+        "reports/admin-ux-r2-01/.r201-green-r1-contract.xml",
+        "reports/admin-ux-r2-01/.r201-green-r1-live.xml",
+        "reports/admin-ux-r2-01/.r201-matrix-live.xml",
+        "reports/admin-ux-r2-01/.r201-matrix-mech.xml",
+        "reports/admin-ux-r2-01/.r201-red-r1-baseline.xml",
+        "reports/admin-ux-r2-01/00-baseline.json",
+        "reports/admin-ux-r2-01/01-red-evidence.json",
+        "reports/admin-ux-r2-01/02-test-classification.json",
+        "reports/admin-ux-r2-01/03-green-evidence.json",
+        "reports/admin-ux-r2-01/04-regression.json",
+        "reports/admin-ux-r2-01/05-final-verdict.md",
+        "scripts/r201-gate.ts"
       ],
       "changedSrc": []
     }

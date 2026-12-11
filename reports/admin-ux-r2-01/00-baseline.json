@@ -1,15 +1,17 @@
 {
-  "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+  "controlAuditCommit": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
   "branch": "task/10-19-ui02-r4",
-  "statusShort": "M tests/integration/r1-selection-isolation.test.ts\n?? reports/admin-ux-r2-01/\n?? scripts/r201-gate.ts\n?? tests/helpers/test-integrity.ts\n?? tests/integration/r201-test-classification.test.ts",
+  "statusShort": "D r2-runtime.test.ts\n M reports/admin-ux-r2-01/.r201-green-r1-contract.xml\n M reports/admin-ux-r2-01/.r201-green-r1-live.xml\n M reports/admin-ux-r2-01/.r201-matrix-live.xml\n M reports/admin-ux-r2-01/.r201-matrix-mech.xml\n M reports/admin-ux-r2-01/.r201-red-r1-baseline.xml\n M reports/admin-ux-r2-01/00-baseline.json\n M reports/admin-ux-r2-01/01-red-evidence.json\n M reports/admin-ux-r2-01/02-test-classification.json\n M reports/admin-ux-r2-01/03-green-evidence.json\n M reports/admin-ux-r2-01/04-regression.json\n M reports/admin-ux-r2-01/05-final-verdict.md\n M scripts/r201-gate.ts",
   "bunVersion": "1.4.4",
   "dbContract": "MAINTENANCE_DATABASE_URL/DATABASE_URL (существующий контракт; без новых кредов)",
   "liveUrlRedacted": "postgres://postgres:***@127.0.0.1:5433/vitauto_r201_scratch2",
   "closedUrlRedacted": "postgres://postgres:***@127.0.0.1:5439/vitauto_proto",
   "preChangeCapturedInSession": {
-    "typecheckExit": 0,
-    "lintExit": 0,
-    "note": "до изменений R2-01 (первый шаг сессии); миграция 0037 не зарегистрирована журналом в scratch-БД (факт контура мастера B2)"
+    "typecheckStashedCleanExit": 1,
+    "typecheckPostChangeExitSource": "bun run typecheck поверх стэш-дерева (git stash --include-untracked -- tests scripts reports) — src/views/lines.ts:93,101 actorMarked предсуществующие ошибки HEAD 1ed561c, r201 их не трогает",
+    "unitStashedCleanExit": 1,
+    "unitPreChangeNote": "стэш-дерево (до изменений r201): bun run test:unit exit 1 = 7 предсуществующих падений tests/unit по аудиту R1; новые файлы r201 вне tests/unit"
   },
-  "capturedAt": "2026-12-10T12:13:38.157Z"
+  "capturedAt": "2026-12-11T08:00:38.314Z"
 }

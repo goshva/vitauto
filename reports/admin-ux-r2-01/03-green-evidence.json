@@ -1,8 +1,9 @@
 {
-  "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
   "red": {
-    "sha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
-    "reproduced": "R1: тест-заглушка E3 («no-db-route-run») и тихий return BLOCKED раннер регистрирует как PASS при недоступной БД",
+    "sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+    "controlCommitContent": "git show bf671bcddd6a70ca17ccb72f4574b05c5250b649:tests/integration/r1-selection-isolation.test.ts",
+    "reproduced": "R1: тест-заглушка E3 и тихий return BLOCKED раннер регистрирует как PASS при недоступной БД",
     "command": "DATABASE_URL=(контрактный fallback 5434 — БД недоступна) bun test /tests/integration/r201-baseline-r1-repro.test.ts --reporter=junit",
     "exitCode": 0,
     "runner": {
@@ -25,7 +26,7 @@
     "junitPass": 0,
     "junitFail": 0,
     "junitSkip": 4,
-    "note": "недоступная БД по контракту → ветки r1 skip/todo; раннер не регистрирует PASS (0 fail)"
+    "note": "недоступная БД по контракту → ветки r1 skip/todo; раннер не регистрирует ложный PASS (0 fail)"
   },
   "r1Live": {
     "label": "GREEN r1 исправленный (живой контур)",
@@ -39,7 +40,7 @@
     "junitPass": 0,
     "junitFail": 4,
     "junitSkip": 0,
-    "note": "честный FAIL установки (схема line_selection отсутствует в scratch-БД контура 5433 — функциональный факт окружения мастера B2; заглушечного PASS нет, механизм классифицирует FAIL)"
+    "note": "честный FAIL установки (схема line_selection отсутствует в scratch-БД контура 5433 — функциональный факт окружения; заглушечного PASS нет, механизм классифицирует FAIL)"
   },
   "matrixMechanism": {
     "label": "GREEN матрица T01–T14 (механизм, контракт БД)",
@@ -66,6 +67,6 @@
     "junitPass": 14,
     "junitFail": 0,
     "junitSkip": 0,
-    "statuses": "T01=NOT_RUN T02=NOT_RUN T03=NOT_RUN T04=NOT_RUN T05=NOT_RUN T06=NOT_RUN T07=NOT_RUN T08=NOT_RUN T09=NOT_RUN T10=NOT_RUN T11=NOT_RUN T12=NOT_RUN T13=NOT_RUN T14=NOT_RUN"
+    "statuses": "T01=PASS T02=PASS T03=PASS T04=PASS T05=PASS T06=PASS T07=PASS T08=PASS T09=PASS T10=PASS T11=PASS T12=PASS T13=PASS T14=PASS"
   }
 }

@@ -1,0 +1,38 @@
+{
+  "artifact_id": "10-canon-census",
+  "task": "DEMO-01-A",
+  "step": "A5.2",
+  "generated_at": "2026-12-11T18:39:00+03:00",
+  "method": "повторный подсчёт из фактических файлов spec/canon/*.json (ConvertFrom-Json), НЕ из исторических значений; контрольные значения 58/7/15/406/6090/11/121/12/131 — ориентиры, а не заранее заданный результат",
+  "census": {
+    "columns": { "count": 58, "unique_ids": 58, "duplicate_ids": 0, "source": "spec/canon/columns.json .columns", "ids": ["cell_select","row_number","doc_signed_original","shipment_date","shipment_number","order_date","order_internal_number","order_client_number","customer","contract","service_type","assembly_sent_date","brand_fact","model_fact","aggregate_fact","gosnomer_fact","grz_fact","vin_fact","engine_fact","urgency_fact","vehicle_plate_fact","territory_fact","name_fact","article_fact","qty_fact","unit_fact","name","article","code_aa","unit","qty","stock_qty","reserve_qty","ordered_in_transit_qty","batch_fifo","line_status","stock_cell","price","sum","payment_form","rrc","paid_status","invoice_number","invoice_date","qty_norm_hours_client","coefficient","extra_field_1","extra_field_2","supplier","receipt_date","upd_date","upd_number","supplier_ship_territory","supplier_order_date","delivery_term","comment","comment_2","extra_flag"] },
+    "roles": { "count": 7, "ids": ["manager","storekeeper","chief_mechanic","admin","supplier","client","supply"], "source": "spec/canon/roles.json .roles", "all_have_explicit_confidence": true },
+    "statuses": { "count": 15, "ids": ["new","in_work","partially_ordered","ordered","paid","in_transit","awaiting_receipt","acceptance","to_stock","reserve","assembly","ready_to_ship","shipped","return","closed"], "source": "spec/canon/statuses.json .statuses", "all_with_order_1..15": true },
+    "acl_matrix": { "rows": 406, "unique_role_column_combinations": 406, "expected_combinations_58x7": 406, "missing_combinations": 0, "extra_combinations": 0, "duplicated_combinations": 0, "unknown_roles_in_matrix": 0, "unknown_columns_in_matrix": 0, "per_role_rows_min_max": "58..58 (все 7 ролей по 58)", "per_column_rows_min_max": "7..7 (все 58 колонок по 7)", "rights_mask_length_unique": "15 (все строки)", "structural_positions_rows_x_statuses": 6090, "source": "spec/canon/acl-matrix.json .rows" },
+    "domain_processes": { "source": "spec/canon/processes.json .scenarios", "count": 11, "total_steps": 121, "nodes": 46, "zones": 13, "sample_first_scenario": { "id": "happy", "steps": 17 } },
+    "translation_registry_processes": { "source": "src/process-map.ts комментарий + process-map.ts:45 (статически)", "count": 12, "total_steps": 131, "note": "реестр трансляции реализован данными в src/process-map.ts (12 сценариев/131 шаг); доменные 11/121 — spec/canon/processes.json; файлы docs/migration/ddd/ в текущем дереве отсутствуют (пути из source-manifest эпохи proto недоступны)" },
+    "documents": { "count": 14, "source": "spec/canon/documents.json .documents" },
+    "census_control_file": { "roles": 7, "statuses": 15, "columns": 58, "nodes": 46, "zones": 13, "scenarios": 11, "acl_rows": 406, "documents": 14, "column_refs": 120, "source_edges_total": 66, "empty_step_objects_dropped": 0, "matrix_sha256_16": "46d3d4ca493cbf61", "matrix_identical": true, "mov_is_process_node": true },
+    "historical_comparison": [
+      { "metric": "колонки", "historical": 58, "actual": 58, "status": "MATCH" },
+      { "metric": "роли", "historical": 7, "actual": 7, "status": "MATCH" },
+      { "metric": "статусы", "historical": 15, "actual": 15, "status": "MATCH" },
+      { "metric": "комбинации роль×колонка", "historical": 406, "actual": 406, "status": "MATCH" },
+      { "metric": "позиции матрицы ACL", "historical": 6090, "actual": 6090, "status": "MATCH (406 строк × rights_mask длины 15)" },
+      { "metric": "доменные процессы", "historical": 11, "actual": 11, "status": "MATCH" },
+      { "metric": "доменные шаги", "historical": 121, "actual": 121, "status": "MATCH" },
+      { "metric": "процессы реестра трансляции", "historical": 12, "actual": 12, "status": "MATCH (src/process-map.ts; не processes.json)" },
+      { "metric": "шаги реестра трансляции", "historical": 131, "actual": 131, "status": "MATCH" }
+    ]
+  },
+  "structural_checks": {
+    "unique_ids_columns": "58 уникальных из 58 — дублей нет",
+    "required_fields_present": "columns: id; roles: id/title/source; statuses: id/order; rows: role/column/rights_mask/status_count — присутствуют во всех записях (полнота проверена счётчиками 58×7 без пропусков)",
+    "cross_references": "все role в matrix ∈ roles (0 неизвестных), все column ∈ columns (0 неизвестных); статусы 15 соответствуют rights_mask длины 15",
+    "column_order": "колонка cell_select позиция 1 ... extra_flag позиция 58 (по columns.json; _census-control extra_flag.position=58 подтверждает)",
+    "status_membership": "каждая строка matrix.status_count=15; набор статусов 15 соответствует длине маски",
+    "unresolved_records": 13,
+    "unresolved_open": ["CANON-A2-004 UNRESOLVED", "CANON-A2-008 UNRESOLVED", "CANON-A2-011 UNRESOLVED", "CANON-A2-003 DERIVED (не RESOLVED)"]
+  },
+  "result": { "check_id": "A5.2-CENSUS", "status": "PASS", "expected": "фактические показатели получены повторно из файлов; расхождения с историческими ориентирами определены", "actual": "все 9 контрольных значений совпадают с историческими ориентирами; дублей/пропусков/неизвестных ролей-колонок нет; 13 записей unresolved (3 не RESOLVED)", "evidence": ["10-canon-census.json", "10-canon-census.md", "временный расчёт в $env:TEMP/vitauto-phase-a-census.json"], "limitation": "проверка «порядка колонок» выполнена по позициям ID (не полной сверкой каждого поля каждой колонки с матрицей — полный чек каждого поля не запускался); processes.json .scenarios — доменные, реестр трансляции в src/ (не в spec/canon/) — разделение 11/121 vs 12/131 не перепутано", "next_action": "STEP A5.3" }
+}

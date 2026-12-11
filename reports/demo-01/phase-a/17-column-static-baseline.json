@@ -1,0 +1,26 @@
+{
+  "artifact_id": "17-column-static-baseline",
+  "task": "DEMO-01-A",
+  "step": "A7",
+  "generated_at": "2026-12-11T18:41:00+03:00",
+  "method": "статическое сканирование наличия id колонки (substring) в db/schema/*.ts, src/domain/canon-projection.ts, src/domain/*.ts, src/*.ts (routes), src/views/*.ts; БЕЗ браузерного теста и БД; исторический классификатор R6-A (reports/canon-arm-ui02-r6-a/07-column-baseline.json) прочитан как HISTORICAL_ONLY",
+  "counts_historical_r6": { "READ_ONLY_IMPLEMENTED": 23, "FULLY_IMPLEMENTED": 10, "ACTION_BASED_IMPLEMENTED": 12, "SOURCE_NOT_IMPLEMENTED": 11, "NOT_VERIFIED": 2, "SUM": 58 },
+  "counts_current_static_presence": { "PRESENT_STATIC": 21, "PRESENT_STATIC_WEAK": 37, "ABSENT_STATIC": 0 },
+  "delta_counts": { "UNCHANGED": 45, "IMPROVED": 0, "REGRESSED": 0, "NEWLY_VERIFIED_STATICALLY": 2, "COMPARISON_NOT_POSSIBLE": 11 },
+  "problem_field_recheck": [
+    { "field": "assembly_sent_date", "source_exists_static": true, "projection_exists_static": true, "route_exists": "не проверялось", "editor_exists": "не проверялось", "semantics_agreed": "не проверялось", "needs_direct_edit": "исторически SOURCE_NOT_IMPLEMENTED; статические хиты слабые (schema 1, projection 3)", "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE (метод иной)" },
+    { "field": "payment_form", "source_exists_static": true, "projection_exists_static": true, "route_exists": "не проверялось", "editor_exists": "не проверялось", "semantics_agreed": "не проверялось", "needs_direct_edit": "исторически не реализован источником", "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "paid_status", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "invoice_number", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "invoice_date", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "receipt_date", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "upd_date", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "upd_number", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "supplier_ship_territory", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "supplier_order_date", "source_exists_static": true, "projection_exists_static": true, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "delivery_term", "source_exists_static": true, "projection_exists_static": true, "routes_hit": 6, "changed_vs_prev_audit": "COMPARISON_NOT_POSSIBLE" },
+    { "field": "coefficient", "source_exists_static": true, "projection_hits": 18, "changed_vs_prev_audit": "NEWLY_VERIFIED_STATICALLY (историч. NOT_VERIFIED); runtime не проверялся" },
+    { "field": "extra_flag", "source_exists_static": true, "changed_vs_prev_audit": "NEWLY_VERIFIED_STATICALLY (историч. NOT_VERIFIED); runtime не проверялся" }
+  ],
+  "result": { "check_id": "A7-COLUMN-STATIC-BASELINE", "status": "PASS", "expected": "все фактически существующие канонические колонки учтены без дублей (58/58, 0 дублей — BV-05); статическое покрытие отделено от runtime", "actual": "58 колонок инвентаризированы с историческим статусом R6-A (23/10/12/11/2), текущим статическим присутствием (21 явное / 37 слабое / 0 отсутствующих) и дельта-статусом (45 UNCHANGED, 2 NEWLY_VERIFIED_STATICALLY, 11 COMPARISON_NOT_POSSIBLE, 0 IMPROVED/REGRESSED); проблемные поля перепроверены статически; отсутствие редактора НЕ классифицировано как дефект, где значение меняется бизнес-операцией (payment_form/coefficient и т.п. — method note); историческая таблица не выдана за текущий результат", "evidence": ["17-column-static-baseline.csv", "17-column-static-baseline.json", "18-column-baseline-delta.md", "07-column-baseline.json (R6-A, HISTORICAL_ONLY)"], "limitation": "статические хиты — substring-присутствие id в файлах, НЕ доказательство рабочего редактора/маршрута/семантики; runtime-покрытие (58 на DOM, браузерный тест, фактическое значение в БД) — последующие фазы DEMO-01; 2 NEWLY_VERIFIED_STATICALLY — изменение МЕТОДА измерения, не объявленное функциональное улучшение", "next_action": "STEP A8" }
+}

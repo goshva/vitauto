@@ -1,0 +1,79 @@
+{
+  "artifact_id": "01-git-baseline",
+  "task": "DEMO-01-A",
+  "step": "A1",
+  "generated_at": "2026-12-11T18:32:00+03:00",
+  "git_baseline": {
+    "repository_root": "C:/Bases1C/vitauto",
+    "origin_url": "https://github.com/goshva/vitauto.git",
+    "head": {
+      "full_sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+      "short_sha": "1ed561c",
+      "commit_date": "2026-12-11T10:02:50+03:00",
+      "author": "Your Name <you@example.com>",
+      "subject": "Automated commit: 2026-12-11 10:02:50",
+      "is_automated_commit": true,
+      "history_depth_total_commits": 28,
+      "first_commit": {
+        "sha": "65967d0bc09a1c306336b858756d0ebdbb62e0df",
+        "subject": "standalone: initial identical tree of /proto (BASE_SHA e2a17c6156d51661236163b5a0b60c9e9b4db7e5); parity MISSING=0 CONTENT=0 UNEXPECTED=0; provenance: goshva/vitauto1c task/task-10-17, source path /proto; no node_modules/.env/Go/Vite/parent .git"
+      }
+    },
+    "branch": {
+      "current": "task/10-19-ui02-r4",
+      "detached_head": false,
+      "upstream": "origin/task/10-19-ui02-r4",
+      "local_branches_sample": ["task/10-19-ui02-r4"],
+      "remote_tracking_branches": ["origin/HEAD -> origin/task/10-19-ui02-r4", "origin/task/10-19-ui02-r4", "legacy/HEAD -> legacy/migration/vitauto-standalone", "legacy/migration/vitauto-standalone"]
+    },
+    "remote": {
+      "origin": "https://github.com/goshva/vitauto.git",
+      "ls_remote_symref_head": "NOT_AVAILABLE",
+      "ls_remote_refs": "NOT_AVAILABLE",
+      "remote_verification": "REMOTE_NOT_VERIFIED",
+      "remote_failure_reason": "git ls-remote origin failed: schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030e) — нет доступных учётных данных для HTTPS-вызова; сеть/credential helper не подтверждены. Локальные remote-tracking ветки доступны."
+    },
+    "local_vs_remote_tracking": {
+      "local_head_sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+      "remote_tracking_sha_origin_task_10_19_ui02_r4": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+      "rev_list_left_right_count_HEAD_vs_origin_task_10_19_ui02_r4": "0 0",
+      "divergence_history": "none between local and remote-tracking ref",
+      "classification": "SYNCED (локально относительно origin/task/10-19-ui02-r4); фактический удалённый SHA НЕ подтверждён -> REMOTE_NOT_VERIFIED на уровне GitHub"
+    },
+    "working_tree": {
+      "state": "NOT_CLEAN",
+      "staged_changes_count": 0,
+      "unstaged_changes_count": 13,
+      "untracked_count": 0,
+      "staged_diff_sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 (пустой diff)",
+      "unstaged_diff_sha256": "034357FF277E3E5E9C6A16C176691C879B1936DB2F1AA5BABE55B1B681C3957A",
+      "unstaged_diff_bytes": 94574,
+      "changed_files": [
+        { "path": "r2-runtime.test.ts", "status": "D", "category": "TEST", "untracked": false },
+        { "path": "reports/admin-ux-r2-01/.r201-green-r1-contract.xml", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/.r201-green-r1-live.xml", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/.r201-matrix-live.xml", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/.r201-matrix-mech.xml", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/.r201-red-r1-baseline.xml", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/00-baseline.json", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/01-red-evidence.json", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/02-test-classification.json", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/03-green-evidence.json", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/04-regression.json", "status": "M", "category": "REPORT" },
+        { "path": "reports/admin-ux-r2-01/05-final-verdict.md", "status": "M", "category": "REPORT" },
+        { "path": "scripts/r201-gate.ts", "status": "M", "category": "BUILD" }
+      ],
+      "interpretation": "в проверяемое состояние приложения ВХОДЯТ незакоммиченные изменения только в каталоге отчётов (reports/admin-ux-r2-01/* — владелец, рабочий R201-контур) и scripts/r201-gate.ts (инструмент гейта); удаление r2-runtime.test.ts — в tests/ (защищённый каталог, изменение ВНЕШНЕЕ/владельца, НЕ агента). Прикладной код src/, db/, spec/canon/ не изменены относительно HEAD (подтверждено merkle-отпечатком A0 и A10). HEAD SHA ОДИН не идентифицирует рабочее дерево однозначно: требуется fingerprint (unstaged diff sha256 + перечень + контрольные суммы)."
+    },
+    "demo_version_ruling": "HEAD с локальными изменениями владельца (не чистый HEAD); локальная версия совпадает с origin/task/10-19-ui02-r4 по remote-tracking; фактический GitHub не подтверждён. Утверждённое решение владельца о демонстрируемой версии НЕ выбиралось агентом."
+  },
+  "result": {
+    "check_id": "A1-GIT-BASELINE",
+    "expected": "проверяемое локальное состояние однозначно идентифицировано и сопоставимо с последующими результатами",
+    "actual": "HEAD=1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64, ветка task/10-19-ui02-r4, upstream origin/task/10-19-ui02-r4, SYNCED относительно remote-tracking, рабочее дерево НЕ чистое (13 unstaged), fingerprint зафиксирован",
+    "status": "PASS",
+    "evidence": ["01-git-baseline.md", "02-working-tree-inventory.json", "git log/branch/status/rev-parse/diff/hash-object выводы"],
+    "limitation": "удалённый GitHub не верифицирован (SEC_E_NO_CREDENTIALS); фактический remote SHA неизвестен; divergence классифицировано только по локальным remote-tracking объектам",
+    "next_action": "STEP A2"
+  }
+}

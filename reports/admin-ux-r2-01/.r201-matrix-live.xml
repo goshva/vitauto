@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="bun test" tests="14" assertions="31" failures="0" skipped="0" time="1.0296282">
-  <testsuite name="tests\integration\r201-test-classification.test.ts" file="tests\integration\r201-test-classification.test.ts" tests="14" assertions="31" failures="0" skipped="0" time="1.0233939" hostname="">
-    <testcase name="T01: недоступный адрес классифицируется preflight как DB_UNREACHABLE (не PASS)" classname="" time="0.001026" file="tests\integration\r201-test-classification.test.ts" line="64" assertions="5" />
-    <testcase name="T02: SQL-ошибка (деление на ноль) пробрасывается → FAIL" classname="" time="0.182305" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="1" />
-    <testcase name="T03: имитация нарушения FK пробрасывается → FAIL (не BLOCKED)" classname="" time="0.076753" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="1" />
-    <testcase name="T04: исключение поведения пробрасывается → FAIL (не BLOCKED)" classname="" time="0.164505" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="1" />
-    <testcase name="T05: невыполненная assertion пробрасывается → FAIL (не BLOCKED)" classname="" time="0.075777" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="2" />
-    <testcase name="T06: заглушка R1 (no-db-route-run / тихий return BLOCKED) отсутствует, реальный маршрут присутствует" classname="" time="0.000124" file="tests\integration\r201-test-classification.test.ts" line="108" assertions="3" />
-    <testcase name="T07: успешный запрос к доступной БД классифицируется PASS" classname="" time="0.067626" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="1" />
-    <testcase name="T08: при недоступной среде ни один статус раннера не равен PASS" classname="" time="0.000817" file="tests\integration\r201-test-classification.test.ts" line="125" assertions="3" />
-    <testcase name="T09: ошибочный SQL не маскируется как BLOCKED" classname="" time="0.169162" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="1" />
-    <testcase name="T10: в r1-файле маршрут перехода вызывается реально (app.request), не заглушкой" classname="" time="0.000064" file="tests\integration\r201-test-classification.test.ts" line="145" assertions="2" />
-    <testcase name="T11: ожидание неверного статуса (409≠200) пробрасывается → FAIL" classname="" time="0.076285" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="2" />
-    <testcase name="T12: расхождение «до/после» (мутация) пробрасывается → FAIL" classname="" time="0.075779" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="2" />
-    <testcase name="T13: успешный сценарий → PASS" classname="" time="0.068315" file="tests\integration\r201-test-classification.test.ts" line="47" assertions="1" />
-    <testcase name="T14: classifyLegacyReturn никогда не возвращает PASS; gateExitCode запрещает не-PASS" classname="" time="0.000205" file="tests\integration\r201-test-classification.test.ts" line="173" assertions="6" />
+<testsuites name="bun test" tests="14" assertions="31" failures="0" skipped="0" time="0.7057079">
+  <testsuite name="tests\integration\r201-test-classification.test.ts" file="tests\integration\r201-test-classification.test.ts" tests="14" assertions="31" failures="0" skipped="0" time="0.6994598" hostname="">
+    <testcase name="T01: недоступный адрес классифицируется preflight как DB_UNREACHABLE (не PASS)" classname="" time="0.001043" file="tests\integration\r201-test-classification.test.ts" line="63" assertions="5" />
+    <testcase name="T02: SQL-ошибка (деление на ноль) пробрасывается → FAIL" classname="" time="0.082607" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="1" />
+    <testcase name="T03: имитация нарушения FK пробрасывается → FAIL (не BLOCKED)" classname="" time="0.065861" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="1" />
+    <testcase name="T04: исключение поведения пробрасывается → FAIL (не BLOCKED)" classname="" time="0.065756" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="1" />
+    <testcase name="T05: невыполненная assertion пробрасывается → FAIL (не BLOCKED)" classname="" time="0.070836" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="2" />
+    <testcase name="T06: заглушка R1 (no-db-route-run / тихий return BLOCKED) отсутствует, реальный маршрут присутствует" classname="" time="0.000137" file="tests\integration\r201-test-classification.test.ts" line="107" assertions="3" />
+    <testcase name="T07: успешный запрос к доступной БД классифицируется PASS" classname="" time="0.068633" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="1" />
+    <testcase name="T08: при недоступной среде ни один статус раннера не равен PASS" classname="" time="0.000638" file="tests\integration\r201-test-classification.test.ts" line="124" assertions="3" />
+    <testcase name="T09: ошибочный SQL не маскируется как BLOCKED" classname="" time="0.081126" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="1" />
+    <testcase name="T10: в r1-файле маршрут перехода вызывается реально (app.request), не заглушкой" classname="" time="0.000071" file="tests\integration\r201-test-classification.test.ts" line="144" assertions="2" />
+    <testcase name="T11: ожидание неверного статуса (409≠200) пробрасывается → FAIL" classname="" time="0.066244" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="2" />
+    <testcase name="T12: расхождение «до/после» (мутация) пробрасывается → FAIL" classname="" time="0.065366" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="2" />
+    <testcase name="T13: успешный сценарий → PASS" classname="" time="0.066689" file="tests\integration\r201-test-classification.test.ts" line="46" assertions="1" />
+    <testcase name="T14: classifyLegacyReturn никогда не возвращает PASS; gateExitCode запрещает не-PASS" classname="" time="0.000232" file="tests\integration\r201-test-classification.test.ts" line="172" assertions="6" />
   </testsuite>
 </testsuites>

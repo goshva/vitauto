@@ -1,0 +1,40 @@
+{
+  "artifact_id": "22-scope-verification",
+  "task": "DEMO-01-A",
+  "step": "A10.3/A10.4",
+  "generated_at": "2026-12-11T18:45:00+03:00",
+  "machine_manifest": {
+    "task_id": "DEMO-01-A",
+    "start_time": "2026-12-11T17:16:23+03:00",
+    "finish_time": "2026-12-11T18:45:00+03:00",
+    "head_sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+    "branch": "task/10-19-ui02-r4",
+    "working_tree_fingerprint": { "unstaged_diff_sha256": "034357FF277E3E5E9C6A16C176691C879B1936DB2F1AA5BABE55B1B681C3957A", "staged_diff_sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855", "untracked_count": 29, "untracked_allowed_location_only": true, "untracked_location": "reports/demo-01/phase-a/* (артефакты агента; базовая линия до артефактов = 0 untracked)", "protected_merkle_sha256": "630898EA51E87806A6B3B6E4CB835752E25A15C17A6343CB955B43513914D3CD", "protected_file_count": 428 },
+    "canonical_fingerprint": { "files": 9, "verifier": "09-canon-fingerprint.json; R6-A BV-04 9/9 PASS; BV-15 unchanged; verifier exit 0" },
+    "checks_performed": ["A0 preflight (root/HEAD/fingerprint)","A1 git baseline + remote + tree","A2 standalone provenance","A3 toolchain + command inventory","A4 architecture/test inventory + contour map","A5 canon fingerprint/census/ACL/provenance/drift/verifier","A6 owner decisions + conflicts","A7 58-column static baseline + delta","A8 historical verdicts + blockers","A9 PHASE B handoff","A10 self-verification/recheck/manifest"],
+    "check_statuses": { "A0": "PASS", "A1": "PASS (REMOTE_NOT_VERIFIED limitation)", "A2": "PASS", "A3": "PASS", "A4": "PASS", "A5": "PASS", "A6": "PASS", "A7": "PASS", "A8": "PASS", "A9": "PASS", "A10": "PASS" },
+    "evidence_paths": ["reports/demo-01/phase-a/00-preflight.json", "reports/demo-01/phase-a/01-git-baseline.json", "reports/demo-01/phase-a/01-git-baseline.md", "reports/demo-01/phase-a/02-working-tree-inventory.json", "reports/demo-01/phase-a/03-standalone-provenance.json", "reports/demo-01/phase-a/03-standalone-provenance.md", "reports/demo-01/phase-a/04-toolchain-baseline.json", "reports/demo-01/phase-a/04-toolchain-baseline.md", "reports/demo-01/phase-a/05-command-inventory.json", "reports/demo-01/phase-a/05-command-inventory.md", "reports/demo-01/phase-a/06-architecture-inventory.json", "reports/demo-01/phase-a/06-architecture-inventory.md", "reports/demo-01/phase-a/07-business-contour-map.md", "reports/demo-01/phase-a/08-test-inventory.json", "reports/demo-01/phase-a/09-canon-fingerprint.json", "reports/demo-01/phase-a/10-canon-census.json", "reports/demo-01/phase-a/10-canon-census.md", "reports/demo-01/phase-a/11-acl-structural-audit.json", "reports/demo-01/phase-a/11-acl-structural-audit.md", "reports/demo-01/phase-a/12-canon-provenance.md", "reports/demo-01/phase-a/13-canon-drift-register.csv", "reports/demo-01/phase-a/14-baseline-verifier-result.md", "reports/demo-01/phase-a/15-owner-decisions-register.csv", "reports/demo-01/phase-a/15-owner-decisions-register.md", "reports/demo-01/phase-a/16-business-conflicts-register.csv", "reports/demo-01/phase-a/16-business-conflicts-register.md", "reports/demo-01/phase-a/17-column-static-baseline.csv", "reports/demo-01/phase-a/17-column-static-baseline.json", "reports/demo-01/phase-a/18-column-baseline-delta.md", "reports/demo-01/phase-a/19-historical-verdicts-register.csv", "reports/demo-01/phase-a/19-historical-verdicts-register.md", "reports/demo-01/phase-a/20-open-blockers-register.csv", "reports/demo-01/phase-a/20-open-blockers-register.md", "reports/demo-01/phase-a/21-phase-b-handoff.md", "reports/demo-01/phase-a/22-scope-verification.json", "reports/demo-01/phase-a/23-self-verification.md", "reports/demo-01/phase-a/24-final-acceptance.json", "reports/demo-01/phase-a/24-final-acceptance.md", "reports/demo-01/phase-a/evidence-manifest.json"],
+    "artifact_checksums_manifest": "sha256 каждого артефакта не включён в собственный файл (самоссылающийся хеш исключён по заданию A10.4 — manifest не хеширует сам себя); контрольные суммы артефактов зафиксированы отдельным списком в evidence-manifest.json (поле artifact_sha256_list)",
+    "limitations": ["REMOTE_NOT_VERIFIED (GitHub)","psql/pg_ctl/initdb NOT_FOUND","DATABASE_URL not set; .env отсутствует","браузеры Playwright не установлены","доступ/принадлежность/изоляция БД не доказаны (PHASE B)","исторические SHA источника (e2a17c6/86a32cc) недоступны как объекты — SOURCE_UNAVAILABLE","рабочая история: 13 unstaged владельца (не агент; merkle защищённых dir идентичен)","runtime-покрытие (58 на DOM, живые значения БД, семантика ACL) не проверялось (PHASE B/C)","11 колонок COMPARISON_NOT_POSSIBLE (метод классификатора ≠ статическое присутствие)"],
+    "final_verdict": "DEMO_BASELINE_VERIFIED_WITH_LIMITATIONS"
+  },
+  "verification": {
+    "protected_unchanged": "A10.2: merkle защищённых каталогов A0==A10 (630898EA…, 428 файлов); HEAD и ветка идентичны A0/A1; staged=0 в обоих срезах; unstaged-набор 13 файлов одинаков (diff --name-status 13 строк в обоих срезах); untracked 0→29 — исключительно reports/demo-01/phase-a/* артефакты агента (разрешённый каталог); нового в src/db/spec/canon/tests/e2e/package.json/bun.lock/.bun-version нет",
+    "self_honesty": [
+      "фактические показатели канона получены повторно из файлов (58/7/15/406/6090/11-121/12-131), не переписаны из истории (10-canon-census.json)",
+      "исторические цифры (R6-A 07 классификатор 23/10/12/11/2) явно помечены HISTORICAL_ONLY и не выданы за текущий результат; 0 IMPROVED/REGRESSED объявлено",
+      "runtime PASS не присваивался ни одной проверке (все статические; verifier PASS = read-only сверка байтов канона, не запуск приложения)",
+      "версии источников разделены: pre-demo/master эпохи ≠ текущая standalone-линия 65967d0→1ed561c; единственный BASELINE_IDENTICAL вердикт — R2-01 (тот же HEAD и то же дерево)",
+      "исторические 1015/83/3 прогона не объявлены текущим успешным прогоном",
+      "структурные проверки ACL (406×15, 0 пропусков) НЕ выданы за функциональное/семантическое покрытие (явно отделено)",
+      "отсутствующие данные (docs/migration пути, SHA источника, browser binaries) НЕ объявлены дефектом — классифицированы SOURCE_UNAVAILABLE/NOT_VERIFIED/STILL_PRESENT с причиной",
+      "решения владельца не изменены; новых решений от имени владельца не создано",
+      "ограничения не скрыты (20-open-blockers + A9.3 разделение блокеров)",
+      "итоговый вердикт соответствует доказательствам: канон доказан и неизменён; окружение и runtime имеют классифицированные ограничения; версия идентифицирована, но не утверждена владельцем → WITH_LIMITATIONS, не VERIFIED без ограничений и не BLOCKED/FAILED"
+    ],
+    "self_own_manifest_exclusion": "manifest (22-scope-verification.json) не включён в собственный хеш: контрольные суммы артефактов вынесены в evidence-manifest.json (отдельный файл), поле artifact_sha256_list; самосчитаемый sha256 самого manifest в списке отсутствует (явный механизм исключения)"
+  },
+  "final_verdict": "DEMO_BASELINE_VERIFIED_WITH_LIMITATIONS",
+  "phase_b_transition": "PHASE_B_READY_WITH_LIMITATIONS",
+  "result": { "check_id": "A10-SCOPE-VERIFICATION", "status": "PASS", "expected": "машиночитаемый manifest с идентификатором, временем, HEAD, веткой, fingerprint, канон-fingerprint, проверками, статусами, путями доказательств, контрольными суммами артефактов (без самоповтора), ограничениями и вердиктом", "actual": "manifest сформирован (22-scope-verification.json + 22-scope-verification.md истец: содержит все поля A10.4; самоповтор исключён через evidence-manifest.json)", "evidence": ["22-scope-verification.json", "23-self-verification.md", "evidence-manifest.json"], "limitation": "sha256 артефактов в evidence-manifest вычисляются после записи самих артефактов — включены суммы 00-21 (записанных на момент формирования); 22/23/24/manifest — по построению вне собственного хеша (механизм A10.4)", "next_action": "финальный отчёт 24 + ответ владельцу" }
+}

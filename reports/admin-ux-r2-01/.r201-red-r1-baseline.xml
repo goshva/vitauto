@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="bun test" tests="3" assertions="0" failures="0" skipped="0" time="0.0506276">
-  <testsuite name="tests\integration\r201-baseline-r1-repro.test.ts" file="tests\integration\r201-baseline-r1-repro.test.ts" tests="3" assertions="0" failures="0" skipped="0" time="0.0441276" hostname="">
-    <testsuite name="R1/E2 line_selection не смешивает выборы разных сеансов" file="tests\integration\r201-baseline-r1-repro.test.ts" line="14" tests="2" assertions="0" failures="0" skipped="0" time="0.01" hostname="">
-      <testcase name="два разных actor_id видят каждый свою отметку; общий line_mark остаётся" classname="R1/E2 line_selection не смешивает выборы разных сеансов" time="0.009869" file="tests\integration\r201-baseline-r1-repro.test.ts" line="15" assertions="0" />
-      <testcase name="unmark одного лица не снимает метку другого" classname="R1/E2 line_selection не смешивает выборы разных сеансов" time="0.001077" file="tests\integration\r201-baseline-r1-repro.test.ts" line="28" assertions="0" />
+<testsuites name="bun test" tests="3" assertions="0" failures="0" skipped="0" time="0.0621939">
+  <testsuite name="tests\integration\r201-baseline-r1-repro.test.ts" file="tests\integration\r201-baseline-r1-repro.test.ts" tests="3" assertions="0" failures="0" skipped="0" time="0.0555714" hostname="">
+    <testsuite name="R1/E2 line_selection не смешивает выборы разных сеансов" file="tests\integration\r201-baseline-r1-repro.test.ts" line="14" tests="2" assertions="0" failures="0" skipped="0" time="0.02" hostname="">
+      <testcase name="два разных actor_id видят каждый свою отметку; общий line_mark остаётся" classname="R1/E2 line_selection не смешивает выборы разных сеансов" time="0.00994" file="tests\integration\r201-baseline-r1-repro.test.ts" line="15" assertions="0" />
+      <testcase name="unmark одного лица не снимает метку другого" classname="R1/E2 line_selection не смешивает выборы разных сеансов" time="0.011891" file="tests\integration\r201-baseline-r1-repro.test.ts" line="28" assertions="0" />
     </testsuite>
-    <testsuite name="R1/E3 состав скрытой отметки не выполняется без раскрытия" file="tests\integration\r201-baseline-r1-repro.test.ts" line="42" tests="1" assertions="0" failures="0" skipped="0" time="0.009" hostname="">
-      <testcase name="маршрут перехода отклоняет состав, не совпадающий с выбором лица (409)" classname="R1/E3 состав скрытой отметки не выполняется без раскрытия" time="0.009995" file="tests\integration\r201-baseline-r1-repro.test.ts" line="43" assertions="0" />
+    <testsuite name="R1/E3 состав скрытой отметки не выполняется без раскрытия" file="tests\integration\r201-baseline-r1-repro.test.ts" line="42" tests="1" assertions="0" failures="0" skipped="0" time="0.01" hostname="">
+      <testcase name="маршрут перехода отклоняет состав, не совпадающий с выбором лица (409)" classname="R1/E3 состав скрытой отметки не выполняется без раскрытия" time="0.010936" file="tests\integration\r201-baseline-r1-repro.test.ts" line="43" assertions="0" />
     </testsuite>
   </testsuite>
 </testsuites>

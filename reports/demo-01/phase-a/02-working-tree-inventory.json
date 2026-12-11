@@ -1,0 +1,45 @@
+{
+  "artifact_id": "02-working-tree-inventory",
+  "task": "DEMO-01-A",
+  "step": "A1.4",
+  "generated_at": "2026-12-11T18:33:00+03:00",
+  "method": "git status --porcelain=v1, git diff --stat/--name-status/--cached --name-status, git ls-files --others --exclude-standard; SHA-256 diff-текстов через временные файлы (Get-FileHash)",
+  "working_tree_summary": {
+    "staged_count": 0,
+    "unstaged_count": 13,
+    "untracked_count": 0,
+    "staged_diff_sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "unstaged_diff_sha256": "034357FF277E3E5E9C6A16C176691C879B1936DB2F1AA5BABE55B1B681C3957A",
+    "unstaged_diff_bytes": 94574,
+    "untracked_files": []
+  },
+  "staged_files": [],
+  "unstaged_files": [
+    { "path": "r2-runtime.test.ts", "status": "D", "category": "TEST", "protected_dir": true, "in_verified_state": false, "note": "удалён в рабочем дереве; НЕ изменён агентом (внешнее/владельца изменение)" },
+    { "path": "reports/admin-ux-r2-01/.r201-green-r1-contract.xml", "status": "M", "category": "REPORT", "protected_dir": false },
+    { "path": "reports/admin-ux-r2-01/.r201-green-r1-live.xml", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/.r201-matrix-live.xml", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/.r201-matrix-mech.xml", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/.r201-red-r1-baseline.xml", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/00-baseline.json", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/01-red-evidence.json", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/02-test-classification.json", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/03-green-evidence.json", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/04-regression.json", "status": "M", "category": "REPORT" },
+    { "path": "reports/admin-ux-r2-01/05-final-verdict.md", "status": "M", "category": "REPORT" },
+    { "path": "scripts/r201-gate.ts", "status": "M", "category": "BUILD", "note": "инструмент классификации/гейта тестов R201 (не прикладной код контура)" }
+  ],
+  "untracked_files": [],
+  "categories_applied": { "APPLICATION": 0, "DATABASE": 0, "CANON": 0, "ACL": 0, "TEST": 1, "CONFIG": 0, "BUILD": 1, "REPORT": 11, "GENERATED": 0, "UNKNOWN": 0 },
+  "interpretation": "в фактически проверяемое состояние приложения входят: HEAD + незакоммиченные изменения владельца в reports/admin-ux-r2-01/* и scripts/r201-gate.ts; прикладные защищённые контуры (src/, db/, spec/canon/, tests/, e2e/, package.json, bun.lock, .bun-version) в diff не входят и дополнительно подтверждены merkle-отпечатком A0/A10. Удаление r2-runtime.test.ts — внешнее изменение защищённого каталога tests/, зарегистрировано, не приписывается агенту. Изменения владельца сохранены (нет checkout/reset/clean/stash).",
+  "baseline_fingerprint": {
+    "head_sha": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+    "branch": "task/10-19-ui02-r4",
+    "unstaged_diff_sha256": "034357FF277E3E5E9C6A16C176691C879B1936DB2F1AA5BABE55B1B681C3957A",
+    "staged_diff_sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "untracked_count": 0,
+    "protected_dirs_merkle_sha256": "630898EA51E87806A6B3B6E4CB835752E25A15C17A6343CB955B43513914D3CD",
+    "protected_file_count": 428
+  },
+  "result": { "check_id": "A1.4-TREE-INVENTORY", "status": "PASS", "expected": "каждый изменённый файл классифицирован; определено вхождение в проверяемое состояние", "actual": "13 unstaged классифицированы (1 TEST, 1 BUILD, 11 REPORT), untracked=0, staged=0; fingerprint собран", "evidence": ["02-working-tree-inventory.json", "01-git-baseline.md"], "limitation": "diff-текст включает CRLF-предупреждения git (autocrlf) — косметика, не изменения", "next_action": "STEP A2" }
+}

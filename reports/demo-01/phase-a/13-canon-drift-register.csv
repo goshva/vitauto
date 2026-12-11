@@ -1,0 +1,14 @@
+entry_id,file,recorded_sha256_r6a,disk_sha256_current,comparison_source,status,note
+DRIFT-001,spec/canon/acl-matrix.json,BV-04-record,B3C3295644AC41E66D9D1700F75B7DF8E2D43CDC04858CB12463E1D88061EF80,R6-A fingerprint vs disk,IDENTICAL,structural positions 6090; matrix_identity 46d3d4ca493cbf61
+DRIFT-002,spec/canon/columns.json,BV-04-record,0F0424E0B89392A189CD09FD2255B146F072DA67019087F6FCCCDE0CEB370946,R6-A fingerprint vs disk,IDENTICAL,58 unique ids; blob 2f897f69… BV-13 PASS
+DRIFT-003,spec/canon/documents.json,BV-04-record,C88CDCD36AEB067DE7A26F9C49D822DD6DF2E760B5D4A1F5D2C3BA757EA28507,R6-A fingerprint vs disk,IDENTICAL,14 documents
+DRIFT-004,spec/canon/processes.json,BV-04-record,78B2C96C68BB1C4B502FCDD4B33C220DA7C5D23759F4E779B318857E7C0CB1C0,R6-A fingerprint vs disk,IDENTICAL,11/121 domain; translation registry 12/131 lives in src/process-map.ts
+DRIFT-005,spec/canon/roles.json,BV-04-record,270D37DAA973DFE3B6EC8BF427BC226FB5253C7FBCCBB301217CE754D7F010EE,R6-A fingerprint vs disk,IDENTICAL,7 roles
+DRIFT-006,spec/canon/source-manifest.json,BV-04-record,BF53FE5FF9ED3B8083209BF65E427981711AAE3CC1464E7917F3687426EDDA60,R6-A fingerprint vs disk,IDENTICAL,matrix_files_identical=true
+DRIFT-007,spec/canon/statuses.json,BV-04-record,ABD4F34AACE8658F964CEFB20AE94D3D24E405E2003A8FE9446E679BD5AC49CD,R6-A fingerprint vs disk,IDENTICAL,15 statuses
+DRIFT-008,spec/canon/unresolved.json,BV-04-record,47A5C121A51F99321CFCCFAFE5EF8D3A8D44AD32A0E2695F62F155B43099305B,R6-A fingerprint vs disk,IDENTICAL,13 records (3 UNRESOLVED)
+DRIFT-009,spec/canon/_census-control.json,BV-04-record,A50C2AD172FEECE9A82DDF9A0864BEBB802306849327D59D35EC2361AEF6841B,R6-A fingerprint vs disk,IDENTICAL,census control 58/7/15/406/14/46/13/11…
+DRIFT-010,frozen source SHA e2a17c61… (vitauto1c task/task-10-17),n/a (object absent),n/a,git cat-file -t,SOURCE_UNAVAILABLE,base sha not in local object store; file-origin provenance via 65967d0 parity + STANDALONE_PROVENANCE.md
+DRIFT-011,docs/migration/ddd/node-map.json (historical path),n/a,absent in tree,filesystem probe,SOURCE_UNAVAILABLE,historical manifest path not present; docs/migration is a file not a directory
+DRIFT-012,working tree vs R6-A recorded CLEAN_TRACKED,n/a,"13 unstaged (1 TEST del, 11 REPORT, 1 BUILD), 0 staged, 0 untracked",git status porcelain,UNEXPLAINED_DRIFT_OWNER_WORK,owner changes in reports/admin-ux-r2-01/* + scripts/r201-gate.ts + deleted tests/r2-runtime.test.ts; NOT canon; preserved, not attributed to agent
+DRIFT-013,R6-A canon fingerprint vs current disk (BV-04),recorded,9/9 match,verifier run exit 0,IDENTICAL,canon unchanged since R6-A baseline

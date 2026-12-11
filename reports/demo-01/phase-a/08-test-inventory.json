@@ -1,0 +1,38 @@
+{
+  "artifact_id": "08-test-inventory",
+  "task": "DEMO-01-A",
+  "step": "A4.4",
+  "generated_at": "2026-12-11T18:37:00+03:00",
+  "method": "статический подсчёт файлов Get-ChildItem -Recurse -File (без запуска тестов; количество файлов НЕ равно количеству исполненных тестов)",
+  "counts_by_category": {
+    "health": 1,
+    "architecture": 4,
+    "business": 1,
+    "canon": 6,
+    "canon_arm": 6,
+    "concurrency": 1,
+    "helpers": 6,
+    "integration": 44,
+    "jobs": 1,
+    "lines": 1,
+    "seed": 3,
+    "unit": 11,
+    "ws": 1,
+    "total_test_files": 108,
+    "e2e_files": 13,
+    "e2e_specs": 11,
+    "e2e_setup_files": 2
+  },
+  "integration_subcategories_sample": ["accounts-authors", "api-lines", "api-operations", "audit", "backup", "columns-rights", "doc-authors", "documents-ui", "econ-month", "filters", "fleet", "ft-decisions", "idempotency", "journal-integrity", "line-process", "lines-bulk", "matching", "migration-integrity", "migration-reset-preflight", "nav-access", "nomenclature-card", "order-deletion", "orders", "paste", "posting", "print", "print-repair", "processes", "processes-ui", "purchase", "r1-selection-isolation", "r201-test-classification", "receipts", "refs", "refusal-delete", "refusal-order", "repair", "reports", "reports-ui", "returns", "returns-find", "roles", "schema-db", "screens", "security", "seed", "seed-coverage", "shipments", "showcase", "six-zones", "staff-invoice", "stock-contour", "supply-options", "table-columns", "ui-chain", "ui-lines", "ui-supply-print", "ui-walkthrough", "unidentified", "unidentified-ui", "urgency", "views", "write-off", "zones"],
+  "canon_categories": {
+    "canon": 6,
+    "canon_arm": 6,
+    "test_hooks": ["src/test-hooks.ts", "tests/helpers/* (6)"]
+  },
+  "declared_test_counts": {
+    "method": "точное количество объявленных тестов не подсчитывалось (запуск запрещён; подсчёт по describe/it требует парсинга — не выполнен в PHASE A)",
+    "historical_reference_only": "R6-A era прогон: 1015 тестов / 0 падений (pre-demo-final); unit 98/7 именованных расхождений; arch 14/244 предпосылок паттерна; НЕ текущий результат"
+  },
+  "db_browser_tests_not_run": true,
+  "result": { "check_id": "A4.4-TEST-INVENTORY", "status": "PASS", "expected": "фактический состав тестовых контуров инвентаризирован; метод подсчёта и ограничения указаны", "actual": "108 тестовых файлов + 13 e2e инвентаризированы по категориям; запуск тестов, требующих БД/изменения состояния, не производился; подсчёт объявленных тестов не выполнялся (парсер не запускался) — ограничение метода", "evidence": ["08-test-inventory.json", "06-architecture-inventory.json"], "limitation": "количество файлов != количество тестов; runtime-покрытие не проверялось (PHASE B/C)", "next_action": "STEP A5" }
+}

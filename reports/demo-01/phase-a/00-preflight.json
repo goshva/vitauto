@@ -1,0 +1,82 @@
+{
+  "artifact_id": "00-preflight",
+  "task": "DEMO-01-A",
+  "phase": "PHASE A",
+  "step": "A0",
+  "generated_at": "2026-12-11T18:31:00+03:00",
+  "preflight": {
+    "working_directory": "C:\\Bases1C\\vitauto",
+    "git_repository_root": "C:/Bases1C/vitauto",
+    "git_toplevel_verified_by": "git rev-parse --show-toplevel",
+    "repository_matches_project": true,
+    "project_name": "vitauto-proto",
+    "origin_url": "https://github.com/goshva/vitauto.git",
+    "required_dirs_present": {
+      "src": true,
+      "src/domain": true,
+      "src/views": true,
+      "db": true,
+      "db/migrations": true,
+      "db/seed": true,
+      "db/seed-arm": true,
+      "spec/canon": true,
+      "tests": true,
+      "e2e": true,
+      "scripts": true,
+      "tools": true,
+      "public": true,
+      "docs": true,
+      "reports": true
+    },
+    "nested_git_repositories": "none detected (only top-level .git)",
+    "multiple_project_copies_detected": [
+      "C:\\Bases1C\\vitauto (проверяемая копия, git root)",
+      "C:\\Bases1C\\vitauto-acceptance",
+      "C:\\Bases1C\\vitauto-acceptance-02",
+      "C:\\Bases1C\\vitauto-standalone (отдельный git-репозиторий, HEAD 65967d0bc09a1c306336b858756d0ebdbb62e0df, ветка main)",
+      "C:\\Bases1C\\vitauto-ui02-backup-6c20c1e0-9e5c-46a4-8f2f-db1b1a8b1215",
+      "C:\\Bases1C\\vitauto1c (отдельный git-репозиторий, HEAD 842b1883e605590851bc3ab36116ab6947dbc7f0)",
+      "C:\\Bases1C\\_backup_before_cleanup"
+    ],
+    "phase_0_report": {
+      "path": "reports/demo-01/00-rapid-assessment.md",
+      "exists": false,
+      "status": "PHASE_0_NOT_EXECUTED",
+      "note": "Отчёт экспресс-диагностики PHASE 0 не обнаружен. PHASE A продолжена read-only диагностикой; инфраструктура НЕ объявлена проверенной."
+    },
+    "initial_state_fixed_before_reports": {
+      "head_sha_full": "1ed561c6eff2a9dfdb0ed0c369764fa4a00e9c64",
+      "head_sha_short": "1ed561c",
+      "head_commit_subject": "Automated commit: 2026-12-11 10:02:50",
+      "head_commit_author": "Your Name <you@example.com>",
+      "head_commit_date": "2026-12-11T10:02:50+03:00",
+      "branch": "task/10-19-ui02-r4",
+      "upstream": "origin/task/10-19-ui02-r4",
+      "detached_head": false,
+      "working_tree_state": "NOT_CLEAN",
+      "untracked_count_at_start": 0
+    },
+    "protected_files_fingerprint": {
+      "method": "SHA-256 merkle over sorted 'path|sha256' lines of recursive files in src/, db/, spec/canon/, tests/, e2e/ + top-level protected files",
+      "protected_dirs_merkle_sha256": "630898EA51E87806A6B3B6E4CB835752E25A15C17A6343CB955B43513914D3CD",
+      "protected_file_count": 428,
+      "top_level_hashes": {
+        "package.json": "20D4463A161703182924B5ED4D871FA74135EB54A1F13323D33220BBEB655778",
+        "bun.lock": "D6486B8A419BEE8C4366AEE40D922FD3126EAA02B7C16A15C297ED5BE8DC98DB",
+        ".bun-version": "D313463CD570E018205834E09DF54B82EE74F424E1FB8B438A7EBF8855EBBA25",
+        "drizzle.config.ts": "5DDAA6B09A6C94D1F579E4D306E44CA91304AE47430EA265B28BB529E178E7CA",
+        "tsconfig.json": "F6EEA084CC8C5625F116A295C1FF372E863B51247CC8AC184D4DE30D10EEE4BD",
+        "playwright.config.ts": "6482E281D4F01F71BA60D2EF5EB0CE1A664F13D7458E3703849BD351CD369EBC"
+      }
+    },
+    "result": {
+      "check_id": "A0-PREFLIGHT",
+      "expected": "каталог идентифицирован, исходное состояние зафиксировано до создания отчётов",
+      "actual": "git toplevel = C:/Bases1C/vitauto совпадает с рабочим каталогом; HEAD/ветка/рабочее дерево/контрольные суммы защищённых файлов зафиксированы до записи артефактов",
+      "status": "PASS",
+      "evidence": ["00-preflight.json (данный файл)", "git rev-parse --show-toplevel", "git rev-parse HEAD", "git branch --show-current", "git status --porcelain=v1", "merkle 630898EA…"],
+      "limitation": "PHASE 0 не выполнялся — экспресс-диагностика отсутствует; часть подтверждений (удалённый GitHub, runtime БД) недоступна по окружению, а не по методу",
+      "next_action": "перейти к STEP A1"
+    }
+  }
+}

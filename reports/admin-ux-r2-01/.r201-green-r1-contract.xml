@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="bun test" tests="4" assertions="0" failures="0" skipped="4" time="0.1111002">
-  <testsuite name="tests\integration\r1-selection-isolation.test.ts" file="tests\integration\r1-selection-isolation.test.ts" tests="4" assertions="0" failures="0" skipped="4" time="0.1048681" hostname="">
+<testsuites name="bun test" tests="4" assertions="0" failures="0" skipped="4" time="0.1119371">
+  <testsuite name="tests\integration\r1-selection-isolation.test.ts" file="tests\integration\r1-selection-isolation.test.ts" tests="4" assertions="0" failures="0" skipped="4" time="0.1056682" hostname="">
     <testsuite name="R1/E2/E3 изоляция выбора (BLOCKED_ENV — PostgreSQL недоступен; см. 02-test-classification.json)" file="tests\integration\r1-selection-isolation.test.ts" line="58" tests="4" assertions="0" failures="0" skipped="4" time="0" hostname="">
       <testcase name="два разных actor_id видят каждый свою отметку; временный выбор не пишет line_mark" classname="R1/E2/E3 изоляция выбора (BLOCKED_ENV — PostgreSQL недоступен; см. 02-test-classification.json)" time="0" file="tests\integration\r1-selection-isolation.test.ts" line="59" assertions="0">
         <skipped />
