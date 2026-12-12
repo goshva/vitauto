@@ -835,3 +835,7 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 .supply-scroll ul { padding-left: 18px; }
 .supply-scroll li { margin: 6px 0; }
 .content:has(.supply-queue) { min-width: 0; }
+.grid-scroll .edit-grid-value { border: 0; padding: 2px 4px; background: transparent; color: inherit; font: inherit; min-height: 28px; text-align: left; }
+.grid-scroll .edit-grid-value:hover { color: var(--accent); background: var(--accent-2); }
+.inline-line-editor { display: grid; grid-template-columns: auto auto; gap: 4px; min-width: 13rem; }
+.inline-line-editor :is(input,textarea,[role=status]) { grid-column: 1 / -1; }

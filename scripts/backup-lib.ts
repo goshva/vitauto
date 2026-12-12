@@ -24,14 +24,14 @@ export const PG_BIN = process.env.PG_BIN ?? 'C:\\Program Files\\PostgreSQL 1C\\1
  *  (PGUSER/PGPASSWORD/PGHOST/PGPORT) — тоже явно заданная, без угадывания. Молчаливого фолбэка на
  *  прототипный кластер 5434 больше НЕТ (его и нет в контуре приёмки: [job:backup] падал именно так —
  *  строка собиралась в мёртвый 5434 при пустом env). */
-export function dbUrl(name = 'vitauto_proto'): string {
+export function dbUrl(name?: string): string {
   const envUrl = process.env.DATABASE_URL;
   if (envUrl) {
-    try { const u = new URL(envUrl); u.pathname = `/${name}`; return u.toString(); }
-    catch { throw new Error('backup: DATABASE_URL задан, но не является URL: ' + envUrl.slice(0, 64)); }
+    try { const u = new URL(envUrl); if (name) u.pathname = `/${name}`; return u.toString(); }
+    catch { throw new Error('backup: DATABASE_URL задан, но не является URL'); }
   }
   if (process.env.PGUSER && process.env.PGPASSWORD) {
-    return `postgres://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST ?? '127.0.0.1'}:${process.env.PGPORT ?? '5432'}/${name}`;
+    return `postgres://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST ?? '127.0.0.1'}:${process.env.PGPORT ?? '5432'}/${name ?? process.env.PGDATABASE ?? 'vitauto_proto'}`;
   }
   throw new Error('backup: DATABASE_URL/PG-учётка не заданы (прототипный кластер 127.0.0.1:5434 в этом контуре недоступен; '
     + 'кластер приёмки 127.0.0.1:55432 задаёт владелец одной переменной окружения процесса; пароль в код/чат не попадает)');
@@ -62,29 +62,21 @@ export function snapshot(url: string, env: NodeJS.ProcessEnv): TableFingerprint[
   const names = execFileSync(`${PG_BIN}\\psql.exe`, [url, '-Atc', sql], { encoding: 'utf8', env })
     .split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== '');
 
-  const out: TableFingerprint[] = [];
-  for (const table of names) {
-    // Имя таблицы подставляется текстом, поэтому берём его ТОЛЬКО из системного
-    // каталога: значения из аргументов сюда не попадают.
-    //
-    // В ЗАПРОСЕАПРОСЕ НЕТ НИ ОДНОГО НЕ-ASCII СИМВОЛА — и это не стилистика. Кириллица в
-    // аргументе командной строки Windows перекодируется в CP866, и psql получает байты
-    // там, где ждёт UTF-8: `invalid byte sequence`. Первая версия писала
-    // `coalesce(..., 'пусто')` и падала ровно на этом — нарушив правило, которое я сам
-    // записал в `docs/tooling.md` часом раньше. Для пустой таблицы — пустая строка.
-    const row = execFileSync(
-      `${PG_BIN}\\psql.exe`,
-      [url, '-Atc',
-        `select count(*)::text || '|' ||
-                md5(coalesce(string_agg(x.line, chr(10) order by x.line), ''))
-           from (select t::text as line from "${table}" t) x`],
-      { encoding: 'utf8', env },
-    ).trim();
-
-    const [rows, checksum] = row.split('|');
-    out.push({ table, rows: Number(rows), checksum: checksum ?? '' });
-  }
-  return out;
+  if (!names.length) return [];
+  // One statement gives every table the same PostgreSQL snapshot.
+  const statements = names.map((table, index) => {
+    const identifier = '"' + table.replace(/"/g, '""') + '"';
+    return `select ${index} as n, count(*) as rows,
+                   md5(coalesce(string_agg(t::text, chr(10) order by t::text), '')) as checksum
+              from public.${identifier} t`;
+  });
+  const result = execFileSync(`${PG_BIN}\\psql.exe`, [url, '-XAt', '-v', 'ON_ERROR_STOP=1'], {
+    env, encoding: 'utf8', input: statements.join(' union all ') + ' order by n;',
+  });
+  return result.trim().split(/\r?\n/).map(line => {
+    const [index, rows, checksum] = line.split('|');
+    return { table: names[Number(index)]!, rows: Number(rows), checksum: checksum! };
+  });
 }
 
 /** Итог по таблицам: одна строка для сравнения и для описи. */

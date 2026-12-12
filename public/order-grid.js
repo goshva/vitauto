@@ -92,3 +92,47 @@ document.addEventListener('change', event => {
   else hiddenColumns.add(control.value);
   saveColumnSettings();
 });
+document.addEventListener('click', event => {
+  const trigger = event.target.closest('.edit-grid-value');
+  if (!trigger) return;
+  const existing = document.querySelector('.inline-line-editor');
+  if (existing) { existing.elements.value.focus(); return; }
+  const form = document.createElement('form');
+  form.className = 'inline-line-editor';
+  const input = document.createElement(trigger.dataset.editor === 'textarea' ? 'textarea' : 'input');
+  if (trigger.dataset.editor === 'number') { input.type = 'number'; input.step = 'any'; }
+  input.name = 'value';
+  input.value = trigger.dataset.value;
+  input.setAttribute('aria-label', trigger.getAttribute('aria-label'));
+  const save = document.createElement('button');
+  save.textContent = 'Сохранить';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.textContent = 'Отмена';
+  const message = document.createElement('span');
+  message.setAttribute('role','status');
+  trigger.hidden = true;
+  trigger.after(form);
+  form.append(input,save,cancel,message);
+  input.focus();
+  input.select();
+  function close() { form.remove(); trigger.hidden = false; trigger.focus(); }
+  cancel.onclick = close;
+  input.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (save.disabled) return;
+    save.disabled = cancel.disabled = input.disabled = true;
+    try {
+      const id = trigger.closest('td').dataset.rowId;
+      const response = await fetch('/lines/'+encodeURIComponent(id), {
+        method:'PATCH', headers:{'Content-Type':'application/json','If-Match':trigger.dataset.version},
+        body:JSON.stringify({field:trigger.dataset.field,value:input.value || null}),
+      });
+      if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить.');
+      document.querySelector('#lines-filter').requestSubmit();
+      close();
+    } catch (error) { message.textContent = error.message; }
+    finally { save.disabled = cancel.disabled = input.disabled = false; }
+  };
+});

@@ -1,3 +1,4 @@
+import { canonTableHtml } from '../../src/views/canon-lines.ts';
 import { test, expect } from 'bun:test';
 import { CANON_COLUMNS, VERIFY_REGISTRY } from '../../src/domain/canon-columns.ts';
 import { salePriceFromRrc, goodsSaleSum, serviceSaleSum, markupPercent } from '../../src/domain/decimal.ts';
@@ -78,4 +79,15 @@ test('SV-C01/C1 серверная граница stripRestrictedRow: storekeepe
   expect(Object.keys(stripRestrictedRow(row, 'mechanic')).sort()).toEqual(['nomenclature', 'sale_price'].sort());
   expect(Object.keys(stripRestrictedRow(row, 'admin')).sort()).toEqual(['cost_price', 'cost_sum', 'nomenclature', 'sale_price'].sort());
   expect(Object.keys(stripRestrictedRow(row, 'manager')).sort()).toEqual(['cost_price', 'cost_sum', 'nomenclature', 'sale_price'].sort());
+});
+test('Цена предложения скрыта в HTML и JSON для механика и кладовщика', () => {
+  const offer = {id:'offer', supplier:'Поставщик', days:3, price:'816.43'};
+  const row = {id:'line', offers:[offer]};
+  for (const role of ['storekeeper','mechanic','admin','manager']) {
+    const visible = role === 'admin' || role === 'manager';
+    const html = canonTableHtml([row], {role,view:'sales',statuses:[]});
+    expect(html).toContain(offer.supplier);
+    expect(html.includes(offer.price)).toBe(visible);
+    expect(JSON.stringify(stripRestrictedRow(row, role)).includes(offer.price)).toBe(visible);
+  }
 });
