@@ -1,3 +1,4 @@
+import { displayValue } from './cell-value.ts';
 import { daysLabel, type SupplyOffer } from './lines.ts';
 // GATE H — рендерер канонической таблицы 58 (OD-ARM-01/05/06/08, H.1-H.6).
 // Заголовки/порядок/группы данных — из spec/canon/columns.json. Служебная кнопка карточки не входит в реестр полей.
@@ -83,7 +84,8 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
       }
       if (cell.id === 'delivery_term' && Array.isArray(line.row.offers) && line.row.offers.length)
         return offerCellHtml(line.id, line.row.offers, line.row.chosenOffer);
-      if (cell.sourceStatus === 'DEMO') return `<td data-column-id="${cell.id}"><small class="demo-label">Демо</small> ${esc(cell.value)}</td>`;
+      const display = displayValue(cell.id, cell.value);
+      if (cell.sourceStatus === 'DEMO') return `<td data-column-id="${cell.id}"><small class="demo-label">Демо</small> ${esc(display)}</td>`;
       if (cell.id === 'delivery_term') return offerCellHtml(line.id, [], null);
       if (cell.id === 'code_aa' && r.analogCode) return `<td data-column-id="code_aa">Внутренний: ${esc(cell.value)}<br>Код аналога: ${esc(r.analogCode)}</td>`;
       // E6: контекст политики по ФАКТИЧЕСКОЙ строке (реальный статус/автор/подписан оригинал/
@@ -97,7 +99,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
         operation: cell.state === 'VALUE' ? 'direct_edit' : 'read' });
       // H.6: диагностические атрибуты БЕЗ закрытых значений (RESTRICTED не отдаёт value ни в текст, ни в атрибут)
       const dataVal = pol.state === 'VISIBLE_EDITABLE' ? ` data-cell-policy="${pol.state}"` : '';
-      const content = cell.state === 'RESTRICTED_VALUE' ? '<span class="restricted">закрыто</span>' : cell.state === 'SOURCE_NOT_IMPLEMENTED' ? '<span class="unavailable">источник не подключён</span>' : cell.state === 'SOURCE_UNAVAILABLE' ? '<span class="unavailable">недоступно</span>' : cell.state === 'NULL_VALUE' ? '<span class="empty">—</span>' : cell.state === 'ZERO_VALUE' ? String(cell.value) : esc(cell.value);
+      const content = cell.state === 'RESTRICTED_VALUE' ? '<span class="restricted">закрыто</span>' : cell.state === 'SOURCE_NOT_IMPLEMENTED' ? '<span class="unavailable">источник не подключён</span>' : cell.state === 'SOURCE_UNAVAILABLE' ? '<span class="unavailable">недоступно</span>' : cell.state === 'NULL_VALUE' ? '<span class="empty">—</span>' : cell.state === 'ZERO_VALUE' ? String(cell.value) : esc(display);
       const field = manualLineField(cell.id,r,opts.role,opts.actorId ?? null);
       const editor = field ? `<button type="button" class="edit-grid-value" data-field="${field}" data-version="${esc(r.version)}"
         data-editor="${esc(cell.editor)}" data-value="${esc(cell.value)}" aria-label="Изменить: ${esc(cell.title)}">${content}</button>` : content;

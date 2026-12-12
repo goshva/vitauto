@@ -6,6 +6,7 @@ import { manualLineField } from './domain/manual-line-fields.ts';
 import { projectCanonLine } from './domain/canon-projection.ts';
 import { LIST_SQL } from './lines-query.ts';
 import { actorOfId } from './selection.ts';
+import { displayValue } from './views/cell-value.ts';
 
 export const lineCard = new Hono();
 lineCard.get('/ui/lines/:id/card', async c => {
@@ -32,10 +33,12 @@ lineCard.get('/ui/lines/:id/card', async c => {
         and coalesce(n.name, f.fact_name, n.article, f.fact_article) is not null
       order by name, article, l.id`, [id.data]);
   const cells = projectCanonLine(row,role).cells.map(cell => {
+    const field = manualLineField(cell.id,row,role,actor);
     const value = cell.id === 'code_aa' && row.analogCode
-      ? `Внутренний: ${cell.value} · Код аналога: ${row.analogCode}` : cell.value;
+      ? `Внутренний: ${cell.value} · Код аналога: ${row.analogCode}`
+      : field ? cell.value : displayValue(cell.id, cell.value);
     return { title:cell.title, value, state:cell.state, demo:cell.sourceStatus === 'DEMO',
-      field:manualLineField(cell.id,row,role,actor), editor:cell.editor };
+      field, editor:cell.editor };
   });
   return c.json({id:id.data,number:row.internalOrderNumber ?? row.clientOrderNumber,
     process:row.processId,step:row.processStep,version:row.version,cells,parts});
