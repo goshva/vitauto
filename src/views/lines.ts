@@ -16,6 +16,7 @@ export interface Row {
   order: string | null;
   status: string;
   marked: boolean;
+  actorMarked?: boolean;
   nomenclature: string | null;
   factName: string | null;
   nomenclatureArticle: string | null;

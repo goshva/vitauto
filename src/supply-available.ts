@@ -4,6 +4,7 @@ import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { guard, userIdOf } from './auth.ts';
 import { reserveAvailable } from './reserve.ts';
+import { uuid } from './domain/uuid.ts';
 
 // «ЗАРЕЗЕРВИРОВАТЬ ДОСТУПНОЕ» (ФТ v11, находка D2).
 //
@@ -19,7 +20,7 @@ const api = createApi();
 
 const body = z.object({
   /** Ограничить обработку одной строкой (кнопка в строке, а не в панели действий). */
-  lineId: z.string().uuid().optional(),
+  lineId: uuid.optional(),
 });
 
 const route = createRoute({

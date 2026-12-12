@@ -8,6 +8,9 @@ import { SHIPMENT_STATES } from './domain/shipment-state.ts';
 import { SUPPLIER_ORDER_STATES } from './domain/supplier-order-state.ts';
 import { WORK_ORDER_STATES } from './domain/work-order-state.ts';
 import { sessionHeaders } from './internal-call.ts';
+import { roleOf } from './auth.ts';
+import { uuid } from './domain/uuid.ts';
+import { editablePrintPage } from './document-print.ts';
 
 // Экраны документов: возвраты, отгрузки, заказы поставщику, заказ-наряды.
 //
@@ -65,10 +68,10 @@ export const documentsUi = new Hono();
 const kindOf = (key: string): DocKind | undefined => KINDS.find((k) => k.key === key);
 
 /** Список документов вида: строки таблицы с заголовком состояния. */
-async function loadDocs(kind: DocKind): Promise<DocumentRow[]> {
+async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow[]> {
   const r = await pool.query<{ id: string; number: string | null; date: Date; status: string }>(
     `select id, number, date, status from ${kind.table} where deleted_at is null
-      order by date desc, number limit 200`,
+      and ($1::uuid is null or id=$1) order by date desc, number limit 200`,[documentId ?? null],
   );
   return r.rows.map((x) => ({
     id: x.id,
@@ -83,7 +86,7 @@ async function loadDocs(kind: DocKind): Promise<DocumentRow[]> {
   }));
 }
 
-function page(kind: DocKind, rows: DocumentRow[]): string {
+function page(kind: DocKind, rows: DocumentRow[], role: string): string {
   const tabs = KINDS.map(
     (k) => `<a href="/documents/${k.key}" data-testid="tab-${k.key}"
       class="${k.key === kind.key ? 'tab-active' : ''}">${k.title}</a>`,
@@ -107,10 +110,18 @@ function page(kind: DocKind, rows: DocumentRow[]): string {
       : ''}
     ${rows.length === 0
       ? `<p data-testid="documents-empty">Документов «${kind.title}» пока нет</p>`
-      : documentsTable(kind.key, rows)}`,
+      : documentsTable(kind.key, rows, role === 'admin')}`,
   });
 }
 
+documentsUi.get('/documents', c => c.redirect('/documents/returns'));
+documentsUi.get('/documents/:kind/:id/print', async c => {
+  if (roleOf(c) !== 'admin') return c.text('Редактирование печатной копии доступно администратору.', 403);
+  const id = uuid.safeParse(c.req.param('id'));
+  if (!id.success) return c.notFound();
+  const html = await editablePrintPage(c.req.param('kind'), id.data);
+  return html ? c.html(html) : c.notFound();
+});
 documentsUi.get('/documents/:kind', async (c) => {
   const kind = kindOf(c.req.param('kind'));
   if (!kind) {
@@ -124,7 +135,9 @@ documentsUi.get('/documents/:kind', async (c) => {
       404,
     );
   }
-  return c.html(page(kind, await loadDocs(kind)));
+  const documentId = c.req.query('document');
+  if (documentId && !uuid.safeParse(documentId).success) return c.notFound();
+  return c.html(page(kind, await loadDocs(kind,documentId), roleOf(c)));
 });
 
 /**
@@ -146,7 +159,7 @@ documentsUi.post('/ui/documents/:kind/:id/:to', async (c) => {
   });
 
   const rows = await loadDocs(kind);
-  const html = page(kind, rows);
+  const html = page(kind, rows, roleOf(c));
 
   // Причина отказа показывается над таблицей, а не проглатывается: оператор
   // должен видеть, почему кнопка не сработала.

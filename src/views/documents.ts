@@ -17,7 +17,7 @@ export interface DocumentRow {
   next: { to: string; title: string }[];
 }
 
-function row(kind: string, doc: DocumentRow): string {
+function row(kind: string, doc: DocumentRow, canEditPrint: boolean): string {
   const buttons = doc.next
     .map(
       (n) => `<button type="button" data-testid="doc-action-${esc(doc.id)}-${esc(n.to)}"
@@ -26,16 +26,18 @@ function row(kind: string, doc: DocumentRow): string {
     )
     .join('\n        ');
 
-  return `<tr data-testid="doc-${esc(doc.id)}" data-status="${esc(doc.status)}">
+  return `<tr id="doc-${esc(doc.id)}" data-testid="doc-${esc(doc.id)}" data-status="${esc(doc.status)}">
   <td class="c-code">${esc(doc.number ?? '—')}</td>
   <td class="c-num">${esc(doc.date)}</td>
   <td data-testid="doc-status-${esc(doc.id)}" class="c-status">
     <span class="s-${esc(doc.status)}">${esc(doc.statusTitle)}</span></td>
-  <td class="doc-actions">${buttons || '<span class="empty">—</span>'}</td>
+  <td class="doc-actions">${buttons}${canEditPrint
+    ? ` <a href="/documents/${esc(kind)}/${esc(doc.id)}/print">Редактировать перед печатью</a>`
+    : buttons ? '' : '<span class="empty">—</span>'}</td>
 </tr>`;
 }
 
-export function documentsTable(kind: string, rows: DocumentRow[]): string {
+export function documentsTable(kind: string, rows: DocumentRow[], canEditPrint = false): string {
   return `<table class="docs" data-testid="documents-table" data-kind="${esc(kind)}">
   <thead>
     <tr>
@@ -46,7 +48,7 @@ export function documentsTable(kind: string, rows: DocumentRow[]): string {
     </tr>
   </thead>
   <tbody>
-${rows.map((d) => row(kind, d)).join('\n')}
+${rows.map((d) => row(kind, d, canEditPrint)).join('\n')}
   </tbody>
 </table>`;
 }

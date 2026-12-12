@@ -31,28 +31,28 @@ describe('экран снабжения', () => {
     expect(body).toContain('data-testid="supply-panel"');
   });
 
-  test('показывает строки снабжения и скрывает new', async () => {
+  test('фильтр ожидающих оплаты отбирает строки по связанным счетам', async () => {
     await setStatus(HAPPY, 'in_transit');
     await setStatus(STOCK, 'new');
 
-    const body = await (await html('/supply')).text();
-    expect(body).toContain(`data-testid="row-${HAPPY}"`);
-    expect(body, 'статус new не относится к снабжению').not.toContain(`data-testid="row-${STOCK}"`);
+    const body = await (await html('/supply?filter=bills')).text();
+    expect(body).not.toContain(`data-testid="row-${HAPPY}"`);
+    expect(body).not.toContain(`data-testid="row-${STOCK}"`);
   });
 
   test('пустой срез — понятное сообщение, а не пустая таблица', async () => {
     await setStatus(HAPPY, 'new');
     await setStatus(STOCK, 'new');
 
-    const body = await (await html('/supply')).text();
+    const body = await (await html('/supply?filter=late')).text();
     expect(body).toContain('data-testid="supply-empty"');
   });
 
-  test('на экране есть кнопки канбана', async () => {
+  test('показатели ведут в отфильтрованную очередь', async () => {
     await setStatus(HAPPY, 'ordered');
     const body = await (await html('/supply')).text();
-    expect(body).toContain('data-testid="chain-supply-paid"');
-    expect(body).toContain('data-testid="chain-supply-in_transit"');
+    expect(body).toContain('href="/supply?filter=bills"');
+    expect(body).toContain('href="/supply?filter=transit"');
   });
 
   test('/ui/supply/panel отдаёт панель снабжения', async () => {

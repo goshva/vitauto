@@ -21,6 +21,7 @@
     "db:seed": "bun run db/seed.ts",
     "db:seed:full-grid": "bun run db/seed-full-grid.ts",
     "db:seed:invoices": "bun run db/seed-invoices.ts",
+    "db:seed:returns": "bun run db/seed-returns.ts",
     "db:seed:customers": "bun run db/seed-moscow-customers.ts",
     "db:seed:parts": "bun run db/seed-parts.ts",
     "db:seed:purchase-repair": "bun run db/seed-purchase-repair.ts",

@@ -22,6 +22,7 @@ export const transitions = createApi();
 
 const TransitionBody = z.object({
   to: z.string().min(1),
+  lineId: uuid.optional(),
 });
 
 const transitionRoute = createRoute({
@@ -40,7 +41,7 @@ const transitionRoute = createRoute({
 });
 
 transitions.openapi(transitionRoute, async (c) => {
-  const { to } = c.req.valid('json');
+  const { to, lineId } = c.req.valid('json');
 
   if (!STATUSES.includes(to as (typeof STATUSES)[number])) {
     return problemResponse(c, new Problem(400, 'bad_request',
@@ -64,11 +65,11 @@ transitions.openapi(transitionRoute, async (c) => {
               coalesce(f.fact_name, l.id::text) as name, l.customer_order_id,
               l.nomenclature_id, l.quantity::text as quantity
          from line l
-         join line_mark m on m.id = l.id and m.marked
          left join line_fact f on f.id = l.id
-        where not l.deleted
+        where not l.deleted and (case when $1::uuid is null then exists
+          (select 1 from line_mark m where m.id=l.id and m.marked) else l.id=$1 end)
         order by l.order_date, l.id
-        for update of l`,
+        for update of l`, [lineId ?? null],
     );
 
     if (marked.rowCount === 0) {
@@ -105,7 +106,7 @@ transitions.openapi(transitionRoute, async (c) => {
         reservedQty += r.reservedQty;
         await record(c, { entity: 'line', entityId: line.id, action: 'transition',
           field: 'status', oldValue: line.status, newValue: to }, client);
-        await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
+        if (!lineId) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
         await notifyStatus(line.id, to, line.customer_order_id, client, roleOf(c));
         processed++;
         continue;
@@ -133,7 +134,7 @@ transitions.openapi(transitionRoute, async (c) => {
         entity: 'line', entityId: line.id, action: 'transition',
         field: 'status', oldValue: line.status, newValue: to,
       }, client);
-      await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
+      if (!lineId) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
       // Уведомление АРМ (ФТ v2 п. 17): роль-адресат берётся из карты процессов.
       await notifyStatus(line.id, to, line.customer_order_id, client);
       processed++;

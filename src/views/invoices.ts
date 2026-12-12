@@ -38,7 +38,7 @@ function row(inv: InvoiceRow): string {
         hx-target="#invoices-panel" hx-swap="outerHTML">${esc(next.title)}</button>`
     : '<span class="empty">Оплачен</span>';
 
-  return `<tr data-testid="invoice-${esc(inv.id)}" data-status="${esc(inv.status)}">
+  return `<tr id="invoice-${esc(inv.id)}" data-testid="invoice-${esc(inv.id)}" data-status="${esc(inv.status)}">
   <td class="c-code">${esc(inv.number ?? '—')}</td>
   <td class="c-num">${esc(inv.date)}</td>
   <td>${esc(KIND_TITLES[inv.kind] ?? inv.kind)}</td>

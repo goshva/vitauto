@@ -6,6 +6,7 @@ import { stepAt } from '../src/domain/step-move.ts';
 import { customerForOrder, seedMoscowCustomers } from './seed-moscow-customers.ts';
 import { partForOrder, seedParts } from './seed-parts.ts';
 import { seedInvoices } from './seed-invoices.ts';
+import { seedReturns } from './seed-returns.ts';
 
 // Новое пространство идентификаторов. Повторный запуск сохраняет ручные изменения.
 const id = (key: string) => createHash('md5').update('vitauto-full-grid-v1/' + key).digest('hex')
@@ -89,6 +90,7 @@ try {
     count++;
   }
   await seedInvoices(db);
+  await seedReturns(db);
   await db.query('commit');
   console.log(`Проверочные строки ПОЛН-: ${count}. Процессы: ${PROCESSES.length}.`);
 } catch (error) {
