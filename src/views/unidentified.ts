@@ -25,10 +25,7 @@ export interface Option {
   title: string;
 }
 
-function row(r: UnidentifiedRow, nomenclatures: Option[], zones: Option[]): string {
-  const options = nomenclatures
-    .map((o) => `<option value="${esc(o.id)}">${esc(o.title)}</option>`)
-    .join('\n        ');
+function row(r: UnidentifiedRow, zones: Option[]): string {
   const zoneOptions = zones
     .map((o) => `<option value="${esc(o.id)}">${esc(o.title)}</option>`)
     .join('\n        ');
@@ -43,8 +40,10 @@ function row(r: UnidentifiedRow, nomenclatures: Option[], zones: Option[]): stri
   <td>
     <form class="bind" hx-post="/ui/unidentified/bind" hx-target="#unidentified-panel" hx-swap="outerHTML">
       <input type="hidden" name="lineId" value="${esc(r.id)}">
-      <select name="nomenclatureId" data-testid="bind-nomenclature-${esc(r.id)}">
-        ${options}
+      <input type="search" class="part-search" aria-label="Поиск по артикулу или названию"
+             placeholder="Артикул или название" maxlength="200" autocomplete="off">
+      <select name="nomenclatureId" required aria-label="Деталь из каталога" data-testid="bind-nomenclature-${esc(r.id)}">
+        <option value="">Введите запрос</option>
       </select>
       <select name="zoneId" title="Куда положить после опознания">
         <option value="">оставить где лежит</option>
@@ -58,7 +57,6 @@ function row(r: UnidentifiedRow, nomenclatures: Option[], zones: Option[]): stri
 
 export function unidentifiedTable(
   rows: UnidentifiedRow[],
-  nomenclatures: Option[],
   zones: Option[],
 ): string {
   if (rows.length === 0) {
@@ -72,7 +70,7 @@ export function unidentifiedTable(
     <th>Ячейка</th><th>Машина</th><th>Комментарий</th><th>Опознать</th>
   </tr></thead>
   <tbody>
-${rows.map((r) => row(r, nomenclatures, zones)).join('\n')}
+${rows.map((r) => row(r, zones)).join('\n')}
   </tbody>
 </table>`;
 }

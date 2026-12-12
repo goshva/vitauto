@@ -274,6 +274,20 @@
       "when": 1796072800000,
       "tag": "0038_step_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796159200000,
+      "tag": "0039_demo_line_examples",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796245600000,
+      "tag": "0040_nomenclature_analog_code",
+      "breakpoints": true
     }
   ]
 }

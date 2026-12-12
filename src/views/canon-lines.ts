@@ -1,5 +1,5 @@
 // GATE H — рендерер канонической таблицы 58 (OD-ARM-01/05/06/08, H.1-H.6).
-// Заголовки/порядок/группы — из реестра (spec/canon/columns.json). Никаких 59 колонок: «Поставка» живёт ВНУТРИ ячейки delivery_term (offer-select).
+// Заголовки/порядок/группы данных — из spec/canon/columns.json. Служебная кнопка карточки не входит в реестр полей.
 // Рендерер не содержит бизнес-логики: только проекция (canon-projection) + политика (cell-policy) + атрибуты диагностики (H.6, без значений в атрибутах).
 import { CANON_COLUMNS } from '../domain/canon-columns.ts';
 import { projectCanonLine } from '../domain/canon-projection.ts';
@@ -30,7 +30,7 @@ const markCellHtml = (lineId: string, marked: boolean): string => {
   return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc(lineId)}">
     <input type="checkbox" class="row-mark" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
       hx-post="/ui/lines/${esc(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
-      hx-trigger="change" hx-vals='{"selected":"${marked ? 'false' : 'true'}"}' hx-disabled-elt=".row-mark" role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
+      hx-trigger="change" hx-vals='{"selected":"${marked ? 'false' : 'true'}"}' hx-disabled-elt=".row-mark, .page-mark" role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
   </td>`;
 };
 
@@ -49,17 +49,37 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     else bands.push({ group: column.group, span: 1 });
   }
   const groupHead = bands.map(({ group, span }) =>
-    `<th class="c-group" colspan="${span}">${esc(titles[group] ?? group)}</th>`).join('');
-  const choices = CANON_COLUMNS.map(c =>
-    `<option value="${esc(c.id)}">${c.order}. ${esc(c.title)}</option>`).join('');
-  const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${esc(c.title)}</th>`).join('\n      ');
+    `<th class="c-group" colspan="${span + (group === 'system' ? 1 : 0)}">${esc(titles[group] ?? group)}</th>`).join('');
+  const columnTitle = (c: typeof CANON_COLUMNS[number]) => c.id === 'doc_signed_original' ? 'Подпись' : c.title;
+  const choice = (id: string, label: string) =>
+    `<label><input type="checkbox" value="${esc(id)}" checked> ${esc(label)}</label>`;
+  const choices = CANON_COLUMNS.map(c => c.id === 'cell_select'
+    ? choice(c.id, 'Выбор строк') + choice('line_card', 'Карточка')
+    : choice(c.id, columnTitle(c))).join('');
+  const selectedCount = rows.filter(row => row.actorMarked === true).length;
+  const allSelected = rows.length > 0 && selectedCount === rows.length;
+  const title = allSelected ? 'Снять выбор со всех строк на экране' : 'Выбрать все строки на экране';
+  const pageMark = `<input type="checkbox" class="page-mark" aria-label="${title}" title="${title}"
+    ${allSelected ? 'checked' : ''} ${rows.length ? '' : 'disabled'} ${selectedCount && !allSelected ? 'data-mixed' : ''}
+    hx-post="/ui/lines/select-page" hx-trigger="change" hx-include="#lines-filter"
+    hx-vals='${esc(JSON.stringify({ ids: rows.map(row => row.id).join(','), selected: String(!allSelected) }))}'
+    hx-disabled-elt=".row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">`;
+  const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id === 'cell_select' ? '<th scope="col">Карточка</th>' : ''}`).join('\n      ');
   const tbody = rows.map((r) => {
     const line = projectCanonLine(r, opts.role);
     const markedCell = line.cells.find((c) => c.id === 'cell_select');
     const isMarked = markedCell ? markedCell.value === true : false;
     const tds = line.cells.map((cell) => {
-      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked);
+      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked) +
+        `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button></td>`;
+      if (cell.id === 'doc_signed_original') {
+        const signed = cell.value === true;
+        const label = signed ? 'Подписано' : 'Не подписано';
+        return `<td data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}" title="${label}"><input type="checkbox" disabled${signed ? ' checked' : ''} aria-label="${label}"></td>`;
+      }
+      if (cell.sourceStatus === 'DEMO') return `<td data-column-id="${cell.id}"><small class="demo-label">Демо</small> ${esc(cell.value)}</td>`;
       if (cell.id === 'delivery_term') return offerCellHtml(line.id, (r as any).offers ?? null);
+      if (cell.id === 'code_aa' && r.analogCode) return `<td data-column-id="code_aa">Внутренний: ${esc(cell.value)}<br>Код аналога: ${esc(r.analogCode)}</td>`;
       // E6: контекст политики по ФАКТИЧЕСКОЙ строке (реальный статус/автор/подписан оригинал/
       // закрыта/зарегистрирована) и действующее лицо из запроса. Не фабрикованные ''/null/false:
       // иначе границы закрытой строки/зарегистрированного документа не применялись на рендере.
@@ -79,7 +99,13 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   }).join('\n    ');
   return `<section class="order-grid" aria-label="Реестр строк">
   <div class="grid-tools"><strong>Строк в списке · ${rows.length}</strong>
-    <label>Перейти к столбцу <select class="column-jump"><option value="">Выберите столбец</option>${choices}</select></label>
+    <button type="button" class="configure-columns" aria-haspopup="dialog">Настроить столбцы</button>
+    <dialog class="column-settings" aria-labelledby="column-settings-title">
+      <header><h2 id="column-settings-title">Видимые столбцы</h2>
+        <form method="dialog"><button class="dialog-close" aria-label="Закрыть" title="Закрыть">×</button></form></header>
+      <div class="column-options">${choices}</div>
+      <footer><button type="button" class="show-all-columns">Показать все</button></footer>
+    </dialog>
   </div>
   <div class="grid-scroll" tabindex="0" role="region" aria-label="Таблица заказов, горизонтальная прокрутка">
   <table class="lines canon-lines" data-testid="lines-table" data-view="${opts.view}" data-role="${opts.role}" data-canon="58" data-canon-version="od-arm-2026-12-08.ui02">

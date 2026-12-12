@@ -110,7 +110,8 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/registerSW.js" defer></script>
   <script src="/static/htmx.min.js" defer></script>
-  ${active === 'lines' ? '<script src="/static/order-grid.js" defer></script>' : ''}
+  ${active === 'unidentified' ? '<script src="/static/part-search.js" defer></script>' : ''}
+  ${active === 'lines' ? '<script src="/static/order-grid.js" defer></script><script src="/static/line-card.js" defer></script>' : ''}
 </head>
 <body data-testid="${esc(testId)}">
 <div class="app">
@@ -164,7 +165,9 @@ ${/*
   видно, что это отдельный слой, а не часть навигации.
 */''}
 <dialog id="user-modal" class="modal" data-testid="user-modal">
-  <h2 data-testid="user-modal-title">Пользователь</h2>
+  <header><h2 data-testid="user-modal-title">Пользователь</h2>
+    <form method="dialog"><button type="submit" class="dialog-close" data-testid="user-modal-close" aria-label="Закрыть" title="Закрыть">×</button></form>
+  </header>
   <p class="hint" data-testid="user-menu-role">Вы вошли как
     <b data-testid="user-menu-role-name">${esc(whoTitle)}</b>
     (<span data-testid="user-menu-role-code">${esc(who ?? '')}</span>)</p>
@@ -174,9 +177,6 @@ ${/*
   </form>
   <a href="/login" data-testid="switch-role" class="modal-secondary">Войти под другой ролью</a>
 
-  <form method="dialog" class="modal-close">
-    <button type="submit" data-testid="user-modal-close">Закрыть</button>
-  </form>
 </dialog>
 </body>
 </html>`;

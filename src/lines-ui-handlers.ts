@@ -37,6 +37,26 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
   };
   const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+  ui.post('/ui/lines/select-page', async (c) => {
+    const form = await c.req.parseBody();
+    const ids = typeof form.ids === 'string' ? form.ids.split(',') : [];
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    if (!ids.length || ids.length > 500 || !ids.every(id => uuid.test(id)) ||
+        (form.selected !== 'true' && form.selected !== 'false')) {
+      return problemResponse(c, new Problem(400, 'bad_request', 'Некорректный выбор строк.'));
+    }
+    const op = operation(typeof form.view === 'string' ? form.view : undefined);
+    const actor = actorFor(c);
+    if (form.selected === 'true') {
+      await pool.query(`insert into line_selection (line_id, actor_id)
+        select id, $2 from line where id = any($1::uuid[]) and not deleted and operation = $3
+        on conflict (line_id, actor_id) do nothing`, [ids, actor, op]);
+    } else {
+      await pool.query('delete from line_selection where actor_id = $2 and line_id = any($1::uuid[])', [ids, actor]);
+    }
+    return c.html(await linesPanel(op, filtersOfBody(form), roleOf(c), actor));
+  });
+
   // --- POST /ui/lines/:id/toggle — установка выбора строки ------------------------------
   //
   // Отметка = ВЫБОР ДЕЙСТВИЯ (line_selection по действующему лицу, E2/E3): она же

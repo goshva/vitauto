@@ -1,3 +1,4 @@
+import { searchParts } from './catalog-search.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { layout } from './views/html.ts';
@@ -37,14 +38,10 @@ export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
   }));
 }
 
-/** Номенклатура для выбора при опознании. */
-async function loadNomenclature(): Promise<Option[]> {
-  const r = await pool.query<{ id: string; title: string }>(
-    `select id, coalesce(article || ' — ', '') || name as title
-       from nomenclature where deleted_at is null order by name`,
-  );
-  return r.rows;
-}
+unidentifiedUi.get('/ui/unidentified/parts', async c => {
+  const query = (c.req.query('q') ?? '').trim();
+  return c.json(query && query.length <= 200 ? await searchParts(query) : []);
+});
 
 /** Зоны, куда можно положить опознанную позицию. */
 async function loadZones(): Promise<Option[]> {
@@ -60,15 +57,15 @@ async function loadZones(): Promise<Option[]> {
 }
 
 async function panel(message?: string): Promise<string> {
-  const [rows, nomenclatures, zones, matches] = await Promise.all([
-      loadUnidentified(), loadNomenclature(), loadZones(), matchingPanelBody(),
+  const [rows, zones, matches] = await Promise.all([
+      loadUnidentified(), loadZones(), matchingPanelBody(),
   ]);
 
   return `<div id="unidentified-panel" data-testid="unidentified-panel">
     ${message ? `<p class="hint-partial" data-testid="unidentified-message">${message}</p>` : ''}
     ${unidentifiedSummary(rows)}
       ${matches}
-    ${unidentifiedTable(rows, nomenclatures, zones)}
+    ${unidentifiedTable(rows, zones)}
   </div>`;
 }
 

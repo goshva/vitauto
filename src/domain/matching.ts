@@ -80,7 +80,7 @@ function significantWords(s: string): string[] {
  * Проверено тестом: «Bosch Фильтр масляный» давало 0.72 вместо 1.00 — то есть бренд,
  * написанный клиентом, работал ПРОТИВ совпадения.
  */
-function comparableWords(s: string, brands: string[]): string[] {
+export function comparableWords(s: string, brands: string[]): string[] {
   if (brands.length === 0) return significantWords(s);
   const brandWords = new Set(brands.flatMap((b) => significantWords(b)));
   return significantWords(s).filter((w) => !brandWords.has(w));

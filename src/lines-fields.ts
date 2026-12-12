@@ -134,10 +134,11 @@ fields.openapi(patchRoute, async (c) => {
           set coefficient = $2::numeric,
               sale_price = case when rrc is null or rrc = 0 then sale_price else round(rrc * $2::numeric, 2) end,
               version = version + 1, updated_at = now()
-        where id = $1 and not deleted
+        where id = $1 and not deleted and version = $3
         returning version::text, sale_price::text`,
-      [id, value],
+      [id, value, current.version],
     );
+    if (!r.rowCount) throw new Problem(409, 'version_conflict', 'Строка изменилась. Откройте карточку заново.');
 
     // Цена поехала следом за множителем — это видно в `extra`: при разборе важно,
     // что цена изменилась РАСЧЁТОМ, а не вручную.
@@ -164,10 +165,11 @@ fields.openapi(patchRoute, async (c) => {
       `update line
           set sale_price = $2, coefficient = null,
               version = version + 1, updated_at = now()
-        where id = $1 and not deleted
+        where id = $1 and not deleted and version = $3
         returning version::text`,
-      [id, value],
+      [id, value, current.version],
     );
+    if (!r.rowCount) throw new Problem(409, 'version_conflict', 'Строка изменилась. Откройте карточку заново.');
 
     await recordField(c, {
       id, field: 'sale_price',
@@ -182,10 +184,11 @@ fields.openapi(patchRoute, async (c) => {
 
   const r = await pool.query(
     `update line set ${column} = $2, version = version + 1, updated_at = now()
-      where id = $1 and not deleted
+      where id = $1 and not deleted and version = $3
       returning version::text`,
-    [id, value],
+    [id, value, current.version],
   );
+  if (!r.rowCount) throw new Problem(409, 'version_conflict', 'Строка изменилась. Откройте карточку заново.');
 
   await recordField(c, {
     id, field, before: Object.values(before)[0] ?? null, after: value,

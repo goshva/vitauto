@@ -57,7 +57,9 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   /** Действующее лицо: выбор строки принадлежит лицу/сеансу (E2/E3), а не глобальной отметке. */
   actorId: string,
 ): Promise<string> {
-  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters, 100, actorId), selectedLinesOf(actorId)]);
+  // При поиске серии заказов используем верхнюю границу контракта списка.
+  const limit = filters.number ? 500 : 100;
+  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters, limit, actorId), selectedLinesOf(actorId)]);
   const markedIds = new Set(marked.map((m) => m.id));
   const visibleIds = new Set(rows.map((r) => String((r as { id?: unknown })?.id)));
   const hiddenMarkedIds = marked.filter((m) => !visibleIds.has(m.id)).map((m) => m.id);
@@ -66,16 +68,18 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}"
       data-marked-count="${marked.length}" data-hidden-marked="${hiddenMarkedIds.length}"
       data-marked-ids="${escAttr(markedIds.size ? [...markedIds].join(',') : '')}">
-  <form class="filter" data-testid="view-filter">
+  <div class="sheet-toolbar">
+    <div class="sheet-view-filters">
+    <form class="filter" data-testid="view-filter">
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
       ${operation === 'sale' ? 'checked' : ''}
       hx-get="/ui/lines/panel" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи</label>
     <label><input type="radio" name="view" value="purchases" data-testid="view-purchases"
       ${operation === 'purchase' ? 'checked' : ''}
       hx-get="/ui/lines/panel" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
-  </form>
-  <div class="sheet-toolbar">
+    </form>
     ${filtersPanel(filters, { operation, active })}
+    </div>
     ${actionsBlock(marked, { hiddenMarkedIds, view: operation })}
   </div>
   ${filterChips(filters, operation === 'purchase' ? 'purchases' : 'sales')}
@@ -112,7 +116,12 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
     active: 'lines',
     title: 'Строки заказов',
     testId: 'page-lines',
-    body: await linesPanel(operation, filters, role, actorId),
+    body: await linesPanel(operation, filters, role, actorId) + `
+      <dialog id="line-card" aria-labelledby="line-card-title"><header><h2 id="line-card-title">Карточка строки</h2>
+      <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>
+      <button type="button" class="dialog-close" data-card-close aria-label="Закрыть" title="Закрыть">×</button></header>
+      <ul id="card-parts" aria-label="Детали заказа" hidden></ul>
+      <p role="status" class="card-message"></p><div class="card-fields"></div></dialog>`,
   });
 }
 

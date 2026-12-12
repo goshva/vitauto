@@ -10,10 +10,7 @@ import type { FilterValues } from './views/filters.ts';
 // ещё и по размеру: `lines-ui.ts` перешёл предел 200 строк из §12 задания.
 
 export const LIST_SQL = `
-  select v."id", v."order", v."status", v."marked", v."nomenclature", v."factName",
-         v."nomenclatureArticle", v."clientOrderNumber",
-         v."quantity", v."stockQty", v."reserveQty", v."customer", v."salePrice", v."saleSum",
-         v."comment", v."urgency",
+  select v.*,
          -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
          -- бизнес-отметка (line_mark.marked — семантику не трогаем). Два сеанса не смешиваются.
          -- EXISTS (а не coalesce(line_id, false)): подзапрос возвращает uuid, и COALESCE
@@ -36,7 +33,11 @@ export const LIST_SQL = `
               and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
           (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
             where l.id = v."id" and not l.deleted) as "chosenOffer"
-     from line_view v
+     from (select base.*, l.version, l.author_id as "authorId", l.process_id as "processId",
+                  l.process_step as "processStep", demo.examples as "demoExamples", part.analog_code as "analogCode"
+             from line_view base join line l on l.id=base.id
+             left join nomenclature part on part.id=l.nomenclature_id
+             left join demo_line_examples demo on demo.line_id=base.id) v
     %WHERE%
     -- Порядок задаётся номером строки, а НЕ срочностью: срочность — только метка
     -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.

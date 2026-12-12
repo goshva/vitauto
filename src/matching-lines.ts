@@ -1,3 +1,4 @@
+import { matchCandidates } from './catalog-search.ts';
 import { pool } from './db.ts';
 import { suggest, type Suggestion } from './domain/matching.ts';
 
@@ -26,43 +27,36 @@ export interface LineMatches {
 }
 
 /** Справочник и бренды: одинаковы для всех строк, читаются один раз. */
-export interface MatchingContext {
-  candidates: { id: string; name: string; article: string | null }[];
-  brands: string[];
-}
-
-export async function matchingContext(): Promise<MatchingContext> {
-  const c = await pool.query<{ id: string; name: string; article: string | null }>(
-    `select id, name, article from nomenclature where deleted_at is null order by name`,
-  );
-  const b = await pool.query<{ name: string }>(
-    `select name from brand where deleted_at is null`,
-  );
-  return { candidates: c.rows, brands: b.rows.map((x) => x.name) };
-}
-
 /** Строки, ждущие опознания, вместе с предложениями по каждой. */
 export async function matchesForUnidentified(
   lines: { id: string; factName: string | null; factArticle: string | null }[],
-  ctx: MatchingContext,
 ): Promise<LineMatches[]> {
-  return lines.map((l) => {
+  if (!lines.length) return [];
+  const result = await pool.query<{ name: string }>('select name from brand where deleted_at is null');
+  const brands = result.rows.map(row => row.name);
+  const items: LineMatches[] = [];
+  const cache = new Map<string, Suggestion[]>();
+  for (const l of lines) {
     const written = (l.factName ?? '').trim();
     // Пустое написание — не «не найдено», а «нечего сопоставлять»: подсказывать тут
     // нечем, и показывать полосу `none` с чужими словами было бы обманом.
-    const suggestions = written === ''
-      ? []
-      : suggest(written, ctx.candidates, { brands: ctx.brands, limit: 5 });
-
-    return {
+    const key = JSON.stringify([written, l.factArticle]);
+    let suggestions = cache.get(key);
+    if (!suggestions) {
+      const candidates = written ? await matchCandidates(written, l.factArticle, brands) : [];
+      suggestions = suggest(written, candidates, { brands, limit: 5 });
+      cache.set(key, suggestions);
+    }
+    items.push({
       lineId: l.id,
       written,
       article: l.factArticle,
       title: written || 'без названия',
       suggestions,
       band: suggestions[0]?.band ?? 'none',
-    };
-  });
+    });
+  }
+  return items;
 }
 
 /** Сколько в каждой полосе — для сводки и для пакетного разбора. */

@@ -3,7 +3,7 @@ import { pool } from './db.ts';
 import { guard, userIdOf } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import { parsePasted, templateText } from './import-template.ts';
-import { importPanel } from './views/import-paste.ts';
+import { importPanel, pastePreview } from './views/import-paste.ts';
 import { layout } from './views/html.ts';
 import { clientSheetPage } from './lines-import-panel.ts';
 
@@ -40,6 +40,11 @@ importPaste.get('/ui/lines/paste-form', (c) => {
 });
 
 // --- POST /ui/lines/paste — разобрать и создать заказ --------------------------------
+importPaste.post('/ui/lines/paste-preview', async c => {
+  const form = await c.req.parseBody();
+  return c.html(pastePreview(String(form.pasted ?? '')));
+});
+
 importPaste.post('/ui/lines/paste', async (c) => {
   const noRight = guard(c, 'request.create');
   if (noRight) return problemResponse(c, noRight);
@@ -51,9 +56,9 @@ importPaste.post('/ui/lines/paste', async (c) => {
   const { rows, errors } = parsePasted(text);
 
   if (rows.length === 0) {
-    return c.html(await importPanel(text, errors.length > 0
+    return c.html(await importPanel(templateText(), errors.length > 0
       ? errors
-      : ['Ни одной строки с наименованием и количеством.']), 400);
+      : ['Ни одной строки с наименованием и количеством.'], undefined, text), 400);
   }
 
   const client = await pool.connect();

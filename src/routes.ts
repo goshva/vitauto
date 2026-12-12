@@ -3,6 +3,7 @@ import { health } from './health.ts';
 import { dashboardUi } from './dashboard-ui.ts';
 import { lines } from './lines.ts';
 import { fields } from './lines-fields.ts';
+import { lineCard } from './line-card.ts';
 import { transitions } from './lines-transitions.ts';
 import { imports } from './imports.ts';
 import { operations } from './operations.ts';
@@ -99,6 +100,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>): void {
   app.route('/', lines);
   app.route('/', auditApi);
   app.route('/', fields);
+  app.route('/', lineCard);
   app.route('/', transitions);
   app.route('/', imports);
   app.route('/', operations);

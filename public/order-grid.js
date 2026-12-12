@@ -1,4 +1,10 @@
 // Делегирование сохраняет переходы после обновления реестра через HTMX.
+function syncPageMark() {
+  const mark = document.querySelector('.page-mark');
+  if (mark) mark.indeterminate = mark.hasAttribute('data-mixed');
+}
+syncPageMark();
+document.addEventListener('htmx:afterSwap', syncPageMark);
 document.addEventListener('htmx:afterRequest', event => {
   const mark = event.detail.elt;
   if (event.detail.failed && mark.matches('[data-testid="step-next"]')) {
@@ -9,8 +15,9 @@ document.addEventListener('htmx:afterRequest', event => {
     const menu = mark.closest('details');
     if (menu) menu.open = false;
   }
-  if (!event.detail.failed || !mark.matches('.row-mark')) return;
+  if (!event.detail.failed || !mark.matches('.row-mark, .page-mark')) return;
   mark.checked = mark.defaultChecked;
+  syncPageMark();
   const hint = document.querySelector('[data-testid="actions-hint"]');
   if (hint) {
     hint.setAttribute('role', 'alert');
@@ -32,13 +39,56 @@ document.addEventListener('keydown', event => {
     open.querySelector('summary').focus();
   }
 });
+const columnStorageKey = 'vitauto.lines.hiddenColumns.v1';
+let hiddenColumns = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(columnStorageKey));
+  if (Array.isArray(saved)) hiddenColumns = new Set(saved);
+} catch {}
+
+function applyColumnSettings() {
+  const grid = document.querySelector('.order-grid');
+  if (!grid) return;
+  const table = grid.querySelector('.canon-lines');
+  const controls = grid.querySelectorAll('.column-options input');
+  const headers = table.tHead.rows[1].cells;
+  for (const [index, control] of controls.entries()) {
+    const hidden = hiddenColumns.has(control.value);
+    control.checked = !hidden;
+    if (headers[index].hidden === hidden) continue;
+    headers[index].hidden = hidden;
+    for (const row of table.tBodies[0].rows) row.cells[index].hidden = hidden;
+  }
+  let offset = 0;
+  for (const group of table.tHead.rows[0].cells) {
+    group.dataset.fullSpan ??= String(group.colSpan);
+    const end = offset + Number(group.dataset.fullSpan);
+    let visible = 0;
+    while (offset < end) if (!headers[offset++].hidden) visible++;
+    group.hidden = visible === 0;
+    group.colSpan = visible || 1;
+  }
+}
+
+function saveColumnSettings() {
+  applyColumnSettings();
+  try { localStorage.setItem(columnStorageKey, JSON.stringify([...hiddenColumns])); } catch {}
+}
+
+applyColumnSettings();
+document.addEventListener('htmx:afterSwap', applyColumnSettings);
+document.addEventListener('click', event => {
+  if (event.target.closest('.configure-columns')) {
+    document.querySelector('.column-settings').showModal();
+  } else if (event.target.closest('.show-all-columns')) {
+    hiddenColumns.clear();
+    saveColumnSettings();
+  }
+});
 document.addEventListener('change', event => {
-  const select = event.target;
-  if (!select.matches('.column-jump') || !select.value) return;
-  const grid = select.closest('.order-grid');
-  const viewport = grid.querySelector('.grid-scroll');
-  const column = grid.querySelector('th[data-column-id="' + CSS.escape(select.value) + '"]');
-  grid.querySelector('.jump-target')?.classList.remove('jump-target');
-  column.classList.add('jump-target');
-  viewport.scrollLeft += column.getBoundingClientRect().left - viewport.getBoundingClientRect().left - 12;
+  const control = event.target;
+  if (!control.matches('.column-options input')) return;
+  if (control.checked) hiddenColumns.delete(control.value);
+  else hiddenColumns.add(control.value);
+  saveColumnSettings();
 });

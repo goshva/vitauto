@@ -37,10 +37,10 @@ const REFS: RefSpec[] = [
     // для печати. Раньше `brand_id` в схеме был, а в ответе — нет: поле выглядело
     // заполненным, но выбрать бренд было негде.
     columns: `n.id, n.code, n.name, n.article, n.full_name, n.unit_id, n.kind, n.price,
-              n.brand_id, b.name as brand, n.ext_code`,
+              n.brand_id, b.name as brand, n.ext_code, n.analog_code`,
     // Поиск и по коду поставщика: оператор ищет позицию по накладной поставщика,
     // где стоит ЕГО код, а не наш артикул. Без этого поле бесполезно на практике.
-    search: ['name', 'article', 'code', 'ext_code'],
+    search: ['name', 'article', 'code', 'ext_code', 'analog_code'],
     join: 'left join brand b on b.id = n.brand_id and b.deleted_at is null',
     alias: 'n',
   },

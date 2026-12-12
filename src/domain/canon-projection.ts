@@ -36,7 +36,12 @@ export const projectCanonLine = (row: Record<string, unknown>, role: string): Ca
       : (c.viewField ?? null);
     const v = vKey ? safeRow[vKey] : safeRow[c.id];
     let state: CellState; let out: unknown = null;
-    if (c.source === 'NOT_IMPLEMENTED' || NOT_IMPLEMENTED_IDS.has(c.id)) { state = 'SOURCE_NOT_IMPLEMENTED'; }
+    if (c.source === 'NOT_IMPLEMENTED' || NOT_IMPLEMENTED_IDS.has(c.id)) {
+      const demo = role === 'admin' && row.demoExamples && typeof row.demoExamples === 'object'
+        ? (row.demoExamples as Record<string, unknown>)[c.id] : undefined;
+      if (typeof demo === 'string') return rr(c, demo, 'VALUE', 'DEMO', 'READ_ONLY', 'read-only');
+      state = 'SOURCE_NOT_IMPLEMENTED';
+    }
     else if (!costVisible(role) && COST_FIELDS.has(c.id) && (c.viewField ? COST_FIELDS.has(c.viewField) : COST_FIELDS.has(c.id))) { state = 'RESTRICTED_VALUE'; }
     else if (c.viewField && !Object.prototype.hasOwnProperty.call(row, c.viewField) && !Object.prototype.hasOwnProperty.call(row, c.id)) { state = 'NULL_VALUE'; }
     else if (v === undefined || v === null) { state = 'NULL_VALUE'; }

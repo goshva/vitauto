@@ -47,6 +47,7 @@ export const nomenclature = pgTable(
      * с нашим `article`, и путать их нельзя — иначе заказ уйдёт не с тем кодом.
      */
     extCode: text('ext_code'),
+    analogCode: text('analog_code'),
     /**
      * Аналог — связанная номенклатура (ФТ v2 п. 16, блок «Аналоги»).
      *

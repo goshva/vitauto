@@ -3,7 +3,7 @@ import { pool } from './db.ts';
 import { guard } from './auth.ts';
 import { problemResponse, Problem } from './problem.ts';
 import { record } from './audit.ts';
-import { bandCounts, matchesForUnidentified, matchingContext } from './matching-lines.ts';
+import { bandCounts, matchesForUnidentified } from './matching-lines.ts';
 import { matchesPanel } from './views/matching.ts';
 import { MATCH_BANDS } from './domain/matching.ts';
 
@@ -30,8 +30,7 @@ async function unidentifiedMatches() {
       where not l.deleted and l.nomenclature_id is null
       order by l.order_date, l.id`,
   );
-  const ctx = await matchingContext();
-  return { items: await matchesForUnidentified(lines.rows, ctx), ctx };
+  return { items: await matchesForUnidentified(lines.rows) };
 }
 
 /**
@@ -61,8 +60,7 @@ matchingRoutes.get('/lines/:id/matches', async (c) => {
     return problemResponse(c, new Problem(404, 'not_found', `Строка ${id} не найдена`));
   }
 
-  const ctx = await matchingContext();
-  const [result] = await matchesForUnidentified([{ id, ...row.rows[0]! }], ctx);
+  const [result] = await matchesForUnidentified([{ id, ...row.rows[0]! }]);
 
   return c.json({
     lineId: id,

@@ -5,6 +5,7 @@ import { wantsHtml } from './negotiate.ts';
 import { guard } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import { LIST_SQL, toItem, type CarRow } from './fleet-query.ts';
+import { dashboardPeriod, periodSummary, type Period } from './dashboard-period.ts';
 
 // Дашборд администратора (P1): один экран, по которому видно состояние работы.
 //
@@ -58,11 +59,10 @@ function card(testId: string, title: string, value: string, hint: string, href?:
     : `<div class="dash-card">${body}</div>`;
 }
 
-async function dashboardBody(): Promise<string> {
-  const k = await counters();
+async function dashboardBody(period: Period): Promise<string> {
+  const [k, summary] = await Promise.all([counters(), periodSummary(period)]);
 
-  return `<p class="hint">Сводка по работе: строки, автопарк, счета, наряды.
-    Обновляется при каждом открытии — данные на стенде меняются руками.</p>
+  return `${summary}<h2>Состояние на сегодня</h2>
   <div class="dash">
     ${card('dash-lines', 'строк в работе', String(k.lines), `из них новых: ${k.linesNew}`, '/lines')}
     ${card('dash-fleet-due', 'машин требуют ТО', String(k.fleetDue), `всего в автопарке: ${k.fleetTotal}`, '/fleet/maintenance')}
@@ -100,6 +100,6 @@ dashboardUi.get('/', async (c) => {
     active: 'dashboard',
     title: 'Сводка',
     testId: 'page-dashboard',
-    body: await dashboardBody(),
+    body: await dashboardBody(dashboardPeriod(c.req.query('period'))),
   }));
 });

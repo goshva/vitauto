@@ -12,21 +12,20 @@
  * одним куском — это быстрее и меньше поводов ошибиться.
  */
 export function clientSheetPage(paste: string): string {
-  return `<section class="card" data-testid="import-panel">
-      <h2>Вставить заявку из Excel</h2>
+  return `<div class="client-sheet"><section class="sheet-card" data-testid="import-panel">
       ${paste}
     </section>
-    <details class="import">
+    <details class="import sheet-card sheet-manual">
       <summary>Ввести одну позицию вручную</summary>
 
-      <form data-testid="import-form" hx-post="/ui/lines/import"
+      <form class="sheet-entry" data-testid="import-form" hx-post="/ui/lines/import"
             hx-swap="none" hx-on::after-request="if (event.detail.successful) location.assign('/lines')">
         <label>Наименование <input name="name" data-testid="import-name" pattern=".*\\S.*" required></label>
         <label>Артикул <input name="article" data-testid="import-article"></label>
         <label>Кол-во <input name="qty" data-testid="import-qty" size="4"></label>
         <label>Ед. <input name="unit" data-testid="import-unit" size="4" value="шт"></label>
         <label>№ заказа клиента <input name="clientNumber" data-testid="import-client-number"></label>
-        <button type="submit" data-testid="import-submit">Создать заказ</button>
+        <div class="sheet-buttons"><button type="submit" class="sheet-primary" data-testid="import-submit">Создать заказ</button></div>
       </form>
-    </details>`;
+    </details></div>`;
 }
