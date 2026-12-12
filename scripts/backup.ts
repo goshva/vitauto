@@ -28,7 +28,7 @@ const argOf = (name: string, fallback: string): string => {
 
 const dir = argOf('dir', 'backups');
 const keep = Number(argOf('keep', '7'));
-const source = argOf('db', 'vitauto_proto');
+const selectedDb = argOf('db', '');
 const explicitUrl = argOf('url', '');
 
 if (!Number.isInteger(keep) || keep < 1) {
@@ -40,11 +40,12 @@ if (explicitUrl) process.env.DATABASE_URL = explicitUrl; // владелец з�
 const env = pgEnv();
 let url: string;
 try {
-  url = dbUrl(source);
+  url = dbUrl(selectedDb || undefined);
 } catch (e) {
   console.error(String(e));
   process.exit(2);
 }
+const source = decodeURIComponent(new URL(url).pathname.slice(1));
 const stamp = stampName();
 const dumpPath = join(dir, `vitauto-${stamp}.dump`);
 const manifestPath = join(dir, `vitauto-${stamp}.json`);

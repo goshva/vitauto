@@ -78,6 +78,8 @@ supplierOrders.openapi(createRoute({
   request: { body: { content: { 'application/json': { schema: z.object({
     supplierId: uuid.optional().describe('Если не указан — берётся из строки'),
     receiptDate: z.string().optional().describe('Ожидаемая дата поступления'),
+    lineId: uuid.optional(),
+    offerId: uuid.optional(),
   }) } } } },
   responses: {
     201: { description: 'Заказ создан', content: { 'application/json': { schema: z.object({
@@ -86,14 +88,15 @@ supplierOrders.openapi(createRoute({
     409: { description: 'Нет отмеченных строк, годных к закупке' },
   },
 }), async (c) => {
-  const { supplierId, receiptDate } = c.req.valid('json');
+  const { supplierId, receiptDate, lineId, offerId } = c.req.valid('json');
 
   const marked = await pool.query<{ id: string; status: string; supplier_id: string | null; name: string }>(
     `select l.id, l.status, l.supplier_id, coalesce(f.fact_name, l.id::text) as name
-       from line l join line_mark m on m.id = l.id and m.marked
+       from line l
        left join line_fact f on f.id = l.id
-      where not l.deleted and l.supplier_order_id is null
-      order by l.order_date, l.id`,
+      where not l.deleted and l.supplier_order_id is null and
+        (case when $1::uuid is null then exists(select 1 from line_mark m where m.id=l.id and m.marked) else l.id=$1 end)
+      order by l.order_date, l.id`, [lineId ?? null],
   );
 
   const ready = marked.rows.filter((l) => ORDERABLE.includes(l.status));
@@ -108,6 +111,23 @@ supplierOrders.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    await client.query("select pg_advisory_xact_lock(hashtext('supplier-order-number'))");
+    const locked = await client.query(`select id from line where id=any($1::uuid[]) and not deleted
+      and supplier_order_id is null and status=any($2) order by id for update`,[ready.map(r=>r.id),ORDERABLE]);
+    if (locked.rowCount !== ready.length) {
+      await client.query('rollback');
+      return problemResponse(c, new Problem(409,'version_conflict','Строки изменились. Обновите очередь.'));
+    }
+    if (offerId) {
+      const chosen = await client.query(`update line l set supplier_offer_id=o.id,
+        supplier_id=o.supplier_id,cost_price=o.price from supplier_offer o
+        where l.id=$1 and o.id=$2 and o.deleted_at is null and o.supplier_id=$3 and o.nomenclature_id=l.nomenclature_id`,
+        [lineId, offerId, supplierId]);
+      if (!chosen.rowCount) {
+        await client.query('rollback');
+        return problemResponse(c,new Problem(409,'offer_changed','Предложение изменилось. Обновите варианты поставки.'));
+      }
+    }
 
     const seq = await client.query<{ n: string }>(
       `select (coalesce(max(nullif(regexp_replace(number, '\\D', '', 'g'), '')::bigint), 0) + 1)::text as n
@@ -130,11 +150,12 @@ supplierOrders.openapi(createRoute({
       // Статус не меняем: задание (M4) уже перевело строки в «Заказан».
       // Заказ поставщику фиксирует КОМУ и КОГДА — это отдельный факт.
       await client.query(
-        `update line set supplier_order_id = $2, version = version + 1, updated_at = now()
+        `update line set supplier_order_id = $2, supplier_id=case when $3::uuid is null then supplier_id else $3 end,
+           version = version + 1, updated_at = now()
           where id = $1`,
-        [line.id, orderId],
+        [line.id, orderId, lineId ? supplierId ?? null : null],
       );
-      await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
+      if (!lineId) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
     }
 
     await client.query('commit');

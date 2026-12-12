@@ -209,6 +209,20 @@ describe('№12 · поле выбора В САМОЙ СТРОКЕ', () => {
     expect(l.cost_price, 'цена из UI не совпала с ценой варианта').toContain('395');
   });
 
+  test('закупки сохраняют выбранное предложение после обновления панели и повторной загрузки', async () => {
+    const id = await lineWith(NOM);
+    await pool.query("update line set operation='purchase' where id=$1", [id]);
+    const r = await request(`/ui/lines/${id}/offer`, {
+      method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({offerId:OFFER_FAST,view:'purchases'}).toString(),
+    });
+    expect(r.status).toBe(200);
+    for (const body of [await r.text(), (await html('/ui/lines/panel?view=purchases')).body]) {
+      const select = body.split(`data-testid="offer-${id}"`)[1]?.split('</select>')[0];
+      expect(select).toContain(`value="${OFFER_FAST}" selected`);
+    }
+  });
+
   test('пустой выбор в UI не считается ошибкой', async () => {
     const id = await lineWith(NOM);
     await post(`/lines/${id}/supply-option`, { offerId: OFFER_CHEAP });

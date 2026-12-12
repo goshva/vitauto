@@ -1,9 +1,11 @@
+import { daysLabel, type SupplyOffer } from './lines.ts';
 // GATE H — рендерер канонической таблицы 58 (OD-ARM-01/05/06/08, H.1-H.6).
 // Заголовки/порядок/группы данных — из spec/canon/columns.json. Служебная кнопка карточки не входит в реестр полей.
 // Рендерер не содержит бизнес-логики: только проекция (canon-projection) + политика (cell-policy) + атрибуты диагностики (H.6, без значений в атрибутах).
 import { CANON_COLUMNS } from '../domain/canon-columns.ts';
 import { projectCanonLine } from '../domain/canon-projection.ts';
 import { effectiveCell } from '../domain/cell-policy.ts';
+import { manualLineField } from '../domain/manual-line-fields.ts';
 
 export interface CanonRowInput { id: string; [k: string]: unknown; }
 export interface CanonViewOptions { view: 'sales' | 'purchases'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
@@ -15,11 +17,13 @@ const stateClass: Record<string, string> = { VALUE: 'ec-editable', NULL_VALUE: '
 const policyTitle = (state: string, _hint: string): string => state === 'VISIBLE_EDITABLE' ? 'редактируется (доказанный write path)' : state === 'VISIBLE_READONLY' ? 'только чтение' : state === 'VISIBLE_RESTRICTED' ? 'значение закрыто серверной границей' : state === 'ACTION_REQUIRED' ? 'требуется операция (кнопка/документ)' : 'источник не подключён';
 
 // offer-select внутри ячейки delivery_term (не 59-я колонка), переиспользует контракт /ui/lines/{id}/offer
-const offerCellHtml = (rowId: string, offers: unknown[] | null): string => {
-  if (!offers || offers.length === 0) return '<td class="c-offer ec-unavailable" data-column-id="delivery_term"><span class="empty">—</span></td>';
-  if (offers.length === 1) { const o = offers[0] as any; return `<td class="c-offer" data-column-id="delivery_term"><span class="offer-one">${esc(o?.supplier)} · ${esc(o?.price)} ₽ · ${esc(o?.days ?? null)}</span></td>`; }
-  const opts = offers.map((o: any) => `<option value="${esc(o?.id)}">${esc(o?.supplier)} · ${esc(o?.price)} ₽ · ${esc(o?.days ?? null)}</option>`).join('');
-  return `<td class="c-offer" data-column-id="delivery_term"><select data-testid="offer-${esc(rowId)}" hx-post="/ui/lines/${esc(rowId)}/offer" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="">— выберите —</option>${opts}</select></td>`;
+const offerCellHtml = (rowId: string, offers: SupplyOffer[], chosen: unknown): string => {
+  const label = (o: SupplyOffer) => [esc(o.supplier), o.price == null ? null : esc(o.price)+' ₽', daysLabel(o.days)]
+    .filter(Boolean).join(' · ');
+  if (offers.length === 0) return '<td class="c-offer ec-unavailable" data-column-id="delivery_term"><span class="empty">—</span></td>';
+  if (offers.length === 1) return `<td class="c-offer" data-column-id="delivery_term" data-testid="offer-single-${esc(rowId)}"><span class="offer-one">${label(offers[0]!)}</span></td>`;
+  const opts = offers.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? ' selected' : ''}>${label(o)}</option>`).join('');
+  return `<td class="c-offer" data-column-id="delivery_term"><select aria-label="Предложение поставщика" data-testid="offer-${esc(rowId)}" hx-post="/ui/lines/${esc(rowId)}/offer" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="" disabled${offers.some(o => o.id === chosen) ? '' : ' selected'}>— выберите —</option>${opts}</select></td>`;
 };
 
 // E1: флажок выбора строки — в СУЩЕСТВУЮЩЕЙ канон-колонке cell_select (НЕ 59-я). hx-include
@@ -77,8 +81,10 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
         const label = signed ? 'Подписано' : 'Не подписано';
         return `<td data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}" title="${label}"><input type="checkbox" disabled${signed ? ' checked' : ''} aria-label="${label}"></td>`;
       }
+      if (cell.id === 'delivery_term' && Array.isArray(line.row.offers) && line.row.offers.length)
+        return offerCellHtml(line.id, line.row.offers, line.row.chosenOffer);
       if (cell.sourceStatus === 'DEMO') return `<td data-column-id="${cell.id}"><small class="demo-label">Демо</small> ${esc(cell.value)}</td>`;
-      if (cell.id === 'delivery_term') return offerCellHtml(line.id, (r as any).offers ?? null);
+      if (cell.id === 'delivery_term') return offerCellHtml(line.id, [], null);
       if (cell.id === 'code_aa' && r.analogCode) return `<td data-column-id="code_aa">Внутренний: ${esc(cell.value)}<br>Код аналога: ${esc(r.analogCode)}</td>`;
       // E6: контекст политики по ФАКТИЧЕСКОЙ строке (реальный статус/автор/подписан оригинал/
       // закрыта/зарегистрирована) и действующее лицо из запроса. Не фабрикованные ''/null/false:
@@ -92,7 +98,10 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
       // H.6: диагностические атрибуты БЕЗ закрытых значений (RESTRICTED не отдаёт value ни в текст, ни в атрибут)
       const dataVal = pol.state === 'VISIBLE_EDITABLE' ? ` data-cell-policy="${pol.state}"` : '';
       const content = cell.state === 'RESTRICTED_VALUE' ? '<span class="restricted">закрыто</span>' : cell.state === 'SOURCE_NOT_IMPLEMENTED' ? '<span class="unavailable">источник не подключён</span>' : cell.state === 'SOURCE_UNAVAILABLE' ? '<span class="unavailable">недоступно</span>' : cell.state === 'NULL_VALUE' ? '<span class="empty">—</span>' : cell.state === 'ZERO_VALUE' ? String(cell.value) : esc(cell.value);
-      return `<td class="c-${cell.id} ${stateClass[cell.state] ?? ''}" data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}"${dataVal} title="${esc(policyTitle(pol.state, cell.policyHint))}">${content}</td>`;
+      const field = manualLineField(cell.id,r,opts.role,opts.actorId ?? null);
+      const editor = field ? `<button type="button" class="edit-grid-value" data-field="${field}" data-version="${esc(r.version)}"
+        data-editor="${esc(cell.editor)}" data-value="${esc(cell.value)}" aria-label="Изменить: ${esc(cell.title)}">${content}</button>` : content;
+      return `<td class="c-${cell.id} ${stateClass[cell.state] ?? ''}" data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}"${dataVal} title="${field?'Редактировать':esc(policyTitle(pol.state, cell.policyHint))}">${editor}</td>`;
     }).join('\n      ');
     // E1: визуальное выделение отмеченной строки классом row-marked (без дополнительной канон-колонки)
     return `<tr class="line-row${isMarked ? ' row-marked' : ''}" data-row-id="${esc(line.id)}" data-testid="row-${esc(line.id)}">\n      ${tds}\n    </tr>`;

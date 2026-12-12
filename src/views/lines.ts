@@ -16,6 +16,7 @@ export interface Row {
   order: string | null;
   status: string;
   marked: boolean;
+  actorMarked?: boolean;
   nomenclature: string | null;
   factName: string | null;
   nomenclatureArticle: string | null;
@@ -39,7 +40,7 @@ export interface Row {
 }
 
 /** Вариант поставки: у кого, по какой цене и в какой срок. */
-interface SupplyOffer {
+export interface SupplyOffer {
   id: string;
   supplier: string;
   price: string;
@@ -52,7 +53,7 @@ interface SupplyOffer {
  * Разница настоящая: ноль — это «забрать сегодня», а NULL — «продавец не назвал
  * срок». Показать их одинаково значило бы выдать неизвестное за быстрое.
  */
-const daysLabel = (days: number | null): string =>
+export const daysLabel = (days: number | null): string =>
   days === null ? 'срок не указан' : days === 0 ? 'со склада' : `${days} дн.`;
 
 /**

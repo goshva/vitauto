@@ -21,6 +21,9 @@ export const stripRestrictedRow = (row: Record<string, unknown>, role: string): 
   if (costVisible(role)) return { ...row };
   const out: Record<string, unknown> = { ...row };
   for (const f of COST_FIELDS) delete out[f];
+  if (Array.isArray(out.offers)) {
+    out.offers = out.offers.map(({ id, supplier, days }) => ({ id, supplier, days }));
+  }
   return out;
 };
 

@@ -9,7 +9,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { pool } from './db.ts';
 import { roleOf, userIdOf } from './auth.ts';
-import { clearSelection, selectedLinesOf, toggleSelection } from './selection.ts';
+import { clearSelection, selectedLinesOf } from './selection.ts';
 import { linesPanel, filtersOfBody } from './lines-ui.ts';
 import { sessionHeaders } from './internal-call.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -82,7 +82,7 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     // или некорректный selected — HTTP 400 без мутации. Никакого flip-fallback: повтор
     // запроса без явного состояния менял бы прежний результат и давал бы гонку.
     const raw = form.selected;
-    const wantSelected = raw === true || raw === 'true' ? true : raw === false || raw === 'false' ? false : null;
+    const wantSelected = raw === 'true' ? true : raw === 'false' ? false : null;
     if (wantSelected === null) {
       return problemResponse(c, new Problem(400, 'bad_request', 'Отсутствует или некорректно selected: требуется true|false'));
     }

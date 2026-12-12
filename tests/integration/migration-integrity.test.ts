@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import migrationJournal from '../../db/migrations/meta/_journal.json' with { type: 'json' };
 import { join } from 'node:path';
 import { Pool } from 'pg';
 import { describe, expect, test, beforeAll, afterAll } from 'bun:test';
@@ -123,7 +124,7 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     const rows = await pool.query<{ c: string }>('select count(*)::text as c from drizzle.__drizzle_migrations').catch(() => ({ rows: [{ c: '0' }] }));
     expect(v.exitCode).toBe(1);
     expect(rerun.exitCode).toBe(1);
-    expect(Number(rows.rows[0]!.c)).toBe(37);
+    expect(Number(rows.rows[0]!.c)).toBe(migrationJournal.entries.length);
     await endPool(pool);
   });
 
@@ -238,8 +239,10 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
 
   test('17. migration error does not create a false success record (fresh DB: 0 rows; applied DB: 37, no 38th)', async () => {
     const { dir, pool } = await setupCase(17);
-    writeFileSync(join(dir, '0037_fail_test.sql'), '\nselect 1 / 0;');
-    tamperJournal(dir, (es) => [...es, { idx: 37, version: '7', when: 1795900000001, tag: '0037_fail_test', breakpoints: true }]);
+    const last = migrationJournal.entries.at(-1)!;
+    const tag = String(last.idx + 1).padStart(4,'0') + '_fail_test';
+    writeFileSync(join(dir, tag + '.sql'), '\nselect 1 / 0;');
+    tamperJournal(dir, (es) => [...es, { ...last, idx: last.idx+1, when: last.when+1, tag }]);
     const r = await runMigrations(pool, dir);
     const cFresh = await pool.query<{ c: string }>('select count(*)::text as c from drizzle.__drizzle_migrations').catch(() => ({ rows: [{ c: '0' }] }));
     expect(r.exitCode).toBe(1);
@@ -251,7 +254,7 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     const rFail = await runMigrations(c2.pool, dir);
     const cAfter = await c2.pool.query<{ c: string }>('select count(*)::text as c from drizzle.__drizzle_migrations');
     expect(rFail.exitCode).toBe(1);
-    expect(Number(cAfter.rows[0]!.c)).toBe(37);
+    expect(Number(cAfter.rows[0]!.c)).toBe(migrationJournal.entries.length);
     await endPool(pool);
     await endPool(c2.pool);
   });
@@ -266,12 +269,12 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     const cols2 = second.lineColumns;
     expect(first.exitCode).toBe(0);
     expect(second.exitCode).toBe(0);
-    expect(Number(rows1.rows[0]!.c)).toBe(37);
-    expect(Number(rows2.rows[0]!.c)).toBe(37);
+    expect(Number(rows1.rows[0]!.c)).toBe(migrationJournal.entries.length);
+    expect(Number(rows2.rows[0]!.c)).toBe(migrationJournal.entries.length);
     expect(cols1).toBe(46);
     expect(cols2).toBe(46);
     expect(second.appliedNew).toEqual([]);
-    expect(second.alreadyApplied).toHaveLength(37);
+    expect(second.alreadyApplied).toHaveLength(migrationJournal.entries.length);
     await endPool(pool);
   });
 
@@ -301,8 +304,6 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     const refusedName = `${REFUSED_PREFIX}${RUN_ID}_t21`;
     await createUnmarkedDb(refusedName);
     manualCleanup.push(refusedName);
-    const mp = quietPool(MAINTENANCE_URL, 1);
-    try { await mp.query('drop schema if exists public cascade'); await mp.query('create schema public'); } finally { await endPool(mp); }
     const runUrl = `${MAINTENANCE_URL.replace(/\/[^/]*$/, '')}/${refusedName}`;
     const urlPool = quietPool(runUrl, 1);
     try {

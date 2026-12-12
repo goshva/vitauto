@@ -40,7 +40,7 @@ function partRow(r: RepairLine): string {
 
 const emptyRow = (cols: number): string => `<tr><td colspan="${cols}">—</td></tr>`;
 
-export function workOrderPage(doc: RepairDoc): string {
+export function workOrderPage(doc: RepairDoc, editBack?: string): string {
   const req = [
     doc.organization ? `Организация: ${doc.organization}` : null,
     doc.counterparty ? `Клиент: ${doc.counterparty}` : null,
@@ -53,8 +53,8 @@ export function workOrderPage(doc: RepairDoc): string {
   return printShell(
     `Заказ-наряд № ${doc.number}`,
     'print-work-order',
-    `<h1>Заказ-наряд № ${doc.number} от ${docDate(doc.date)}</h1>
-${req.map((l) => `<p class="req">${l}</p>`).join('\n')}
+    `<h1>Заказ-наряд № ${esc(doc.number)} от ${docDate(doc.date)}</h1>
+${req.map((l) => `<p class="req">${esc(l)}</p>`).join('\n')}
 
 <h2>Работы (нормо-часы)</h2>
 <table data-testid="wo-labor">
@@ -90,6 +90,6 @@ ${doc.comment
   <p class="sign">Авто выдал ____________________ / ____________________
      &nbsp;&nbsp; Клиент получил ____________________ / ____________________
      &nbsp; дата ____________</p>
-</div>`,
+</div>`, editBack,
   );
 }
