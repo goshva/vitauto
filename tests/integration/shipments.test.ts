@@ -136,12 +136,20 @@ describe('GET /shipments — список и карточка', () => {
   });
 });
 
+// В happy нет начального остатка. Для проведения нужен приход на склад.
+async function shipWithStock(id: string) {
+  await pool.query(`insert into stock_move (id,nomenclature_id,warehouse_id,cell_id,kind,quantity,line_id)
+    select gen_random_uuid(),nomenclature_id,'44444444-4444-4444-4444-444444444401',
+      '88888888-8888-8888-8888-888888888802','receipt',quantity,id from line where id=$1`,[HAPPY]);
+  return post(`/shipments/${id}/ship`);
+}
+
 describe('движение отгрузки', () => {
   test('отгрузка меняет статус строки на «Отгружен»', async () => {
     await pool.query(`update line set status = 'ready_to_ship' where id = $1`, [HAPPY]);
     const id = await makeShipment();
 
-    const { status, body } = await post(`/shipments/${id}/ship`);
+    const { status, body } = await shipWithStock(id);
     expect(status).toBe(200);
     expect(body.status).toBe('shipped');
     expect(body.lines).toBe(1);
@@ -151,7 +159,7 @@ describe('движение отгрузки', () => {
   test('закрытие переводит строки в «Закрыт» (M15)', async () => {
     await pool.query(`update line set status = 'ready_to_ship' where id = $1`, [HAPPY]);
     const id = await makeShipment();
-    await post(`/shipments/${id}/ship`);
+    await shipWithStock(id);
 
     const { body } = await post(`/shipments/${id}/close`);
     expect(body.status).toBe('closed');
@@ -171,7 +179,7 @@ describe('движение отгрузки', () => {
   test('закрытая отгрузка дальше не двигается', async () => {
     await pool.query(`update line set status = 'ready_to_ship' where id = $1`, [HAPPY]);
     const id = await makeShipment();
-    await post(`/shipments/${id}/ship`);
+    await shipWithStock(id);
     await post(`/shipments/${id}/close`);
 
     const again = await post(`/shipments/${id}/close`);
@@ -207,7 +215,7 @@ describe('отмена отгрузки', () => {
   test('закрытую отгрузку отменить нельзя', async () => {
     await pool.query(`update line set status = 'ready_to_ship' where id = $1`, [HAPPY]);
     const id = await makeShipment();
-    await post(`/shipments/${id}/ship`);
+    await shipWithStock(id);
     await post(`/shipments/${id}/close`);
 
     const { status, body } = await json(`/shipments/${id}`, { method: 'DELETE' });

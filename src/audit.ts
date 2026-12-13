@@ -56,13 +56,13 @@ const text = (v: unknown): string | null =>
   v === null || v === undefined ? null : String(v);
 
 /** Логин действующего лица. Один запрос на запрос — дальше из памяти контекста. */
-async function loginOf(c: Context, userId: string | null): Promise<string | null> {
+async function loginOf(c: Context, userId: string | null, client?: PoolClient): Promise<string | null> {
   if (!userId) return null;
 
   const cached = c.get('auditLogin') as string | undefined;
   if (cached !== undefined) return cached;
 
-  const r = await pool.query<{ login: string }>(
+  const r = await (client ?? pool).query<{ login: string }>(
     `select login from app_user where id = $1`, [userId]);
   const login = r.rows[0]?.login ?? null;
   c.set('auditLogin', login ?? '');
@@ -97,7 +97,7 @@ export async function record(
 
   try {
     const { userId, role } = actorOf(c);
-    const login = await loginOf(c, userId);
+    const login = await loginOf(c, userId, options?.strict ? client : undefined);
     const params = [
       userId, login, role, entry.entity, entry.entityId, entry.action,
       entry.field ?? null, text(entry.oldValue), text(entry.newValue),

@@ -1,4 +1,5 @@
 import { esc } from './html.ts';
+import { newPurchaseButton } from './purchase.ts';
 import { statusTitle } from '../domain/status.ts';
 import type { Demand, Bill } from '../supply-queue.ts';
 
@@ -48,7 +49,7 @@ export function queuePanel(rows: Demand[], bills: Bill[], raw = 'action', canBuy
     else if (r.status==='new' && r.free>0 && !r.reserved && !r.deliveries.length && canMove)
       next = button('reserve','Зарезервировать '+num(Math.min(r.quantity,r.free)));
     else if (r.uncertain) next = detail(r.id,'docs','Проверить привязку');
-    else if (pending.length) next = `<a href="/documents/supplier-orders?document=${pending[0]!.id}#doc-${pending[0]!.id}">${r.status==='in_transit'?'К приёмке заказа':'Открыть заказ поставщику'}</a>`;
+    else if (pending.length) next = `<a href="/documents/supplier-orders/${pending[0]!.id}">${r.status==='in_transit'?'К приёмке заказа':'Открыть заказ поставщику'}</a>`;
     else if (r.buy && canBuy) next = detail(r.id,'offers','Выбрать поставщика');
     else next = detail(r.id,'docs','Документы заказа');
     return `<tr data-testid="row-${r.id}"><td><input type="checkbox" class="supply-select" data-id="${r.id}" aria-label="Отметить строку" ${r.selected?'checked':''}></td>
@@ -66,6 +67,7 @@ export function queuePanel(rows: Demand[], bills: Bill[], raw = 'action', canBuy
     ${(['undated','selected'] as const).filter(k=>!active.includes(k)).map(k=>`<a href="${toggle(k)}">${labels[k]}</a>`).join('')}
     ${active.map(k=>`<a href="${toggle(k)}" aria-current="true" title="Снять фильтр">${labels[k]} ×</a>`).join('')}</nav>
     ${invoices.length?`<details open><summary>Счета к оплате · ${invoices.length}</summary><ul>${invoices.map(b=>`<li>${invoiceLink(b)} · ${esc(b.supplier)}${showAmounts?' · '+num(b.amount??0)+' ₽':''}</li>`).join('')}</ul></details>`:''}
+    ${canBuy ? newPurchaseButton() + '<div id="purchase-panel" data-testid="purchase-panel"></div>' : ''}
     <p role="status" class="supply-feedback">Строк в очереди · ${shown.length}</p>
     ${table?`<div class="supply-scroll"><table><thead><tr>${['Выбор','Заказ · заказчик','Деталь · артикул','Состояние','Нужно','Резерв заказа','В пути','Осталось обеспечить','Поставщик · срок','Следующее действие'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${table}</tbody></table></div>`:'<p data-testid="supply-empty">По этому отбору строк нет.</p>'}</section>`;
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { request } from '../helpers/request.ts';
+import { request, USERS } from '../helpers/request.ts';
 import { seedExtra, seedProcess, seedRefs } from '../../db/seed.ts';
 import { pool } from '../../src/db.ts';
 import { checkAccess } from '../../src/domain/access.ts';
@@ -39,10 +39,7 @@ async function markedSupplyLine(): Promise<string> {
     `select id from line where not deleted limit 1`)).rows[0]!.id);
   await pool.query(
     `update line set nomenclature_id = $2, status = 'ordered' where id = $1`, [id, NOM]);
-  await request(`/lines/${id}/mark`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ marked: true }),
-  });
+  await uiPost(`/ui/lines/${id}/toggle`, { selected: 'true' });
   return id;
 }
 
@@ -154,7 +151,8 @@ describe('№16 · «у кого и по какой цене»', () => {
   });
 
   test('без истории форма прямо об этом говорит', async () => {
-    await markedSupplyLine();
+    const id = await markedSupplyLine();
+    await pool.query('update line set supplier_id=null where id=$1', [id]);
     const { body } = await html('/ui/supply/new-purchase');
     expect(body, 'нет объяснения при пустой истории').toContain('data-testid="purchase-no-history"');
   });
@@ -245,13 +243,50 @@ describe('№16 · создание закупки из формы', () => {
     const id = String((await pool.query<{ id: string }>(
       `select id from line where not deleted limit 1`)).rows[0]!.id);
     await pool.query(`update line set nomenclature_id = null, status = 'ordered' where id = $1`, [id]);
-    await request(`/lines/${id}/mark`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ marked: true }),
-    });
+    await uiPost(`/ui/lines/${id}/toggle`, { selected: 'true' });
 
     const { body } = await html('/ui/supply/new-purchase');
     expect(body, 'неопознанную позицию предлагают закупать').toContain('purchase-need-identify');
     expect(body, 'нет ссылки на экран опознания').toContain('/unidentified');
+  });
+});
+
+describe('M4 и явная закупка', () => {
+  const countOrders = async () => Number((await pool.query('select count(*) from supplier_order')).rows[0].count);
+
+  test('M4 обрабатывает личный выбор без закупки, подтверждение создаёт один документ', async () => {
+    const id = await markedSupplyLine();
+    await pool.query("update line set status='reserve' where id=$1", [id]);
+    await pool.query('insert into line_selection(line_id,actor_id) values ($1,$2)', [id, USERS.manager]);
+    const before = await countOrders();
+    const response = await uiPost('/ui/lines/job', {});
+    expect(response.status).toBe(200);
+    expect(await countOrders()).toBe(before);
+    const line = await pool.query('select status,supplier_order_id from line where id=$1', [id]);
+    expect(line.rows[0]).toEqual({status:'ordered',supplier_order_id:null});
+    expect((await pool.query('select actor_id from line_selection where line_id=$1', [id])).rows)
+      .toEqual([{actor_id:USERS.manager}]);
+
+    await uiPost('/ui/lines/' + id + '/toggle', {selected:'true'});
+    const form = await html('/ui/supply/new-purchase');
+    expect(form.body).toContain('value="' + id + '"');
+    expect(await countOrders()).toBe(before);
+    const supplierId = '66666666-6666-6666-6666-666666666604';
+    const result = await uiPost('/ui/supply/purchase', {lineId:id,supplierId});
+    expect(result.status).toBe(200);
+    expect(await countOrders()).toBe(before + 1);
+    expect((await pool.query('select supplier_order_id from line where id=$1', [id])).rows[0].supplier_order_id).toBeTruthy();
+    expect((await uiPost('/ui/supply/purchase', {lineId:id,supplierId})).status).toBe(409);
+    expect(await countOrders()).toBe(before + 1);
+  });
+
+  test('M4 без личного выбора игнорирует глобальную отметку и не создаёт закупку', async () => {
+    await pool.query('update line_mark set marked=true');
+    const before = await countOrders();
+    const response = await uiPost('/ui/lines/job', {});
+    expect(await response.text()).toContain('Выберите строки для задания.');
+    expect(await countOrders()).toBe(before);
+    expect((await pool.query('select status,marked from line join line_mark using(id)')).rows)
+      .toEqual([{status:'new',marked:true}]);
   });
 });

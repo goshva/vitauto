@@ -9,6 +9,8 @@
 -- цепочки переходов, и в состояниях строк они не выражаются. Смешивать их с
 -- процессами значило бы сломать проверку «строк ровно по числу состояний».
 --
+-- Код отдельной операции остаётся в комментарии. Строки привязаны к ближайшему
+-- этапу продажи, приёмки или ремонта для отображения маршрута в карточке.
 -- Каждый пример помечен комментарием с кодом узла — по нему проверяется покрытие.
 
 -- Чистим только своё: номера начинаются на `ВНЕ-`, идентификаторы — на a1…a4.
@@ -44,17 +46,17 @@ update nomenclature set price = 850.00 where id = 'a2000000-0000-0000-0000-00000
 -- ── A1, M18, G8 ── Неопознанная позиция у трёх ролей ─────────────────────────────────
 -- По строке на узел, а не одна на всех: узлы принадлежат РАЗНЫМ ролям и стоят в
 -- разных местах сценария. Комментарий называет узел — по нему идёт проверка.
-insert into line (id, operation, status, quantity, zone_id, comment, order_date,
+insert into line (id, operation, status, process_id, process_step, quantity, zone_id, comment, order_date,
                   internal_order_number, customer_id, warehouse_id) values
-  ('a1000000-0000-0000-0000-000000000001', 'sale', 'new', 1,
+  ('a1000000-0000-0000-0000-000000000001', 'sale', 'new', 'happy', 1, 1,
    '99999999-9999-9999-9999-999999999904',
    'A1: внепроцессный узел — пришло не то, фото 3', current_date, 'ВНЕ-A1-1',
    '66666666-6666-6666-6666-666666666601', '44444444-4444-4444-4444-444444444401'),
-  ('a1000000-0000-0000-0000-000000000002', 'sale', 'new', 1,
+  ('a1000000-0000-0000-0000-000000000002', 'sale', 'new', 'happy', 2, 1,
    '99999999-9999-9999-9999-999999999904',
    'M18: внепроцессный узел — неопознанная позиция у менеджера', current_date, 'ВНЕ-M18-1',
    '66666666-6666-6666-6666-666666666601', '44444444-4444-4444-4444-444444444401'),
-  ('a1000000-0000-0000-0000-000000000003', 'sale', 'new', 1,
+  ('a1000000-0000-0000-0000-000000000003', 'sale', 'new', 'car_repair_in', 1, 1,
    '99999999-9999-9999-9999-999999999904',
    'G8: внепроцессный узел — неопознанная позиция у механика', current_date, 'ВНЕ-G8-1',
    '66666666-6666-6666-6666-666666666601', '44444444-4444-4444-4444-444444444401')
@@ -82,9 +84,9 @@ insert into receipt (id, number, date, operation, counterparty_id, warehouse_id,
    '66666666-6666-6666-6666-666666666604', '44444444-4444-4444-4444-444444444401', true, 0)
 on conflict (id) do update set number = excluded.number, posted = excluded.posted;
 
-insert into line (id, operation, status, quantity, nomenclature_id, receipt_id, comment,
+insert into line (id, operation, status, process_id, process_step, quantity, nomenclature_id, receipt_id, comment,
                   order_date, internal_order_number, warehouse_id, zone_id) values
-  ('a1000000-0000-0000-0000-000000000004', 'sale', 'to_stock', 1,
+  ('a1000000-0000-0000-0000-000000000004', 'sale', 'to_stock', 'happy', 9, 1,
    'a2000000-0000-0000-0000-000000000003', 'a3000000-0000-0000-0000-000000000001',
    'A5: внепроцессный узел — приход с разбора', current_date, 'ВНЕ-A5-1',
    '44444444-4444-4444-4444-444444444401', '99999999-9999-9999-9999-999999999902')
@@ -111,13 +113,13 @@ insert into work_order (id, number, date, status, car_id, counterparty_id, organ
 on conflict (id) do update set status = excluded.status, total = excluded.total;
 
 -- Работа в наряде G2: она и показывает «заказ для ремонта».
-insert into line (id, work_order_id, operation, status, quantity, nomenclature_id,
+insert into line (id, work_order_id, operation, status, process_id, process_step, quantity, nomenclature_id,
                   service_type_id, norm_hours, sale_price, executor_id, order_date, comment) values
   ('a1000000-0000-0000-0000-000000000005', 'a4000000-0000-0000-0000-000000000001',
-   'sale', 'new', 1, null, '22222222-2222-2222-2222-222222222202', 1.2, 1500,
+   'sale', 'new', 'repair_stock', 2, 1, null, '22222222-2222-2222-2222-222222222202', 1.2, 1500,
    'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee04', current_date, 'G2: внепроцессный узел — заказ для ремонта'),
   ('a1000000-0000-0000-0000-000000000006', 'a4000000-0000-0000-0000-000000000002',
-   'sale', 'closed', 1, 'a2000000-0000-0000-0000-000000000003',
+   'sale', 'closed', 'repair_stock', 10, 1, 'a2000000-0000-0000-0000-000000000003',
    '22222222-2222-2222-2222-222222222202', null, 600,
    'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee04', current_date, 'G7: внепроцессный узел — контроль документов')
 on conflict (id) do nothing;

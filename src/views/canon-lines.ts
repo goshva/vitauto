@@ -1,4 +1,5 @@
 import { displayValue } from './cell-value.ts';
+import { statusTitle } from '../domain/status.ts';
 import { daysLabel, type SupplyOffer } from './lines.ts';
 // GATE H — рендерер канонической таблицы 58 (OD-ARM-01/05/06/08, H.1-H.6).
 // Заголовки/порядок/группы данных — из spec/canon/columns.json. Служебная кнопка карточки не входит в реестр полей.
@@ -9,7 +10,7 @@ import { effectiveCell } from '../domain/cell-policy.ts';
 import { manualLineField } from '../domain/manual-line-fields.ts';
 
 export interface CanonRowInput { id: string; [k: string]: unknown; }
-export interface CanonViewOptions { view: 'sales' | 'purchases'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
+export interface CanonViewOptions { tasks?: boolean; view: 'sales' | 'purchases'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
 
 const esc = (v: unknown): string => v == null ? '' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const stateClass: Record<string, string> = { VALUE: 'ec-editable', NULL_VALUE: 'ec-null', ZERO_VALUE: 'ec-zero', RESTRICTED_VALUE: 'ec-restricted', SOURCE_NOT_IMPLEMENTED: 'ec-unavailable', SOURCE_UNAVAILABLE: 'ec-unavailable' };
@@ -59,7 +60,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   const choice = (id: string, label: string) =>
     `<label><input type="checkbox" value="${esc(id)}" checked> ${esc(label)}</label>`;
   const choices = CANON_COLUMNS.map(c => c.id === 'cell_select'
-    ? choice(c.id, 'Выбор строк') + choice('line_card', 'Карточка')
+    ? choice(c.id, 'Выбор строк') + choice(opts.tasks ? 'line_task' : 'line_card', opts.tasks ? 'Задача' : 'Карточка')
     : choice(c.id, columnTitle(c))).join('');
   const selectedCount = rows.filter(row => row.actorMarked === true).length;
   const allSelected = rows.length > 0 && selectedCount === rows.length;
@@ -69,15 +70,22 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     hx-post="/ui/lines/select-page" hx-trigger="change" hx-include="#lines-filter"
     hx-vals='${esc(JSON.stringify({ ids: rows.map(row => row.id).join(','), selected: String(!allSelected) }))}'
     hx-disabled-elt=".row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">`;
-  const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id === 'cell_select' ? '<th scope="col">Карточка</th>' : ''}`).join('\n      ');
+  const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id === 'cell_select' ? `<th scope="col">${opts.tasks ? 'Задача' : 'Карточка'}</th>` : ''}`).join('\n      ');
   const tbody = rows.map((r) => {
     const line = projectCanonLine(r, opts.role);
     const markedCell = line.cells.find((c) => c.id === 'cell_select');
     const isMarked = markedCell ? markedCell.value === true : false;
     const tds = line.cells.map((cell) => {
-      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked) +
-        `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button></td>`;
-      if (cell.id === 'doc_signed_original') {
+      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked) + (opts.tasks ?
+        `<td><button type="button" class="open-line-card task-label" data-line="${esc(line.id)}" aria-haspopup="dialog">${esc(r.taskLabel)}</button></td>` :
+        `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button></td>`);
+      if (opts.role === 'admin' && r.operation === 'sale' && cell.state === 'NULL_VALUE' &&
+          (cell.id === 'shipment_date' || cell.id === 'shipment_number')) {
+        return `<td data-column-id="${cell.id}"><button type="button" class="open-line-card fill-shipment"
+          data-line="${esc(line.id)}" data-shipment="${cell.id}" aria-haspopup="dialog"
+          aria-label="Заполнить: ${esc(cell.title)}">Заполнить</button></td>`;
+      }
+      if (cell.id === 'doc_signed_original' && opts.role !== 'admin') {
         const signed = cell.value === true;
         const label = signed ? 'Подписано' : 'Не подписано';
         return `<td data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}" title="${label}"><input type="checkbox" disabled${signed ? ' checked' : ''} aria-label="${label}"></td>`;
@@ -87,7 +95,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
       const display = displayValue(cell.id, cell.value);
       if (cell.sourceStatus === 'DEMO') return `<td data-column-id="${cell.id}"><small class="demo-label">Демо</small> ${esc(display)}</td>`;
       if (cell.id === 'delivery_term') return offerCellHtml(line.id, [], null);
-      if (cell.id === 'code_aa' && r.analogCode) return `<td data-column-id="code_aa">Внутренний: ${esc(cell.value)}<br>Код аналога: ${esc(r.analogCode)}</td>`;
+      if (cell.id === 'code_aa' && r.analogCode) return `<td data-column-id="code_aa">Внутренний: ${esc(cell.value)} · Код аналога: ${esc(r.analogCode)}</td>`;
       // E6: контекст политики по ФАКТИЧЕСКОЙ строке (реальный статус/автор/подписан оригинал/
       // закрыта/зарегистрирована) и действующее лицо из запроса. Не фабрикованные ''/null/false:
       // иначе границы закрытой строки/зарегистрированного документа не применялись на рендере.
@@ -98,11 +106,13 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
         lineClosed: status === 'closed', documentRegistered: r['documentRegistered'] === true,
         operation: cell.state === 'VALUE' ? 'direct_edit' : 'read' });
       // H.6: диагностические атрибуты БЕЗ закрытых значений (RESTRICTED не отдаёт value ни в текст, ни в атрибут)
-      const dataVal = pol.state === 'VISIBLE_EDITABLE' ? ` data-cell-policy="${pol.state}"` : '';
+      const field = manualLineField(cell.id,opts.role);
+      const dataVal = field ? ' data-cell-policy="VISIBLE_EDITABLE"' : pol.state === 'VISIBLE_EDITABLE' ? ` data-cell-policy="${pol.state}"` : '';
       const content = cell.state === 'RESTRICTED_VALUE' ? '<span class="restricted">закрыто</span>' : cell.state === 'SOURCE_NOT_IMPLEMENTED' ? '<span class="unavailable">источник не подключён</span>' : cell.state === 'SOURCE_UNAVAILABLE' ? '<span class="unavailable">недоступно</span>' : cell.state === 'NULL_VALUE' ? '<span class="empty">—</span>' : cell.state === 'ZERO_VALUE' ? String(cell.value) : esc(display);
-      const field = manualLineField(cell.id,r,opts.role,opts.actorId ?? null);
+      const label = field === 'signed_original' && cell.value != null ? (cell.value ? 'Да' : 'Нет') : content;
       const editor = field ? `<button type="button" class="edit-grid-value" data-field="${field}" data-version="${esc(r.version)}"
-        data-editor="${esc(cell.editor)}" data-value="${esc(cell.value)}" aria-label="Изменить: ${esc(cell.title)}">${content}</button>` : content;
+        data-title="${esc(cell.title)}" data-status="${esc(statusTitle(status))}"
+        data-editor="${esc(cell.editor)}" data-value="${esc(display)}" aria-label="Изменить: ${esc(cell.title)}">${label}</button>` : content;
       return `<td class="c-${cell.id} ${stateClass[cell.state] ?? ''}" data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}"${dataVal} title="${field?'Редактировать':esc(policyTitle(pol.state, cell.policyHint))}">${editor}</td>`;
     }).join('\n      ');
     // E1: визуальное выделение отмеченной строки классом row-marked (без дополнительной канон-колонки)

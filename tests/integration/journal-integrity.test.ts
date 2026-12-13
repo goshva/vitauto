@@ -1,3 +1,4 @@
+import { confirmedPatch } from '../helpers/confirmed-patch.ts';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -149,17 +150,13 @@ describe('массовая правка оставляет след', () => {
 
     // Старое значение: проставляем комментарий поштучно, чтобы было что менять.
     for (const id of ids) {
-      await json(`/lines/${id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ field: 'comment', value: 'до правки' }),
-      });
+      await confirmedPatch('/lines/'+id,{field:'comment',value:'до правки'});
       await post(`/lines/${id}/mark`, { marked: true });
     }
 
     await clearJournal(pool);
 
-    const bulk = await post('/lines/bulk-field', { field: 'comment', value: 'после правки' });
+    const bulk = await post('/lines/bulk-field', { confirmed:true, field: 'comment', value: 'после правки' });
     expect(bulk.status, JSON.stringify(bulk.body)).toBe(200);
     expect(bulk.body.updated).toBe(2);
 

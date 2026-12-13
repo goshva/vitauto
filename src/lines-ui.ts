@@ -1,3 +1,5 @@
+import { taskCounts } from './line-tasks.ts';
+import { roleTitle } from './domain/roles.ts';
 ﻿import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { roleOf, userIdOf } from './auth.ts';
@@ -56,10 +58,23 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   role: string,
   /** Действующее лицо: выбор строки принадлежит лицу/сеансу (E2/E3), а не глобальной отметке. */
   actorId: string,
+  note?: string,
 ): Promise<string> {
-  // При поиске серии заказов используем верхнюю границу контракта списка.
-  const limit = filters.number ? 500 : 100;
-  const [rows, marked] = await Promise.all([canonLoadRows(operation, filters, limit, actorId), selectedLinesOf(actorId)]);
+  const supportsTasks = ['admin','storekeeper','mechanic','manager'].includes(role);
+  // Ссылки из карточек документов с готовым отбором открывают нужный заказ независимо от роли.
+  const mine = supportsTasks && (filters.tasks === 'mine' || (!filters.tasks && !Object.keys(filters).length));
+  filters = { ...filters, tasks:mine ? 'mine' : 'all' };
+  const limit = mine || filters.number ? 500 : 100;
+  const [rows, marked, counts] = await Promise.all([
+    canonLoadRows(operation, filters, limit, actorId, mine ? role : undefined),
+    selectedLinesOf(actorId), mine ? taskCounts(role) : null,
+  ]);
+  const other = operation === 'sale' ? 'purchase' : 'sale';
+  const foundElsewhere = !rows.length && (filters.clientNumber || filters.number)
+    && (await canonLoadRows(other,filters,1,actorId,mine ? role : undefined)).length > 0;
+  const otherView = other === 'sale' ? 'sales' : 'purchases';
+  const otherLink = new URLSearchParams({view:otherView});
+  for (const [k,v] of Object.entries(filters)) if (v != null) otherLink.set(k,String(v));
   const markedIds = new Set(marked.map((m) => m.id));
   const visibleIds = new Set(rows.map((r) => String((r as { id?: unknown })?.id)));
   const hiddenMarkedIds = marked.filter((m) => !visibleIds.has(m.id)).map((m) => m.id);
@@ -70,26 +85,36 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
       data-marked-ids="${escAttr(markedIds.size ? [...markedIds].join(',') : '')}">
   <div class="sheet-toolbar">
     <div class="sheet-view-filters">
+    ${supportsTasks ? `<div class="task-switch" role="group" aria-label="Задачи по роли">
+      <button type="button" data-testid="tasks-mine" aria-pressed="${mine}"
+        hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"tasks":"mine"}' hx-target="#lines-panel" hx-swap="outerHTML">Мои задачи · ${escAttr(roleTitle(role))}</button>
+      <button type="button" data-testid="tasks-all" aria-pressed="${!mine}"
+        hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"tasks":"all"}' hx-target="#lines-panel" hx-swap="outerHTML">Все строки</button>
+    </div>` : ''}
     <form class="filter" data-testid="view-filter">
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
       ${operation === 'sale' ? 'checked' : ''}
-      hx-get="/ui/lines/panel" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи</label>
+      hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи${counts ? ' · '+counts.sale : ''}</label>
     <label><input type="radio" name="view" value="purchases" data-testid="view-purchases"
       ${operation === 'purchase' ? 'checked' : ''}
-      hx-get="/ui/lines/panel" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
+      hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки${counts ? ' · '+counts.purchase : ''}</label>
     </form>
     ${filtersPanel(filters, { operation, active })}
     </div>
-    ${actionsBlock(marked, { hiddenMarkedIds, view: operation })}
+    ${actionsBlock(marked, { hiddenMarkedIds, view: operation, role })}
   </div>
   ${filterChips(filters, operation === 'purchase' ? 'purchases' : 'sales')}
+  ${note ? `<p class="hint-partial" role="status">${escAttr(note)}</p>` : ''}
+  ${mine && !rows.length && !active ? '<p class="hint" role="status">Для вашей роли в этом разделе нет открытых задач.</p>' : ''}
   ${rows.length === 0 && active > 0
     ? `<p class="hint" data-testid="lines-filtered-empty">
-         Под заданный отбор не подходит ни одна строка.
-         <a href="/lines">Сбросить отбор</a>.
+         ${foundElsewhere
+           ? `В этом разделе совпадений нет. <a data-testid="other-view-match" href="/lines?${escAttr(otherLink.toString())}">Открыть найденное в разделе «${other === 'sale' ? 'Продажи' : 'Закупки'}»</a>.`
+           : 'Под заданный отбор не подходит ни одна строка.'}
+         <a href="/lines?view=${operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${filters.tasks}">Сбросить отбор</a>.
        </p>`
     : ''}
-  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, statuses: [...STATUSES], signedOriginal: false })}
+  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, tasks:mine, statuses: [...STATUSES], signedOriginal: false })}
 </div>`;
 }
 
@@ -100,6 +125,7 @@ const escAttr = (v: string): string =>
 /** Значения отбора из тела POST-формы (действующие операции должны их сохранять, E1/E5). */
 export function filtersOfBody(form: Record<string, unknown>): FilterValues {
   const out: Record<string, unknown> = {};
+  if (form.tasks === 'mine' || form.tasks === 'all') out.tasks = form.tasks;
   for (const k of ['status', 'number', 'name', 'article', 'clientNumber', 'customer', 'supplier',
     'urgency', 'base', 'plate', 'comment', 'dateFrom', 'dateTo', 'marked'] as const) {
     const v = form[k];
@@ -117,11 +143,23 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
     title: 'Строки заказов',
     testId: 'page-lines',
     body: await linesPanel(operation, filters, role, actorId) + `
+      <dialog id="line-warning" class="modal" data-actor="${escAttr(actorId)}"
+        aria-labelledby="warning-title" aria-describedby="warning-effect warning-context">
+        <header><h2 id="warning-title"></h2>
+          <button type="button" class="dialog-close" aria-label="Закрыть" data-choice="close">×</button></header>
+        <dl><div><dt>Было</dt><dd data-before></dd></div><div><dt>Станет</dt><dd data-after></dd></div></dl>
+        <p id="warning-effect"></p>
+        <p id="warning-context" class="hint"></p>
+        <label><input type="checkbox" name="mute"> Больше не предупреждать</label>
+        <small>Только для этого действия в данном браузере. Вернуть предупреждения можно в меню пользователя.</small>
+        <footer><button type="button" autofocus data-choice="cancel">Отмена</button>
+          <button type="button" class="modal-primary" data-choice="apply">Подтвердить</button></footer>
+      </dialog>
       <dialog id="line-card" aria-labelledby="line-card-title"><header><h2 id="line-card-title">Карточка строки</h2>
       <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>
       <button type="button" class="dialog-close" data-card-close aria-label="Закрыть" title="Закрыть">×</button></header>
       <ul id="card-parts" aria-label="Детали заказа" hidden></ul>
-      <p role="status" class="card-message"></p><div class="card-fields"></div></dialog>`,
+      <p role="status" class="card-message"></p><section class="card-process" aria-label="Движение по процессу" hidden></section><div class="card-fields"></div></dialog>`,
   });
 }
 

@@ -133,7 +133,7 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const res = await app.request('/lines/step', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-      body: JSON.stringify({ dir, attachment, selection: { ids: String(form.ids ?? '').split(','), process: String(form.process ?? ''), step: Number(form.step) } }),
+      body: JSON.stringify({ dir, attachment, confirmed:form.confirmed === 'true', selection: { ids: String(form.ids ?? '').split(','), process: String(form.process ?? ''), step: Number(form.step) } }),
     });
     if (!res.ok) {
       const problem = await res.json() as { message?: string };

@@ -1,3 +1,4 @@
+import { confirmedPatch } from '../helpers/confirmed-patch.ts';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { request } from '../helpers/request.ts';
 import { resetTo, seedProcess, seedRefs } from '../../db/seed.ts';
@@ -20,12 +21,7 @@ const post = (url: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 const mark = (id: string) => post(`/lines/${id}/mark`, { marked: true });
-const patch = (id: string, field: string, value: unknown) =>
-  json(`/lines/${id}`, {
-    method: 'PATCH',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ field, value }),
-  });
+const patch = (id: string, field: string, value: unknown) => confirmedPatch('/lines/'+id,{field,value});
 
 const movesOf = async (lineId: string, kind: string): Promise<number> =>
   Number((await pool.query<{ n: string }>(

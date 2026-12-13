@@ -1,6 +1,7 @@
+import { actorOfId } from './selection.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
-import { guard } from './auth.ts';
+import { guard, userIdOf } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import { purchasePanel } from './views/purchase.ts';
 import { sessionHeaders } from './internal-call.ts';
@@ -20,7 +21,7 @@ import { sessionHeaders } from './internal-call.ts';
 export const purchaseUi = new Hono();
 
 /** Строка, для которой снабженец собирается закупать. */
-async function markedLine(): Promise<{
+async function markedLine(actorId: string): Promise<{
   id: string; nomenclature_id: string | null;
   fact_name: string | null; nomenclature: string | null; article: string | null;
 } | null> {
@@ -30,19 +31,19 @@ async function markedLine(): Promise<{
   }>(
     `select l.id, l.nomenclature_id, f.fact_name, n.name as nomenclature, n.article
        from line l
-       join line_mark m on m.id = l.id and m.marked
+       join line_selection m on m.line_id = l.id and m.actor_id = $1
        left join line_fact f on f.id = l.id
        left join nomenclature n on n.id = l.nomenclature_id and n.deleted_at is null
       where not l.deleted
       order by l.order_date, l.id
-      limit 1`,
+      limit 1`, [actorId],
   );
   return r.rows[0] ?? null;
 }
 
 /** Панель закупки для отмеченной строки. */
-export async function purchaseForm(): Promise<string> {
-  const line = await markedLine();
+export async function purchaseForm(actorId: string): Promise<string> {
+  const line = await markedLine(actorId);
   if (!line) {
     return '<div id="purchase-panel" data-testid="purchase-panel">' +
       '<p class="hint-partial" data-testid="purchase-note">Отметьте строку — покажу, у кого её брали.</p></div>';
@@ -116,7 +117,7 @@ purchaseUi.get('/ui/supply/new-purchase', async (c) => {
       noRight.status as 403,
     );
   }
-  return c.html(await purchaseForm());
+  return c.html(await purchaseForm(actorOfId(userIdOf(c))));
 });
 
 // --- POST /ui/supply/purchase — создать закупку --------------------------------------
@@ -129,23 +130,20 @@ purchaseUi.post('/ui/supply/purchase', async (c) => {
   const lineId = String(form.lineId ?? '');
 
   if (!supplierId) {
-    return c.html(await purchaseForm(), 400);
+    return c.html(await purchaseForm(actorOfId(userIdOf(c))), 400);
   }
 
-  // Отмечаем ИМЕННО эту строку: заказ поставщику строится по отмеченным, а отметок
-  // в списке могло остаться несколько от прошлых действий.
-  await pool.query(`update line_mark set marked = (id = $1) where id in
-    (select id from line_mark where marked or id = $1)`, [lineId]);
-  await pool.query(
-    `insert into line_mark (id, marked) values ($1, true)
-     on conflict (id) do update set marked = true`, [lineId]);
+  const actorId = actorOfId(userIdOf(c));
+  if (!lineId || (await markedLine(actorId))?.id !== lineId) {
+    return c.html('<div id="purchase-panel">Выбор изменился. Откройте закупку заново.</div>', 409);
+  }
 
   const { app } = await import('./server.ts');
   const res = await app.request('/supplier-orders', {
     method: 'POST',
     // Сессия, а не заголовок x-role: заголовок больше не даёт роль (см. uth.ts).
     headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-    body: JSON.stringify({ supplierId }),
+    body: JSON.stringify({ supplierId, lineId }),
   });
 
   if (!res.ok) {

@@ -32,10 +32,10 @@ const scenarios = (model.scenarios ?? []).map((s) => ({
       n: i + 1,
       nodes: ids,
       /** Подписи узлов: приложение не должно знать про модель. */
-      titles: ids.map((id) => byId.get(id)?.title ?? id),
+      titles: ids.map((id) => id === 'M1' ? 'Автоматическая регистрация в Vitauto' : byId.get(id)?.title ?? id),
       /** Роли узлов — по ним видно, кто выполняет шаг. */
       roles: [...new Set(ids.map((id) => byId.get(id)?.role ?? '').filter(Boolean))],
-      note: st.note ?? '',
+      note: ids.includes('M1') ? 'Vitauto регистрирует заявку по заказу клиента и передаёт её менеджеру на подбор номенклатуры.' : st.note ?? '',
       /** Состояние строки ПОСЛЕ шага — по нему схема связывается с данными. */
       status: st.status ?? null,
     };

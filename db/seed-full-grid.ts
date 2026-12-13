@@ -100,7 +100,11 @@ try {
       urgency:'Плановая',territory:'Москва',comment:step.titles.join(' / '),comment2:'Полный пример · '+number});
     await insert('line_fact',keyLine,{client_order_number:number,fact_name:part.name,fact_qty:String(qty),fact_unit:'шт',vehicle_plate:'А001АА77',fact_article:part.article});
     const linked = {customer_order_id:order,customer_id:customer,internal_order_number:number,order_date:date};
+    // У закупки свой этап. В возврате поставщику исходная закупка относится к основному маршруту.
+    const buyRoute = process.id === 'return_mgr' ? PROCESSES.find(p => p.id === 'happy')! : process;
+    const buyNode = receipt ? 'K1' : has('P2') ? 'P2' : has('P1') ? 'P1' : 'M4';
     const bought = purchase ? await insert('line',key+'/buy',{...linked,operation:'purchase',parent_line_id:line,
+      process_id:buyRoute.id,process_step:buyRoute.steps.find(s => s.nodes.includes(buyNode))!.n,
       supplier_order_id:purchase,supplier_offer_id:offer,receipt_id:receipt,supplier_id:supplier,nomenclature_id:product,
       warehouse_id:warehouse,batch_id:batch,cell_id:batch ? cell : null,quantity:purchaseQty,cost_price:cost,
       status:receipt ? 'to_stock' : has('P2') ? 'in_transit' : 'ordered'}) : null;
@@ -108,6 +112,7 @@ try {
       const hour = await insert('unit','labor-hour',{code:'FULL-H',name:'нормо-час'});
       const labor = await insert('nomenclature','labor',{code:'FULL-REPAIR',name:'Установка и проверка детали',kind:'service',unit_id:hour});
       await insert('line',key+'/labor',{...linked,operation:'sale',contract_id:contract,work_order_id:work,
+        process_id:process.id,process_step:process.steps.find(s => s.nodes.includes(has('G9') ? 'G9' : 'G1'))!.n,
         nomenclature_id:labor,service_type_id:'22222222-2222-2222-2222-222222222202',executor_id:'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee04',
         status:has('G9') ? 'closed' : 'new',quantity:1.5,norm_hours:1.5,sale_price:2000});
     }

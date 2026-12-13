@@ -38,6 +38,64 @@
     if (typeof cell.value === 'boolean') return cell.value ? 'Да' : 'Нет';
     return String(cell.value);
   }
+  function shipmentForm({linked,options}) {
+    const form = document.createElement('form');
+    form.className = 'shipment-editor';
+    form.innerHTML = `<label class="shipment-options">Отгрузка заказа
+      <select name="document"><option value="">Новая отгрузка</option></select></label>
+      <label>Дата отгрузки<input name="shipment_date" type="date" required></label>
+      <label>Номер отгрузки<input name="shipment_number" maxlength="100" required placeholder="Введите номер"></label>
+      <small></small><button type="submit">Сохранить отгрузку</button>`;
+    const select = form.elements.document;
+    const date = form.elements.shipment_date;
+    const number = form.elements.shipment_number;
+    const hint = form.querySelector('small');
+    const button = form.querySelector('button');
+    for (const doc of options) {
+      select.add(new Option(doc.number + ' · ' + doc.date.split('-').reverse().join('.'),doc.id));
+    }
+    form.querySelector('.shipment-options').hidden = !!linked || !options.length;
+    const selected = () => linked || options.find(d=>d.id===select.value);
+    const draft = {date:'',number:''};
+    date.oninput = () => { draft.date=date.value; };
+    number.oninput = () => { draft.number=number.value; };
+    select.onchange = () => {
+      const doc = selected();
+      date.value = doc?.date ?? draft.date;
+      number.value = doc?.number?.trim() || draft.number;
+      date.readOnly = !!doc;
+      number.readOnly = !!doc && !linked;
+      lineWarnings.label(button, linked ? 'shipment.number' : doc ? 'shipment.link' : 'shipment.create',
+        linked ? 'Сохранить номер' : doc ? 'Привязать отгрузку' : 'Создать черновик');
+      hint.textContent = linked ? 'Номер изменится у всех строк документа (' + linked.affected + ').'
+        : doc ? 'Строка войдёт в выбранный черновик.' : 'Будет создан черновик для этой строки.';
+    };
+    select.onchange();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (saving) return;
+      const doc = selected();
+      const data = {number:number.value.trim(),date:date.value,shipmentId:doc?.id,shipmentVersion:doc?.version,confirmed:true};
+      if (!data.number) { number.focus(); return; }
+      if (!await lineWarnings.ask(button, button.dataset.actionLabel + '?',
+        linked ? 'Без номера' : 'Нет привязки', data.number + ' от ' + data.date.split('-').reverse().join('.'),
+        hint.textContent, 'Статус и остатки не изменятся.')) return;
+      saving = true;
+      button.disabled = true;
+      try {
+        const response = await fetch('/ui/lines/' + encodeURIComponent(currentId) + '/shipment',{
+          method:'POST', headers:{'Content-Type':'application/json','If-Match':String(version)},body:JSON.stringify(data),
+        });
+        if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить отгрузку.');
+        dirty = true;
+        await reloadKeepingDrafts(form);
+        message.textContent = 'Отгрузка сохранена.';
+      } catch (error) { message.textContent = error.message; }
+      finally { saving=false; button.disabled=false; }
+    };
+    return form;
+  }
   async function load(id) {
     const response = await fetch('/ui/lines/' + encodeURIComponent(id) + '/card');
     if (!response.ok) throw Error('Не удалось загрузить строку. Обновите страницу.');
@@ -45,9 +103,34 @@
     if (id !== currentId || !dialog.open) return;
     version = card.version;
     showParts(card.parts);
-    title.textContent = [card.number || 'Строка заказа',card.process && card.process + ' · шаг ' + card.step].filter(Boolean).join(' / ');
+    renderLineProcess(dialog.querySelector('.card-process'), card, async (path, body, file) => {
+      if (saving || card.id !== currentId || version !== card.version) return;
+      if (fields.querySelector('[data-changed]')) {
+        message.textContent = 'Сначала сохраните изменения полей или заново откройте карточку.';
+        return;
+      }
+      saving = true;
+      message.textContent = body.cardVersion ? 'Создание закупки…' : 'Проверка перехода…';
+      try {
+        if (file) body.attachment = await readStepFile(file);
+        const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        if (!response.ok) throw Error((await response.json()).message || 'Не удалось изменить шаг.');
+        const order = body.cardVersion ? await response.json() : null;
+        dirty = true;
+        await load(currentId);
+        message.textContent = order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
+          ? 'Заявка зарегистрирована в Vitauto и передана на подбор номенклатуры (M2).' : 'Переход записан в журнал.';
+      } catch (error) { message.textContent = error.message; }
+      finally { saving = false; }
+    });
+    title.textContent = card.number || 'Строка заказа';
     fields.replaceChildren();
     for (const cell of card.cells) {
+      if (card.shipment && cell.id === 'shipment_date') {
+        fields.append(shipmentForm(card.shipment));
+        continue;
+      }
+      if (card.shipment && cell.id === 'shipment_number') continue;
       const row = document.createElement('div');
       row.className = 'card-line';
       const label = document.createElement(cell.field ? 'label' : 'span');
@@ -56,6 +139,9 @@
       if (cell.field) {
         const form = document.createElement('form');
         form.dataset.field = cell.field;
+        form.dataset.title = cell.title;
+        form.dataset.before = JSON.stringify(cell.value ?? null);
+        form.dataset.status = card.statusTitle;
         const input = document.createElement('input');
         input.name = 'value';
         input.id = 'card-input-' + cell.field;
@@ -65,7 +151,7 @@
         input.checked = cell.value === true;
         input.value = cell.value ?? '';
         const button = document.createElement('button');
-        button.textContent = 'Сохранить';
+        lineWarnings.label(button, 'edit.' + cell.field, 'Сохранить');
         button.setAttribute('aria-label','Сохранить поле «' + cell.title + '»');
         form.append(input,button);
         row.append(form);
@@ -82,6 +168,7 @@
     if (!open) return;
     currentId = open.dataset.line;
     dirty = false;
+    dialog.querySelector('.card-process').hidden = true;
     partsToggle.hidden = true;
     partsToggle.setAttribute('aria-expanded', 'false');
     partsList.hidden = true;
@@ -89,7 +176,11 @@
     title.textContent = 'Карточка строки';
     message.textContent = 'Загрузка…';
     dialog.showModal();
-    try { await load(currentId); message.textContent = ''; }
+    try {
+      await load(currentId);
+      message.textContent = '';
+      if (open.dataset.shipment) fields.querySelector('[name="' + open.dataset.shipment + '"]')?.focus();
+    }
     catch (error) { message.textContent = error.message; }
   });
   dialog.querySelector('[data-card-close]').onclick = () => { if (!saving) dialog.close(); };
@@ -104,32 +195,38 @@
     const form = event.target;
     const input = form.elements.value;
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
+    if (!await confirmLineEdit(form.querySelector('button'), form.dataset.field, form.dataset.title,
+      JSON.parse(form.dataset.before), value, form.dataset.status)) return;
     saving = true;
     message.textContent = 'Сохранение…';
     try {
       const response = await fetch('/lines/' + encodeURIComponent(currentId),{
         method:'PATCH', headers:{'Content-Type':'application/json','If-Match':String(version)},
-        body:JSON.stringify({field:form.dataset.field,value}),
+        body:JSON.stringify({field:form.dataset.field,value,confirmed:true}),
       });
       if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить поле.');
       dirty = true;
-      // Перечитать вычисляемые значения, сохранив черновики в остальных полях.
-      const drafts = new Map();
-      for (const other of fields.querySelectorAll('form')) {
-        const el = other.elements.value;
-        if (other !== form && el.dataset.changed) drafts.set(other.dataset.field,[el.value,el.checked]);
-      }
-      await load(currentId);
-      for (const other of fields.querySelectorAll('form')) {
-        const draft = drafts.get(other.dataset.field);
-        if (!draft) continue;
-        const el = other.elements.value;
-        [el.value,el.checked] = draft;
-        el.dataset.changed = 'true';
-      }
+      await reloadKeepingDrafts(form);
       message.textContent = 'Поле сохранено.';
     } catch (error) { message.textContent = error.message; }
     finally { saving = false; }
   });
+  async function reloadKeepingDrafts(form) {
+    const drafts = new Map();
+    const shipment = fields.querySelector('.shipment-editor');
+    for (const other of fields.querySelectorAll('form[data-field]')) {
+      const el = other.elements.value;
+      if (other !== form && el.dataset.changed) drafts.set(other.dataset.field,[el.value,el.checked]);
+    }
+    await load(currentId);
+    if (shipment && shipment !== form) fields.querySelector('.shipment-editor')?.replaceWith(shipment);
+    for (const other of fields.querySelectorAll('form[data-field]')) {
+      const draft = drafts.get(other.dataset.field);
+      if (!draft) continue;
+      const el = other.elements.value;
+      [el.value,el.checked] = draft;
+      el.dataset.changed = 'true';
+    }
+  }
   fields.addEventListener('input', event => { event.target.dataset.changed = 'true'; });
 })();

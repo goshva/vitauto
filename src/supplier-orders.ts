@@ -1,3 +1,4 @@
+import { purchasePoint } from './card-purchase.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -79,6 +80,8 @@ supplierOrders.openapi(createRoute({
     supplierId: uuid.optional().describe('Если не указан — берётся из строки'),
     receiptDate: z.string().optional().describe('Ожидаемая дата поступления'),
     lineId: uuid.optional(),
+    cardVersion: z.number().int().positive().optional(),
+    confirmed: z.boolean().optional(),
     offerId: uuid.optional(),
   }) } } } },
   responses: {
@@ -88,7 +91,9 @@ supplierOrders.openapi(createRoute({
     409: { description: 'Нет отмеченных строк, годных к закупке' },
   },
 }), async (c) => {
-  const { supplierId, receiptDate, lineId, offerId } = c.req.valid('json');
+  const { supplierId, receiptDate, lineId, offerId, cardVersion, confirmed } = c.req.valid('json');
+  if (cardVersion !== undefined && (!confirmed || !lineId || !supplierId || offerId || receiptDate))
+    return problemResponse(c,new Problem(400,'card_purchase','Выберите поставщика и подтвердите закупку.'));
 
   const marked = await pool.query<{ id: string; status: string; supplier_id: string | null; name: string }>(
     `select l.id, l.status, l.supplier_id, coalesce(f.fact_name, l.id::text) as name
@@ -101,7 +106,7 @@ supplierOrders.openapi(createRoute({
 
   const ready = marked.rows.filter((l) => ORDERABLE.includes(l.status));
   if (ready.length === 0) {
-    const why = marked.rowCount === 0
+    const why = lineId && !marked.rowCount ? 'Строка недоступна или закупка уже создана.' : marked.rowCount === 0
       ? 'Нет отмеченных строк.'
       : `Отмеченные строки не годны к закупке (статусы: ${[...new Set(marked.rows.map((l) => l.status))].join(', ')}).`;
     return problemResponse(c, new Problem(409, 'nothing_marked',
@@ -112,11 +117,21 @@ supplierOrders.openapi(createRoute({
   try {
     await client.query('begin');
     await client.query("select pg_advisory_xact_lock(hashtext('supplier-order-number'))");
-    const locked = await client.query(`select id from line where id=any($1::uuid[]) and not deleted
+    const locked = await client.query(`select id,version,status,operation,process_id,process_step,nomenclature_id,quantity from line where id=any($1::uuid[]) and not deleted
       and supplier_order_id is null and status=any($2) order by id for update`,[ready.map(r=>r.id),ORDERABLE]);
     if (locked.rowCount !== ready.length) {
       await client.query('rollback');
       return problemResponse(c, new Problem(409,'version_conflict','Строки изменились. Обновите очередь.'));
+    }
+    if (cardVersion !== undefined) {
+      const row = locked.rows[0];
+      if (row.version !== cardVersion || row.status !== 'ordered' || !(Number(row.quantity)>0)
+          || purchasePoint(row.operation,row.process_id,row.process_step) !== 'M4')
+        throw new Problem(409,'version_conflict','Строка изменилась. Откройте карточку заново.');
+      const valid = await client.query(`select 1 from counterparty cp,nomenclature n
+        where cp.id=$1 and cp.is_supplier and not cp.inactive and cp.deleted_at is null
+          and n.id=$2 and n.deleted_at is null for share of cp,n`,[supplierId,row.nomenclature_id]);
+      if (!valid.rowCount) throw new Problem(409,'invalid_purchase','Проверьте поставщика и номенклатуру.');
     }
     if (offerId) {
       const chosen = await client.query(`update line l set supplier_offer_id=o.id,
@@ -150,7 +165,9 @@ supplierOrders.openapi(createRoute({
       // Статус не меняем: задание (M4) уже перевело строки в «Заказан».
       // Заказ поставщику фиксирует КОМУ и КОГДА — это отдельный факт.
       await client.query(
-        `update line set supplier_order_id = $2, supplier_id=case when $3::uuid is null then supplier_id else $3 end,
+        `update line set supplier_order_id = $2,
+           supplier_offer_id=case when $3::uuid is not null and supplier_id is distinct from $3 then null else supplier_offer_id end,
+           supplier_id=case when $3::uuid is null then supplier_id else $3 end,
            version = version + 1, updated_at = now()
           where id = $1`,
         [line.id, orderId, lineId ? supplierId ?? null : null],
@@ -158,17 +175,18 @@ supplierOrders.openapi(createRoute({
       if (!lineId) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
     }
 
-    await client.query('commit');
     const skipped = marked.rows.filter((l) => !ORDERABLE.includes(l.status))
       .map((l) => `${l.name}: из статуса «${l.status}» заказ поставщику не создаётся`);
     // Журнал: без этой записи история документа начиналась бы с удаления.
     await record(c, {
       entity: 'supplier_order', entityId: orderId, action: 'create',
-      newValue: number,
-    });
+      newValue: number, details:{lineId,supplierId,cardVersion,confirmed},
+    }, client, {strict:true});
+    await client.query('commit');
     return c.json({ id: orderId, number, lines: ready.length, skipped }, 201);
   } catch (e) {
     await client.query('rollback');
+    if (e instanceof Problem) return problemResponse(c,e);
     throw e;
   } finally {
     client.release();

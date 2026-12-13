@@ -127,15 +127,17 @@ for (let i = 0; i < COUNT; i++) {
     + ` '44444444-4444-4444-4444-444444444401') on conflict (id) do nothing;`,
   );
 
+  // Отмена останавливает исходную продажу до закупки. Статус cancelled блокирует движение.
+  const route = isCancelled ? "'happy', 3" : isReturn ? "'return', 1" : "'happy', 17";
   lines.push(
     `insert into line (id, customer_order_id, operation, status, quantity,`
     + ` nomenclature_id, customer_id, contract_id, order_date, cost_price, sale_price,`
-    + ` shipment_doc_id, warehouse_id, internal_order_number)`
+    + ` shipment_doc_id, warehouse_id, internal_order_number, process_id, process_step)`
     + ` values ('${lineId}', '${orderId}', 'sale', '${status}', ${qty},`
     + ` '${nom.id}', '${customer.id}', '${customer.contract}',`
     + ` current_date - ${daysAgo}, ${nom.cost}, ${Math.round(price / qty * 100) / 100},`
     + ` '${shipmentId}', '44444444-4444-4444-4444-444444444401',`
-    + ` 'ИП-${1000 + i}') on conflict (id) do nothing;`,
+    + ` 'ИП-${1000 + i}', ${route}) on conflict (id) do nothing;`,
   );
 
   lines.push(

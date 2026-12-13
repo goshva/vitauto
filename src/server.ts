@@ -75,6 +75,7 @@ app.onError((err, c) => {
 
 // `GET /lines` — адрес ЭКРАНА: браузер получает HTML, агент — JSON. Регистрируется ДО
 // JSON-маршрута: иначе JSON перехватил бы браузер.
+app.get('/line', c => c.redirect('/lines' + new URL(c.req.url).search));
 app.get('/lines', async (c, next) => {
   if (!wantsHtml(c)) return next();
   const view = c.req.query('view');

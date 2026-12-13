@@ -1,6 +1,9 @@
+import { pickingDocs } from './picking.ts';
+import { supplierDetail } from './supplier-order-detail.ts';
+import { supplierPage } from './views/supplier-detail.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
-import { layout } from './views/html.ts';
+import { layout, esc } from './views/html.ts';
 import { documentsTable, type DocumentRow } from './views/documents.ts';
 import { app } from './server.ts';
 import { RETURN_STATES } from './domain/return-state.ts';
@@ -54,7 +57,7 @@ const KINDS: DocKind[] = [
   {
     key: 'supplier-orders', title: 'Заказы поставщику', table: 'supplier_order', api: '/supplier-orders',
     states: SUPPLIER_ORDER_STATES,
-    action: (id, to) => ({ path: `/supplier-orders/${id}/${to}` }),
+    action: (id, to) => ({ path: `/supplier-orders/${id}/${to === 'confirmed' ? 'confirm' : to === 'cancelled' ? 'cancel' : to === 'received' ? 'receive' : to}` }),
   },
   {
     key: 'work-orders', title: 'Заказ-наряды', table: 'work_order', api: '/work-orders',
@@ -69,14 +72,14 @@ const kindOf = (key: string): DocKind | undefined => KINDS.find((k) => k.key ===
 
 /** Список документов вида: строки таблицы с заголовком состояния. */
 async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow[]> {
-  const r = await pool.query<{ id: string; number: string | null; date: Date; status: string }>(
-    `select id, number, date, status from ${kind.table} where deleted_at is null
+  const r = await pool.query<{ id: string; number: string | null; display_date: string; status: string }>(
+    `select id, number, to_char(date,'DD.MM.YYYY') as display_date, status from ${kind.table} where deleted_at is null
       and ($1::uuid is null or id=$1) order by date desc, number limit 200`,[documentId ?? null],
   );
   return r.rows.map((x) => ({
     id: x.id,
     number: x.number,
-    date: x.date.toISOString().slice(0, 10),
+    date: x.display_date,
     status: x.status,
     statusTitle: kind.states[x.status]?.title ?? x.status,
     next: (kind.states[x.status]?.next ?? []).map((to) => ({
@@ -86,15 +89,15 @@ async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow
   }));
 }
 
-function page(kind: DocKind, rows: DocumentRow[], role: string): string {
-  const tabs = KINDS.map(
+function page(kind: Pick<DocKind,"key"|"title">, rows: DocumentRow[], role: string): string {
+  const tabs = (canPick(role) ? [...KINDS,pickingKind] : KINDS).map(
     (k) => `<a href="/documents/${k.key}" data-testid="tab-${k.key}"
       class="${k.key === kind.key ? 'tab-active' : ''}">${k.title}</a>`,
   ).join('\n      ');
 
   return layout({
     active: 'documents',
-    title: kind.title,
+    role, title: kind.title,
     testId: `page-documents-${kind.key}`,
     body: `<nav class="tabs" data-testid="doc-tabs">
       ${tabs}
@@ -110,11 +113,70 @@ function page(kind: DocKind, rows: DocumentRow[], role: string): string {
       : ''}
     ${rows.length === 0
       ? `<p data-testid="documents-empty">Документов «${kind.title}» пока нет</p>`
-      : documentsTable(kind.key, rows, role === 'admin')}`,
+      : documentsTable(kind.key, rows, role === 'admin' && kind.key !== 'picking')}`,
   });
 }
 
 documentsUi.get('/documents', c => c.redirect('/documents/returns'));
+documentsUi.get('/documents/supplier-orders/:id', async c => {
+  const id = uuid.safeParse(c.req.param('id'));
+  if (!id.success) return c.notFound();
+  const data = await supplierDetail(id.data);
+  if (!data) return c.notFound();
+  return c.html(supplierPage(data,roleOf(c)));
+});
+const canPick = (role:string) => ['manager','admin','storekeeper'].includes(role);
+const pickingKind = {key:'picking',title:'Задания на комплектацию'};
+documentsUi.get('/documents/', c => c.redirect('/documents/returns'));
+documentsUi.get('/documents/picking',async c=>{
+  const role = roleOf(c);
+  if (!canPick(role)) return c.notFound();
+  const rows = (await pickingDocs()).map(t=>({
+    id:t.id,number:(t.standalone?'К3-':'ЗК-')+t.id.slice(0,8)+' · '+(t.part.internalOrderNumber || t.part.clientOrderNumber || 'Без номера'),
+    date:t.issued,status:t.completed?'assembled':'assembly',statusTitle:t.completed?'Собрано':'На комплектации',next:[]
+  }));
+  return c.html(page(pickingKind,rows,role));
+});
+
+function partsTable(parts:Record<string,string>[]) {
+  if (!parts.length) return '<p>Нет связанных строк.</p>';
+  return `<div class="po-scroll"><table class="docs"><thead><tr>
+    <th>Заказ</th><th>Заказ клиента</th><th>Заказчик</th><th>Артикул</th><th>Наименование</th>
+    <th>Количество</th><th>Ед.</th><th>Ячейка</th><th>Партия</th></tr></thead><tbody>
+    ${parts.map(p=>'<tr>'+[p.internalOrderNumber,p.clientOrderNumber,p.customer,p.nomenclatureArticle || p.factArticle,
+      p.nomenclature || p.factName,p.quantity,p.nomenclatureUnit,p.stockCell,p.batch]
+      .map(value=>'<td>'+esc(String(value ?? '—'))+'</td>').join('')+'</tr>').join('')}
+    </tbody></table></div>`;
+}
+
+documentsUi.get('/documents/picking/:id',async c=>{
+  const id = uuid.safeParse(c.req.param('id')), role = roleOf(c);
+  if (!id.success || !canPick(role)) return c.notFound();
+  const [t] = await pickingDocs(id.data);
+  if (!t) return c.notFound();
+  const title = (t.standalone?'Подтверждение комплектации К3-':'Задание на комплектацию ЗК-')+id.data.slice(0,8);
+  return c.html(layout({role,title,active:'documents',testId:'picking-detail',body:`
+    <a href="/documents/picking">← Задания на комплектацию</a>
+    <p>${t.standalone?'Подтверждение':'Задание сформировано'} · ${esc(t.issued)} МСК · ${esc(t.author ?? 'Vitauto')}</p>
+    ${partsTable([t.part])}
+    <p>${t.completed?'Комплектацию подтвердил кладовщик · '+esc(t.keeper ?? '—')+' · '+esc(t.completed)+' МСК':'Ожидает подтверждения кладовщика'}</p>
+    ${t.photo?'<a href="/lines/step/evidence/'+esc(t.photo)+'">Скачать фото комплектации</a>':''}`}));
+});
+
+documentsUi.get('/documents/:kind/:id',async c=>{
+  const id = uuid.safeParse(c.req.param('id')), kind = kindOf(c.req.param('kind'));
+  if (!kind || !id.success) return c.notFound();
+  const fk = new Map([['returns','return_id'],['shipments','shipment_doc_id'],['work-orders','work_order_id']]).get(kind.key);
+  if (!fk) return c.notFound();
+  const [doc] = await loadDocs(kind,id.data);
+  if (!doc) return c.notFound();
+  const {rows} = await pool.query(`select v."internalOrderNumber",v."clientOrderNumber",v.customer,
+    v."stockCell",v.batch,v."nomenclatureArticle",v.nomenclature,v."factName",v."factArticle",v."nomenclatureUnit",v.quantity
+    from line l join line_view v on v.id=l.id where l.${fk}=$1 and not l.deleted order by v."order"`,[id.data]);
+  return c.html(layout({role:roleOf(c),active:'documents',testId:'document-detail',title:kind.title+' · '+(doc.number ?? 'Без номера'),
+    body:`<a href="/documents/${kind.key}">← ${kind.title}</a>
+      <p>${esc(doc.date)} · <strong>${esc(doc.statusTitle)}</strong></p>${partsTable(rows)}`}));
+});
 documentsUi.get('/documents/:kind/:id/print', async c => {
   if (roleOf(c) !== 'admin') return c.text('Редактирование печатной копии доступно администратору.', 403);
   const id = uuid.safeParse(c.req.param('id'));

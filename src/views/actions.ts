@@ -21,6 +21,7 @@ import { stepsPanel } from './steps.ts';
 // действия из справочников и канбана.
 
 export interface ActionsContext {
+  role?: string;
   /** Отмеченные строки, скрытые текущим отбором (E3: состав выбора виден явно). */
   hiddenMarkedIds?: string[];
   /** Раздел для сохранения контекста при перерисовке (E5). */
@@ -80,7 +81,7 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
   //
   // Для строк ВНЕ процесса кнопки шагов не строятся — «следующий шаг» для них не определён,
   // и там работают прежние переходы по состояниям.
-  const steps = stepsPanel(lines, hiddenCount > 0);
+  const steps = stepsPanel(lines, hiddenCount > 0, ctx.role);
 
   // Панель шагов отдаётся ВМЕСТО кнопок состояний, а не рядом: два набора кнопок на одно
   // действие оператор читает как выбор и жмёт наугад.

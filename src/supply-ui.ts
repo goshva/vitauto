@@ -36,7 +36,7 @@ supplyUi.get('/ui/supply/:id/:detail', async c => {
   const r = rows.find(row=>row.id===id.data);
   if (!r) return c.notFound();
   const list = (items:string[], empty:string) => items.length ? '<ul>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul>' : '<p>'+empty+'</p>';
-  const docs = r.deliveries.map(d=>`<a href="/documents/supplier-orders?document=${d.id}#doc-${d.id}">${esc(d.number)}</a> · ${esc(d.supplier)}
+  const docs = r.deliveries.map(d=>`<a href="/documents/supplier-orders/${d.id}">${esc(d.number)}</a> · ${esc(d.supplier)}
     · к получению ${d.remaining} · ${esc(d.due || 'Срок не указан')}${d.receipt?' · Поступление '+esc(d.receipt):''}`);
   if (c.req.param('detail') === 'docs') {
     const related = bills.filter(b=>r.deliveries.some(d=>d.id===b.order_id));
@@ -55,11 +55,15 @@ supplyUi.get('/ui/supply/:id/:detail', async c => {
     ['new','in_work','ordered'].includes(r.status) && r.buy>0 && r.buy===r.quantity;
   const choices = offers.map(o=>`${esc(o.supplier)} · ${o.price==null?'Цена не указана':esc(o.price)+' ₽'} ·
     ${o.deliveryDays==null?'Срок не указан':o.deliveryDays+' дн.'}
-    ${canOrder?`<button class="supply-action" data-action="buy" data-id="${r.id}" data-supplier="${o.supplierId}" data-offer="${o.id}" data-days="${o.deliveryDays??''}">Заказать ${r.buy}</button>`:''}`);
+    ${canOrder?`<details><summary>Новая закупка</summary>
+      <p>${esc(r.name)} · ${r.buy} · ${esc(o.supplier)}</p>
+      <button type="button" class="supply-action" data-action="buy" data-id="${r.id}" data-supplier="${o.supplierId}" data-offer="${o.id}" data-days="${o.deliveryDays??''}">Создать закупку</button>
+    </details>`:''}`);
   if (canOrder && !offers.length) {
     const suppliers = await pool.query('select id,name from counterparty where is_supplier and not inactive and deleted_at is null order by name');
-    return c.html(`<label>Поставщик <select class="supply-vendor"><option value="">Выберите</option>${suppliers.rows.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
-      <button class="supply-action" data-action="buy" data-id="${r.id}">Заказать ${r.buy}</button>`);
+    return c.html(`<details><summary>Новая закупка</summary><p>${esc(r.name)} · ${r.buy}</p>
+      <label>Поставщик <select class="supply-vendor"><option value="">Выберите</option>${suppliers.rows.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
+      <button type="button" class="supply-action" data-action="buy" data-id="${r.id}">Создать закупку</button></details>`);
   }
   return c.html(list(choices,'Предложений поставщиков пока нет.'));
 });

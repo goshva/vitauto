@@ -80,13 +80,13 @@ describe('№14 · панель отбора по каждому полю', () =
     expect(filters, 'панель оказалась ниже списка').toBeLessThan(table);
   });
 
-  test('панель вне области подмены — набранное не пропадёт', async () => {
-    const { body } = await html('/lines');
-    // Форма закрывается ДО начала `#lines-panel`: иначе HTMX заменил бы её вместе
-    // со списком, и оператор потерял бы введённые значения.
-    const filtersEnd = body.indexOf('</form>', body.indexOf('data-testid="filters-panel"'));
-    const panelStart = body.indexOf('data-testid="lines-panel"');
-    expect(filtersEnd, 'панель внутри области подмены').toBeLessThan(panelStart);
+  test('обновление панели сохраняет введённые условия и режим задач', async () => {
+    const { body } = await html('/ui/lines/panel?tasks=mine&comment=под&qtyFrom=2&status=new');
+    expect(body).toContain('name="tasks" value="mine"');
+    expect(body).toMatch(/name="comment"[^>]*value="под"/);
+    expect(body).toMatch(/name="qtyFrom"[^>]*value="2"/);
+    expect(body).toContain('<option value="new" selected>');
+    expect(body).toContain('hx-include="#lines-filter"');
   });
 
   test('пустой отбор подписан словами, а не нулём', async () => {

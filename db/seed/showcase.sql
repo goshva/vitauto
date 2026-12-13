@@ -24,9 +24,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000000000', 'ВИТ-HAPPY-01', current_date, 'sale', 'ВИТ-HAPPY-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000000000', 'e0000000-0000-0000-0000-000000000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-01', 'happy', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000000000', 'ВИТ-HAPPY-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -38,9 +38,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000010000', 'ВИТ-HAPPY-02', current_date, 'sale', 'ВИТ-HAPPY-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000010000', 'e0000000-0000-0000-0000-000000010000', 'sale', 'ordered', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-02', 'happy', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000010000', 'ВИТ-HAPPY-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -54,9 +54,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000020000', 'ВИТ-HAPPY-03', current_date, 'sale', 'ВИТ-HAPPY-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000020000', 'e0000000-0000-0000-0000-000000020000', 'sale', 'paid', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-03', 'happy', 6);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000020000', 'ВИТ-HAPPY-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -72,9 +72,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000030000', 'ВИТ-HAPPY-04', current_date, 'sale', 'ВИТ-HAPPY-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000030000', 'e0000000-0000-0000-0000-000000030000', 'sale', 'in_transit', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-04', 'happy', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000030000', 'ВИТ-HAPPY-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -90,9 +90,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000040000', 'ВИТ-HAPPY-05', current_date, 'sale', 'ВИТ-HAPPY-05', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000040000', 'e0000000-0000-0000-0000-000000040000', 'sale', 'acceptance', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-05');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-05', 'happy', 8);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000040000', 'ВИТ-HAPPY-05', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');
@@ -110,9 +110,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000050000', 'ВИТ-HAPPY-06', current_date, 'sale', 'ВИТ-HAPPY-06', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000050000', 'e0000000-0000-0000-0000-000000050000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-06');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-06', 'happy', 11);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000050000', 'ВИТ-HAPPY-06', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -132,9 +132,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000060000', 'ВИТ-HAPPY-07', current_date, 'sale', 'ВИТ-HAPPY-07', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000060000', 'e0000000-0000-0000-0000-000000060000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-07');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-07', 'happy', 13);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000060000', 'ВИТ-HAPPY-07', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -152,9 +152,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000070000', 'ВИТ-HAPPY-08', current_date, 'sale', 'ВИТ-HAPPY-08', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000070000', 'e0000000-0000-0000-0000-000000070000', 'sale', 'shipped', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-08');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-08', 'happy', 15);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000070000', 'ВИТ-HAPPY-08', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -172,9 +172,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000000080000', 'ВИТ-HAPPY-09', current_date, 'sale', 'ВИТ-HAPPY-09', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000000080000', 'e0000000-0000-0000-0000-000000080000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-09');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-HAPPY-09', 'happy', 17);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000000080000', 'ВИТ-HAPPY-09', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -192,9 +192,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000001000000', 'ВИТ-STOCK-01', current_date, 'sale', 'ВИТ-STOCK-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000001000000', 'e0000000-0000-0000-0000-000001000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-01', 'stock', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000001000000', 'ВИТ-STOCK-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -206,9 +206,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000001010000', 'ВИТ-STOCK-02', current_date, 'sale', 'ВИТ-STOCK-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000001010000', 'e0000000-0000-0000-0000-000001010000', 'sale', 'reserve', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-02', 'stock', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000001010000', 'ВИТ-STOCK-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -228,9 +228,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000001020000', 'ВИТ-STOCK-03', current_date, 'sale', 'ВИТ-STOCK-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000001020000', 'e0000000-0000-0000-0000-000001020000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-03', 'stock', 5);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000001020000', 'ВИТ-STOCK-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -250,9 +250,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000001030000', 'ВИТ-STOCK-04', current_date, 'sale', 'ВИТ-STOCK-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000001030000', 'e0000000-0000-0000-0000-000001030000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-04', 'stock', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000001030000', 'ВИТ-STOCK-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -270,9 +270,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000001040000', 'ВИТ-STOCK-05', current_date, 'sale', 'ВИТ-STOCK-05', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000001040000', 'e0000000-0000-0000-0000-000001040000', 'sale', 'shipped', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-05');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-05', 'stock', 9);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000001040000', 'ВИТ-STOCK-05', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');
@@ -290,9 +290,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000001050000', 'ВИТ-STOCK-06', current_date, 'sale', 'ВИТ-STOCK-06', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000001050000', 'e0000000-0000-0000-0000-000001050000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-06');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-STOCK-06', 'stock', 11);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000001050000', 'ВИТ-STOCK-06', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -310,9 +310,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002000000', 'ВИТ-MIXED_OR-01', current_date, 'sale', 'ВИТ-MIXED_OR-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002000000', 'e0000000-0000-0000-0000-000002000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-01', 'mixed_order', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002000000', 'ВИТ-MIXED_OR-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -324,9 +324,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002010000', 'ВИТ-MIXED_OR-02', current_date, 'sale', 'ВИТ-MIXED_OR-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002010000', 'e0000000-0000-0000-0000-000002010000', 'sale', 'reserve', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-02', 'mixed_order', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002010000', 'ВИТ-MIXED_OR-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -346,9 +346,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002020000', 'ВИТ-MIXED_OR-03', current_date, 'sale', 'ВИТ-MIXED_OR-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002020000', 'e0000000-0000-0000-0000-000002020000', 'sale', 'ordered', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-03', 'mixed_order', 5);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002020000', 'ВИТ-MIXED_OR-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -362,9 +362,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002030000', 'ВИТ-MIXED_OR-04', current_date, 'sale', 'ВИТ-MIXED_OR-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002030000', 'e0000000-0000-0000-0000-000002030000', 'sale', 'paid', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-04', 'mixed_order', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002030000', 'ВИТ-MIXED_OR-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -380,9 +380,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002040000', 'ВИТ-MIXED_OR-05', current_date, 'sale', 'ВИТ-MIXED_OR-05', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002040000', 'e0000000-0000-0000-0000-000002040000', 'sale', 'in_transit', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-05');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-05', 'mixed_order', 8);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002040000', 'ВИТ-MIXED_OR-05', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');
@@ -398,9 +398,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002050000', 'ВИТ-MIXED_OR-06', current_date, 'sale', 'ВИТ-MIXED_OR-06', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002050000', 'e0000000-0000-0000-0000-000002050000', 'sale', 'acceptance', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-06');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-06', 'mixed_order', 9);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002050000', 'ВИТ-MIXED_OR-06', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -418,9 +418,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002060000', 'ВИТ-MIXED_OR-07', current_date, 'sale', 'ВИТ-MIXED_OR-07', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002060000', 'e0000000-0000-0000-0000-000002060000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-07');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-07', 'mixed_order', 12);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002060000', 'ВИТ-MIXED_OR-07', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -440,9 +440,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002070000', 'ВИТ-MIXED_OR-08', current_date, 'sale', 'ВИТ-MIXED_OR-08', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002070000', 'e0000000-0000-0000-0000-000002070000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-08');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-08', 'mixed_order', 14);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002070000', 'ВИТ-MIXED_OR-08', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -460,9 +460,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002080000', 'ВИТ-MIXED_OR-09', current_date, 'sale', 'ВИТ-MIXED_OR-09', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002080000', 'e0000000-0000-0000-0000-000002080000', 'sale', 'shipped', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-09');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-09', 'mixed_order', 16);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002080000', 'ВИТ-MIXED_OR-09', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -480,9 +480,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000002090000', 'ВИТ-MIXED_OR-10', current_date, 'sale', 'ВИТ-MIXED_OR-10', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000002090000', 'e0000000-0000-0000-0000-000002090000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-10');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-MIXED_OR-10', 'mixed_order', 18);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000002090000', 'ВИТ-MIXED_OR-10', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');
@@ -500,9 +500,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003000000', 'ВИТ-DELIVERY-01', current_date, 'sale', 'ВИТ-DELIVERY-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003000000', 'e0000000-0000-0000-0000-000003000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-01', 'delivery_split', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003000000', 'ВИТ-DELIVERY-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -514,9 +514,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003010000', 'ВИТ-DELIVERY-02', current_date, 'sale', 'ВИТ-DELIVERY-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003010000', 'e0000000-0000-0000-0000-000003010000', 'sale', 'ordered', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-02', 'delivery_split', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003010000', 'ВИТ-DELIVERY-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -530,9 +530,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003020000', 'ВИТ-DELIVERY-03', current_date, 'sale', 'ВИТ-DELIVERY-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003020000', 'e0000000-0000-0000-0000-000003020000', 'sale', 'paid', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-03', 'delivery_split', 6);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003020000', 'ВИТ-DELIVERY-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -548,9 +548,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003030000', 'ВИТ-DELIVERY-04', current_date, 'sale', 'ВИТ-DELIVERY-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003030000', 'e0000000-0000-0000-0000-000003030000', 'sale', 'shipped', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-04', 'delivery_split', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003030000', 'ВИТ-DELIVERY-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -568,9 +568,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003040000', 'ВИТ-DELIVERY-05', current_date, 'sale', 'ВИТ-DELIVERY-05', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003040000', 'e0000000-0000-0000-0000-000003040000', 'sale', 'acceptance', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-05');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-05', 'delivery_split', 9);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003040000', 'ВИТ-DELIVERY-05', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');
@@ -588,9 +588,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003050000', 'ВИТ-DELIVERY-06', current_date, 'sale', 'ВИТ-DELIVERY-06', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003050000', 'e0000000-0000-0000-0000-000003050000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-06');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-06', 'delivery_split', 12);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003050000', 'ВИТ-DELIVERY-06', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -610,9 +610,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003060000', 'ВИТ-DELIVERY-07', current_date, 'sale', 'ВИТ-DELIVERY-07', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003060000', 'e0000000-0000-0000-0000-000003060000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-07');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-07', 'delivery_split', 14);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003060000', 'ВИТ-DELIVERY-07', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -630,9 +630,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000003070000', 'ВИТ-DELIVERY-08', current_date, 'sale', 'ВИТ-DELIVERY-08', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000003070000', 'e0000000-0000-0000-0000-000003070000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-08');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DELIVERY-08', 'delivery_split', 16);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000003070000', 'ВИТ-DELIVERY-08', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -650,9 +650,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000004000000', 'ВИТ-VIRTUAL_-01', current_date, 'sale', 'ВИТ-VIRTUAL_-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000004000000', 'e0000000-0000-0000-0000-000004000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-VIRTUAL_-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-VIRTUAL_-01', 'virtual_buy', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000004000000', 'ВИТ-VIRTUAL_-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -664,9 +664,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000004010000', 'ВИТ-VIRTUAL_-02', current_date, 'sale', 'ВИТ-VIRTUAL_-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000004010000', 'e0000000-0000-0000-0000-000004010000', 'sale', 'ordered', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-VIRTUAL_-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-VIRTUAL_-02', 'virtual_buy', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000004010000', 'ВИТ-VIRTUAL_-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -680,9 +680,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000004020000', 'ВИТ-VIRTUAL_-03', current_date, 'sale', 'ВИТ-VIRTUAL_-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000004020000', 'e0000000-0000-0000-0000-000004020000', 'sale', 'paid', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-VIRTUAL_-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-VIRTUAL_-03', 'virtual_buy', 5);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000004020000', 'ВИТ-VIRTUAL_-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -698,9 +698,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000005000000', 'ВИТ-DEFECT-01', current_date, 'sale', 'ВИТ-DEFECT-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000005000000', 'e0000000-0000-0000-0000-000005000000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-01', 'defect', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000005000000', 'ВИТ-DEFECT-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -720,9 +720,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000005010000', 'ВИТ-DEFECT-02', current_date, 'sale', 'ВИТ-DEFECT-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000005010000', 'e0000000-0000-0000-0000-000005010000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-02', 'defect', 5);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000005010000', 'ВИТ-DEFECT-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -740,9 +740,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000005020000', 'ВИТ-DEFECT-03', current_date, 'sale', 'ВИТ-DEFECT-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000005020000', 'e0000000-0000-0000-0000-000005020000', 'sale', 'shipped', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-03', 'defect', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000005020000', 'ВИТ-DEFECT-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -760,9 +760,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000005030000', 'ВИТ-DEFECT-04', current_date, 'sale', 'ВИТ-DEFECT-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000005030000', 'e0000000-0000-0000-0000-000005030000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-DEFECT-04', 'defect', 9);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000005030000', 'ВИТ-DEFECT-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -780,9 +780,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000006000000', 'ВИТ-CANCEL_S-01', current_date, 'sale', 'ВИТ-CANCEL_S-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000006000000', 'e0000000-0000-0000-0000-000006000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-01', 'cancel_supplier', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000006000000', 'ВИТ-CANCEL_S-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -794,9 +794,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000006010000', 'ВИТ-CANCEL_S-02', current_date, 'sale', 'ВИТ-CANCEL_S-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000006010000', 'e0000000-0000-0000-0000-000006010000', 'sale', 'ordered', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-02', 'cancel_supplier', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000006010000', 'ВИТ-CANCEL_S-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -810,9 +810,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000006020000', 'ВИТ-CANCEL_S-03', current_date, 'sale', 'ВИТ-CANCEL_S-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000006020000', 'e0000000-0000-0000-0000-000006020000', 'sale', 'paid', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-03', 'cancel_supplier', 6);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000006020000', 'ВИТ-CANCEL_S-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -828,9 +828,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000006030000', 'ВИТ-CANCEL_S-04', current_date, 'sale', 'ВИТ-CANCEL_S-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000006030000', 'e0000000-0000-0000-0000-000006030000', 'sale', 'return', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CANCEL_S-04', 'cancel_supplier', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000006030000', 'ВИТ-CANCEL_S-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -850,9 +850,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000007000000', 'ВИТ-RETURN-01', current_date, 'sale', 'ВИТ-RETURN-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000007000000', 'e0000000-0000-0000-0000-000007000000', 'sale', 'return', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN-01', 'return', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000007000000', 'ВИТ-RETURN-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -872,9 +872,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000008000000', 'ВИТ-RETURN_M-01', current_date, 'sale', 'ВИТ-RETURN_M-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000008000000', 'e0000000-0000-0000-0000-000008000000', 'sale', 'return', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_M-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_M-01', 'return_mgr', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000008000000', 'ВИТ-RETURN_M-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -894,9 +894,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000008010000', 'ВИТ-RETURN_M-02', current_date, 'sale', 'ВИТ-RETURN_M-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000008010000', 'e0000000-0000-0000-0000-000008010000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_M-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_M-02', 'return_mgr', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000008010000', 'ВИТ-RETURN_M-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -914,9 +914,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000009000000', 'ВИТ-RETURN_I-01', current_date, 'sale', 'ВИТ-RETURN_I-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000009000000', 'e0000000-0000-0000-0000-000009000000', 'sale', 'shipped', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-01', 'return_internal', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000009000000', 'ВИТ-RETURN_I-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -934,9 +934,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000009010000', 'ВИТ-RETURN_I-02', current_date, 'sale', 'ВИТ-RETURN_I-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000009010000', 'e0000000-0000-0000-0000-000009010000', 'sale', 'return', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888806', '99999999-9999-9999-9999-999999999905', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-02', 'return_internal', 2);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000009010000', 'ВИТ-RETURN_I-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -956,9 +956,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000009020000', 'ВИТ-RETURN_I-03', current_date, 'sale', 'ВИТ-RETURN_I-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000009020000', 'e0000000-0000-0000-0000-000009020000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-03', 'return_internal', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000009020000', 'ВИТ-RETURN_I-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -978,9 +978,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000009030000', 'ВИТ-RETURN_I-04', current_date, 'sale', 'ВИТ-RETURN_I-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000009030000', 'e0000000-0000-0000-0000-000009030000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-04', 'return_internal', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000009030000', 'ВИТ-RETURN_I-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -998,9 +998,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-000009040000', 'ВИТ-RETURN_I-05', current_date, 'sale', 'ВИТ-RETURN_I-05', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-000009040000', 'e0000000-0000-0000-0000-000009040000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-05');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-RETURN_I-05', 'return_internal', 9);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-000009040000', 'ВИТ-RETURN_I-05', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');
@@ -1018,9 +1018,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A000000', 'ВИТ-CAR_REPA-01', current_date, 'sale', 'ВИТ-CAR_REPA-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A000000', 'e0000000-0000-0000-0000-00000A000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-01', 'car_repair_in', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A000000', 'ВИТ-CAR_REPA-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -1032,9 +1032,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A010000', 'ВИТ-CAR_REPA-02', current_date, 'sale', 'ВИТ-CAR_REPA-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A010000', 'e0000000-0000-0000-0000-00000A010000', 'sale', 'reserve', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-02', 'car_repair_in', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A010000', 'ВИТ-CAR_REPA-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -1054,9 +1054,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A020000', 'ВИТ-CAR_REPA-03', current_date, 'sale', 'ВИТ-CAR_REPA-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A020000', 'e0000000-0000-0000-0000-00000A020000', 'sale', 'ordered', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-03', 'car_repair_in', 5);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A020000', 'ВИТ-CAR_REPA-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -1070,9 +1070,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A030000', 'ВИТ-CAR_REPA-04', current_date, 'sale', 'ВИТ-CAR_REPA-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A030000', 'e0000000-0000-0000-0000-00000A030000', 'sale', 'paid', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-04', 'car_repair_in', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A030000', 'ВИТ-CAR_REPA-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -1088,9 +1088,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A040000', 'ВИТ-CAR_REPA-05', current_date, 'sale', 'ВИТ-CAR_REPA-05', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A040000', 'e0000000-0000-0000-0000-00000A040000', 'sale', 'in_transit', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-05');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-05', 'car_repair_in', 8);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A040000', 'ВИТ-CAR_REPA-05', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');
@@ -1106,9 +1106,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A050000', 'ВИТ-CAR_REPA-06', current_date, 'sale', 'ВИТ-CAR_REPA-06', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A050000', 'e0000000-0000-0000-0000-00000A050000', 'sale', 'acceptance', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-06');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-06', 'car_repair_in', 9);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A050000', 'ВИТ-CAR_REPA-06', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -1126,9 +1126,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A060000', 'ВИТ-CAR_REPA-07', current_date, 'sale', 'ВИТ-CAR_REPA-07', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A060000', 'e0000000-0000-0000-0000-00000A060000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-07');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-07', 'car_repair_in', 12);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A060000', 'ВИТ-CAR_REPA-07', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -1148,9 +1148,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A070000', 'ВИТ-CAR_REPA-08', current_date, 'sale', 'ВИТ-CAR_REPA-08', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A070000', 'e0000000-0000-0000-0000-00000A070000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-08');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-08', 'car_repair_in', 14);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A070000', 'ВИТ-CAR_REPA-08', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -1168,9 +1168,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000A080000', 'ВИТ-CAR_REPA-09', current_date, 'sale', 'ВИТ-CAR_REPA-09', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000A080000', 'e0000000-0000-0000-0000-00000A080000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-09');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-CAR_REPA-09', 'car_repair_in', 17);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000A080000', 'ВИТ-CAR_REPA-09', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -1188,9 +1188,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000B000000', 'ВИТ-REPAIR_S-01', current_date, 'sale', 'ВИТ-REPAIR_S-01', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000B000000', 'e0000000-0000-0000-0000-00000B000000', 'sale', 'new', 1, '77777777-7777-7777-7777-777777777701', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-01');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-01', 'repair_stock', 1);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000B000000', 'ВИТ-REPAIR_S-01', 'Масло моторное 5W-30 (5л)', '1', 'MOT5W30-5L', 'шт', 'А123ВС777');
@@ -1202,9 +1202,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000B010000', 'ВИТ-REPAIR_S-02', current_date, 'sale', 'ВИТ-REPAIR_S-02', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000B010000', 'e0000000-0000-0000-0000-00000B010000', 'sale', 'reserve', 1, '77777777-7777-7777-7777-777777777702', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-02');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-02', 'repair_stock', 4);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000B010000', 'ВИТ-REPAIR_S-02', 'Фильтр масляный', '1', 'FLT-OIL-001', 'шт', 'А123ВС777');
@@ -1224,9 +1224,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000B020000', 'ВИТ-REPAIR_S-03', current_date, 'sale', 'ВИТ-REPAIR_S-03', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000B020000', 'e0000000-0000-0000-0000-00000B020000', 'sale', 'assembly', 1, '77777777-7777-7777-7777-777777777703', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-03');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888809', '99999999-9999-9999-9999-999999999908', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-03', 'repair_stock', 5);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000B020000', 'ВИТ-REPAIR_S-03', 'Колодки тормозные передние', '1', 'BRK-FR-001', 'шт', 'А123ВС777');
@@ -1246,9 +1246,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000B030000', 'ВИТ-REPAIR_S-04', current_date, 'sale', 'ВИТ-REPAIR_S-04', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000B030000', 'e0000000-0000-0000-0000-00000B030000', 'sale', 'ready_to_ship', 1, '77777777-7777-7777-7777-777777777707', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-04');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888808', '99999999-9999-9999-9999-999999999907', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-04', 'repair_stock', 7);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000B030000', 'ВИТ-REPAIR_S-04', 'Фильтр салонный', '1', 'FLT-CAB-001', 'шт', 'А123ВС777');
@@ -1266,9 +1266,9 @@ insert into customer_order (id, number, date, operation, client_order_number, co
 values ('e0000000-0000-0000-0000-00000B040000', 'ВИТ-REPAIR_S-05', current_date, 'sale', 'ВИТ-REPAIR_S-05', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555501', current_date + 7, 1200);
 
 insert into line (id, customer_order_id, operation, status, quantity, nomenclature_id, customer_id, contract_id,
-                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number)
+                  order_date, warehouse_id, cell_id, zone_id, supplier_id, batch_id, internal_order_number, process_id, process_step)
 values ('d0000000-0000-0000-0000-00000B040000', 'e0000000-0000-0000-0000-00000B040000', 'sale', 'closed', 1, '77777777-7777-7777-7777-777777777708', '66666666-6666-6666-6666-666666666601', 'ee000000-0000-0000-0000-000000000003',
-        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-05');
+        current_date, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888810', '99999999-9999-9999-9999-999999999909', '66666666-6666-6666-6666-666666666604', 'dd000000-0000-0000-0000-000000000001', 'ВИТ-REPAIR_S-05', 'repair_stock', 10);
 
 insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
 values ('d0000000-0000-0000-0000-00000B040000', 'ВИТ-REPAIR_S-05', 'Замена масла (работа)', '1', 'SRV-OIL-001', 'шт', 'А123ВС777');

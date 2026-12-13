@@ -81,6 +81,7 @@ linesBulk.openapi(createRoute({
   summary: 'Проставить поле у отмеченных строк',
   request: { body: { content: { 'application/json': { schema: z.object({
     field: z.string().min(1),
+    confirmed: z.boolean().optional().describe('Администратор подтверждает массовую правку'),
     value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
   }) } } } },
   responses: {
@@ -91,13 +92,15 @@ linesBulk.openapi(createRoute({
     409: { description: 'Нет отмеченных строк' },
   },
 }), async (c) => {
-  const { field, value } = c.req.valid('json');
+  const { field, value, confirmed } = c.req.valid('json');
+  const admin = roleOf(c) === 'admin';
 
   if (!BULK_EDITABLE.includes(field)) {
     return problemResponse(c, new Problem(400, 'field_readonly',
       `Поле «${field}» не правится массово. Доступные: ${BULK_EDITABLE.join(', ')}`, field));
   }
 
+  if (admin && !confirmed) return problemResponse(c, new Problem(409,'confirmation_required','Подтвердите массовую правку.'));
   const client = await pool.connect();
   try {
     await client.query('begin');
@@ -105,8 +108,8 @@ linesBulk.openapi(createRoute({
     // СТАРЫЕ ЗНАЧЕНИЯ ЧИТАЮТСЯ ДО ПРАВКИ И ПОПАДАЮТ В ЖУРНАЛ. Массовая правка — то
     // место, где след теряется легче всего: одна кнопка меняет десятки строк, и без
     // записи «что было» разбор невозможен (находка B3 аудита).
-    const before = await client.query<{ id: string; old: string | null }>(
-      `select l.id, l.${field}::text as old
+    const before = await client.query<{ id: string; old: string | null; status: string; version: number }>(
+      `select l.id, l.status, l.version, l.${field}::text as old
          from line l join line_mark m on m.id = l.id and m.marked
         where not l.deleted
         order by l.id
@@ -117,6 +120,11 @@ linesBulk.openapi(createRoute({
       await client.query('rollback');
       return problemResponse(c, new Problem(409, 'nothing_marked',
         'Нет отмеченных строк. Отметьте строки в списке и повторите.'));
+    }
+
+    if (before.rows.some(row => ['closed','shipped','return'].includes(row.status)) &&
+        (!admin || field === 'warehouse_id' || field === 'zone_id')) {
+      throw new Problem(409,'line_closed','Среди выбранных строк есть закрытые для этой операции.');
     }
 
     // Правка и снятие отметок — В ОДНОЙ ТРАНЗАКЦИИ: сбой между ними оставил бы строки
@@ -133,7 +141,8 @@ linesBulk.openapi(createRoute({
         entity: 'line', entityId: row.id, action: 'update', field,
         oldValue: row.old, newValue: value,
         comment: 'массовая правка',
-      }, client);
+        details: { confirmed:admin && confirmed, status:row.status, versionBefore:row.version, versionAfter:row.version+1 },
+      }, client, {strict:admin});
     }
 
     await client.query(

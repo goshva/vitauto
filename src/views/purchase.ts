@@ -1,5 +1,11 @@
 import { esc } from './html.ts';
 
+export function newPurchaseButton(disabled = false): string {
+  return `<button type="button" data-testid="chain-purchase"${disabled ? ' disabled' : ''}
+    hx-get="/ui/supply/new-purchase" hx-target="#purchase-panel" hx-swap="outerHTML"
+    title="Выбрать поставщика для отмеченной строки">Новая закупка</button>`;
+}
+
 // Форма закупки (ФТ v2 п. 16): выбор поставщика, подсказка «у кого и по какой цене»
 // и блок «Аналоги».
 //

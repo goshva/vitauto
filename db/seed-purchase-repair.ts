@@ -43,15 +43,15 @@ try {
   const batch = await add('batch','batch',{code:'П-'+number,name:'Партия фар · '+number,batch_no:number,supplier_id:supplier});
   const shipment = await add('shipment','shipment',{...saleHead,number:'ОТ-'+number,date:'2026-12-11',operation:'shipment',contract_id:contract,
     warehouse_id:warehouse,customer_order_id:order,status:'shipped',car_id:car,total:5500});
-  const common = {customer_order_id:order,customer_id:customer,internal_order_number:number,author_id:manager};
+  const common = {process_id:'car_repair_in',customer_order_id:order,customer_id:customer,internal_order_number:number,author_id:manager};
   const stock = {nomenclature_id:part.id,batch_id:batch,warehouse_id:warehouse,cell_id:cell};
   const origin = {supplier_order_id:purchase,supplier_offer_id:offer,receipt_id:receipt,supplier_id:supplier};
   const sold = await add('line','sold',{...common,...stock,...origin,operation:'sale',contract_id:contract,order_date:'2026-12-11',
-    work_order_id:work,shipment_doc_id:shipment,status:'closed',quantity:1,cost_price:4000,sale_price:5500,comment:'Установлена правая фара из поступившей партии.'});
+    work_order_id:work,shipment_doc_id:shipment,status:'closed',process_step:17,quantity:1,cost_price:4000,sale_price:5500,comment:'Установлена правая фара из поступившей партии.'});
   const bought = await add('line','bought',{...common,...stock,...origin,operation:'purchase',contract_id:supplierContract,order_date:'2026-12-09',
-    parent_line_id:sold,status:'to_stock',quantity:2,cost_price:4000,comment:'Поступило две фары: одна под ремонт, одна в остаток.'});
+    parent_line_id:sold,process_step:9,status:'to_stock',quantity:2,cost_price:4000,comment:'Поступило две фары: одна под ремонт, одна в остаток.'});
   await add('line','service',{...common,operation:'sale',contract_id:contract,order_date:'2026-12-11',work_order_id:work,
-    service_type_id:repair,executor_id:executor,status:'closed',nomenclature_id:labor,norm_hours:1.5,quantity:1.5,sale_price:2000,comment:'Замена и проверка света.'});
+    service_type_id:repair,executor_id:executor,process_step:17,status:'closed',nomenclature_id:labor,norm_hours:1.5,quantity:1.5,sale_price:2000,comment:'Замена и проверка света.'});
   for (const [name,qty,unit,article,title] of [
     ['bought','2','шт',part.article,part.name],['sold','1','шт',part.article,part.name],
     ['service','1.5','нормо-час',null,'Замена и проверка правой противотуманной фары'],

@@ -1,8 +1,10 @@
 import { request } from '../helpers/request.ts';
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import canon from '../../spec/canon/processes.json' with { type: 'json' };
 import { pool } from '../../src/db.ts';
 import { seedExtra, seedProcess, seedRefs } from '../../db/seed.ts';
+import { stepAt } from '../../src/domain/step-move.ts';
 import { PROCESSES } from '../../src/domain/process-map.ts';
 import { allowedFrom } from '../../src/domain/transition.ts';
 
@@ -50,6 +52,24 @@ const hasLine = async (processId: string, status: string): Promise<boolean> => {
 beforeEach(async () => {
   await seedRefs();
   await seedExtra.clear();
+});
+
+test('У каждой демонстрационной строки есть процесс и существующий шаг карты', async () => {
+  for (const p of PROCESSES) await seedProcess(p.id);
+  await seedExtra.nodes();
+  await seedExtra.sales();
+  await seedExtra.showcase();
+  await seedExtra.offProcess();
+  const { rows } = await pool.query('select id, process_id, process_step, status, internal_order_number from line');
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    const point = stepAt(row.process_id,row.process_step);
+    expect(point, row.internal_order_number ?? row.id).not.toBeNull();
+    if (row.internal_order_number?.startsWith('ВИТ-')) expect(point?.status).toBe(row.status);
+  }
+  expect(rows.find(r => r.internal_order_number === 'ИП-1025')).toMatchObject({
+    process_id:'return',process_step:1,status:'return',
+  });
 });
 
 describe('1. все процессы заведены', () => {
@@ -104,27 +124,27 @@ describe('2. на каждый узел есть пример', () => {
    * Узлы модели, которые НЕ входят ни в один процесс.
    *
    * Список закрытый и назван явно: это не «пока не сделали», а «в процессах их нет».
-   * Проверено по модели (45 узлов, 36 задействованы). Если такой узел появится в
+   * Проверено по модели (46 узлов, 36 задействованы). Если такой узел появится в
    * процессе, тест упадёт и заставит список пересмотреть — иначе он тихо устареет.
    *
-   * Все девять — внепроцессные действия: НСИ и опознание у администратора,
+   * Все десять — внепроцессные действия: НСИ и опознание у администратора,
    * создание номенклатуры у менеджера, отдельные шаги ремонта.
    */
   const OUTSIDE_PROCESSES = ['A0', 'A1', 'A2', 'A5', 'G2', 'G7', 'G8', 'M18', 'M2a', 'MOV'];
 
   test('узлы вне процессов перечислены явно', async () => {
-    const model = JSON.parse(
-      readFileSync(new URL('../../../docs/migration/ddd/domain-model.json', import.meta.url), 'utf8'),
-    ) as {
-      nodes: { id: string; title: string }[];
-      scenarios: { steps: { nodes: string[] }[] }[];
-    };
-
-    const used = new Set(model.scenarios.flatMap((s) => s.steps.flatMap((st) => st.nodes)));
+    const source = new URL('../../../docs/migration/ddd/domain-model.json', import.meta.url);
+    // В самостоятельной копии приложения используем тот же канон, что и seed-full-grid.
+    const model: {
+      nodes: { id: string }[];
+      scenarios: { steps: { node?: string | null; nodes: string[] | null }[] }[];
+    } = existsSync(source) ? JSON.parse(readFileSync(source, 'utf8')) : canon;
+    const used = new Set(model.scenarios.flatMap(s => s.steps.flatMap(st =>
+      (st.nodes ?? [st.node]).map(n => String(n).replace(/[\[\]]/g,'')))));
     const outside = model.nodes.filter((n) => !used.has(n.id)).map((n) => n.id).sort();
 
     expect(outside, 'список узлов вне процессов изменился').toEqual([...OUTSIDE_PROCESSES].sort());
-    // Задействовано 36 из 45 узлов. Вне процессов остаются девять — они названы выше.
+    // Задействовано 36 из 46 узлов. Вне процессов остаются десять — они названы выше.
     expect(used.size, 'задействованных узлов').toBe(36);
     expect(model.nodes.length - used.size, 'узлов вне процессов').toBe(OUTSIDE_PROCESSES.length);
   });

@@ -22,7 +22,7 @@ export async function seedInvoices(db: PoolClient) {
                 co.number || ' · ' || $4::text
            from line l join supplier_order so on so.id=l.supplier_order_id and so.deleted_at is null
            join customer_order co on co.id=l.customer_order_id and co.id=so.customer_order_id
-          where l.process_id=$1 and l.process_step=$2 and not l.deleted and co.deleted_at is null
+          where l.operation='sale' and l.norm_hours is null and l.process_id=$1 and l.process_step=$2 and not l.deleted and co.deleted_at is null
             and co.number like ('ПОЛН-' || $1 || '-%') and so.number='ЗП-' || co.number
             and so.total > 0 and not exists (select 1 from invoice i where
                 i.supplier_order_id=so.id and i.kind='incoming' and i.deleted_at is null)

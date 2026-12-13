@@ -294,6 +294,10 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "confirmed": {
+                    "type": "boolean",
+                    "description": "Администратор подтверждает массовую правку"
+                  },
                   "value": {
                     "anyOf": [
                       {
@@ -525,6 +529,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "confirmed": {
+                    "type": "boolean",
+                    "description": "Для администратора обязательны confirmed=true и If-Match текущей версии"
+                  },
                   "field": {
                     "type": "string",
                     "minLength": 1,
@@ -581,7 +589,10 @@
             "description": "Строка не найдена"
           },
           "409": {
-            "description": "Конфликт версий"
+            "description": "Конфликт версий или нет подтверждения"
+          },
+          "428": {
+            "description": "Не указана версия строки"
           }
         }
       }
@@ -1236,6 +1247,10 @@
                   "to": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "lineId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i"
                   }
                 },
                 "required": [
@@ -1546,7 +1561,7 @@
         "tags": [
           "jobs"
         ],
-        "summary": "Задание: отмеченные строки в «Заказано», заказ поставщику (M4)",
+        "summary": "M4: перевести отмеченные строки в «Заказано» без создания заказа поставщику",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1688,7 +1703,7 @@
                 "properties": {
                   "lineId": {
                     "type": "string",
-                    "format": "uuid"
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i"
                   }
                 }
               }
@@ -6068,6 +6083,22 @@
                   "receiptDate": {
                     "type": "string",
                     "description": "Ожидаемая дата поступления"
+                  },
+                  "lineId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i"
+                  },
+                  "cardVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  },
+                  "offerId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i"
                   }
                 }
               }
@@ -7773,6 +7804,81 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "line": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "process": {
+                        "type": "string"
+                      },
+                      "step": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "version",
+                      "process",
+                      "step"
+                    ]
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  },
+                  "reserve": {
+                    "type": "boolean"
+                  },
+                  "attachment": {
+                    "type": "object",
+                    "properties": {
+                      "filename": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "content": {
+                        "type": "string",
+                        "minLength": 4,
+                        "maxLength": 6990508
+                      }
+                    },
+                    "required": [
+                      "filename",
+                      "content"
+                    ]
+                  },
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i"
+                        },
+                        "minItems": 1
+                      },
+                      "process": {
+                        "type": "string"
+                      },
+                      "step": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "ids",
+                      "process",
+                      "step"
+                    ]
+                  },
                   "dir": {
                     "type": "string",
                     "enum": [
@@ -7848,6 +7954,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  },
                   "processId": {
                     "type": "string",
                     "minLength": 1,

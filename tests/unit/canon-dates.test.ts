@@ -18,7 +18,9 @@ test('Даты заказа и отгрузки отображаются без 
     shipmentDate: 'Tue Jun 16 2026 00:00:00 GMT+0300 (Москва, стандартное время)',
   }], { view: 'sales', role: 'admin', statuses: [] });
   for (const id of ['order_date', 'shipment_date']) {
-    expect(html).toMatch(new RegExp('data-column-id="' + id + '"[^>]*>16[.]06[.]2026</td>'));
+    const cell = html.match(new RegExp('<td [^>]*data-column-id="' + id + '"[^>]*>([\\s\\S]*?)</td>'))?.[1];
+    expect(cell?.replace(/<[^>]+>/g, '')).toBe('16.06.2026');
+    if (id === 'order_date') expect(cell).toContain('data-value="16.06.2026"');
   }
   expect(html).not.toContain('GMT+0300');
 });

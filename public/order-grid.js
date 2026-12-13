@@ -103,9 +103,13 @@ document.addEventListener('click', event => {
   if (trigger.dataset.editor === 'number') { input.type = 'number'; input.step = 'any'; }
   input.name = 'value';
   input.value = trigger.dataset.value;
+  if (trigger.dataset.editor === 'checkbox') {
+    input.type = 'checkbox';
+    input.checked = trigger.dataset.value === 'true';
+  }
   input.setAttribute('aria-label', trigger.getAttribute('aria-label'));
   const save = document.createElement('button');
-  save.textContent = 'Сохранить';
+  lineWarnings.label(save, 'edit.' + trigger.dataset.field, 'Сохранить');
   const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.textContent = 'Отмена';
@@ -115,19 +119,23 @@ document.addEventListener('click', event => {
   trigger.after(form);
   form.append(input,save,cancel,message);
   input.focus();
-  input.select();
+  if (input.type !== 'checkbox') input.select();
   function close() { form.remove(); trigger.hidden = false; trigger.focus(); }
   cancel.onclick = close;
   input.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
   form.onsubmit = async e => {
     e.preventDefault();
     if (save.disabled) return;
+    const {field, title, value: before, status} = trigger.dataset;
+    const value = input.type === 'checkbox' ? input.checked : input.value || null;
+    const old = input.type === 'checkbox' && before !== '' ? before === 'true' : before;
+    if (!await confirmLineEdit(save, field, title, old, value, status)) return;
     save.disabled = cancel.disabled = input.disabled = true;
     try {
       const id = trigger.closest('td').dataset.rowId;
       const response = await fetch('/lines/'+encodeURIComponent(id), {
         method:'PATCH', headers:{'Content-Type':'application/json','If-Match':trigger.dataset.version},
-        body:JSON.stringify({field:trigger.dataset.field,value:input.value || null}),
+        body:JSON.stringify({field,value,confirmed:true}),
       });
       if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить.');
       document.querySelector('#lines-filter').requestSubmit();

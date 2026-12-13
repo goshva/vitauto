@@ -1,4 +1,5 @@
 import { esc } from './html.ts';
+import { newPurchaseButton } from './purchase.ts';
 
 // Действия ЦЕПОЧКИ: задание (M4), новая закупка (ФТ v2 п. 16), канбан снабжения
 // (M7, P2), размещение в ячейку (K2), перемещение по зонам и печатные формы.
@@ -41,9 +42,7 @@ export function chainPanel(lines: MarkedLine[]): string {
   //
   // Право вшито в роль (менеджер и администратор): сервер проверит его сам, а
   // кнопка лишь не показывает то, что всё равно не сработает.
-  const purchase = `<button type="button" data-testid="chain-purchase"${has}
-      hx-get="/ui/supply/new-purchase" hx-target="#purchase-panel" hx-swap="outerHTML"
-      title="Подскажу, у кого и по какой цене брали">Новая закупка</button>`;
+  const purchase = newPurchaseButton(!lines.length);
 
   const supply = SUPPLY_BUTTONS.map(
     (s) => `<button type="button" data-testid="chain-supply-${esc(s.code)}"${has}

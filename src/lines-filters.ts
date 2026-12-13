@@ -59,9 +59,13 @@ export function buildFilter(f: LineFilters): { where: string; params: unknown[] 
   };
   const sub = (columns: string[], value: string | undefined): void => {
     if (value === undefined || value === '') return;
-    params.push(like(value));
+    // В кластерах с локалью C оператор ILIKE не меняет регистр кириллицы.
+    const russian = /[А-Яа-яЁё]/.test(value);
+    const fold = (column:string) => russian
+      ? "translate("+column+",'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ','абвгдеёжзийклмнопрстуфхцчшщъыьэюя')" : column;
+    params.push(like(russian ? value.toLowerCase() : value));
     const n = params.length;
-    parts.push(`(${columns.map((c) => `${c} ilike $${n}`).join(' or ')})`);
+    parts.push(`(${columns.map((c) => `${fold(c)} ilike $${n}`).join(' or ')})`);
   };
   const cmp = (column: string, op: string, value: number | undefined): void => {
     if (value === undefined) return;
@@ -104,7 +108,7 @@ export function buildFilter(f: LineFilters): { where: string; params: unknown[] 
 /** Сколько условий задано — для подписи на экране. */
 export const filterCount = (f: LineFilters): number =>
   Object.entries(f).filter(([k, v]) =>
-    !['view', 'limit', 'cursor'].includes(k) && v !== undefined && v !== '').length;
+    !['view', 'limit', 'cursor', 'tasks'].includes(k) && v !== undefined && v !== '').length;
 
 /** Поля, которые экран передаёт в отбор. Порядок — порядок панели. */
 const FORM_KEYS = [
@@ -121,6 +125,7 @@ const FORM_KEYS = [
  */
 export function filtersOf(query: Record<string, string | undefined>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  if (query.tasks === 'mine' || query.tasks === 'all') out.tasks = query.tasks;
   for (const k of FORM_KEYS) if (query[k]) out[k] = query[k];
   for (const k of ['qtyFrom', 'qtyTo'] as const) {
     const v = query[k];

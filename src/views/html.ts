@@ -112,7 +112,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <script src="/static/htmx.min.js" defer></script>
   ${active === 'unidentified' ? '<script src="/static/part-search.js" defer></script>' : ''}
   ${active === 'supply' ? '<script src="/static/supply.js" defer></script>' : ''}
-  ${active === 'lines' ? '<script src="/static/order-grid.js" defer></script><script src="/static/line-card.js" defer></script>' : ''}
+  ${active === 'lines' ? '<script src="/static/line-confirm.js" defer></script><script src="/static/order-grid.js" defer></script><script src="/static/line-process.js" defer></script><script src="/static/line-card.js" defer></script>' : ''}
 </head>
 <body data-testid="${esc(testId)}">
 <div class="app">
@@ -173,6 +173,7 @@ ${/*
     <b data-testid="user-menu-role-name">${esc(whoTitle)}</b>
     (<span data-testid="user-menu-role-code">${esc(who ?? '')}</span>)</p>
 
+  ${active === 'lines' ? '<button type="button" id="restore-line-warnings" hidden>Вернуть предупреждения</button>' : ''}
   <form method="post" action="/logout" data-testid="logout-form">
     <button type="submit" data-testid="logout" class="modal-primary">Выйти</button>
   </form>

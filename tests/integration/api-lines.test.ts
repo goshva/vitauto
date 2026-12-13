@@ -78,7 +78,7 @@ describe('PATCH /lines/{id}', () => {
     const r = await request(`/lines/${HAPPY}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', 'if-match': String(v0) },
-      body: JSON.stringify({ field: 'quantity', value: 5 }),
+      body: JSON.stringify({ field: 'quantity', value: 5, confirmed: true }),
     });
     expect(r.status).toBe(200);
     expect(Number((await json(r)).version)).toBe(v0 + 1);
@@ -90,7 +90,7 @@ describe('PATCH /lines/{id}', () => {
     const r = await request(`/lines/${HAPPY}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', 'if-match': String(v - 1) },
-      body: JSON.stringify({ field: 'quantity', value: 7 }),
+      body: JSON.stringify({ field: 'quantity', value: 7, confirmed: true }),
     });
     expect(r.status).toBe(409);
     const b = await json(r);

@@ -78,7 +78,7 @@ describe('POST /lines/bulk-field — массовая правка', () => {
     await mark(HAPPY);
     await mark(STOCK);
 
-    const { status, body } = await post('/lines/bulk-field', {
+    const { status, body } = await post('/lines/bulk-field', { confirmed:true,
       field: 'comment', value: 'Проверено кладовщиком',
     });
     expect(status).toBe(200);
@@ -90,7 +90,7 @@ describe('POST /lines/bulk-field — массовая правка', () => {
 
   test('после массовой правки отметки снимаются', async () => {
     await mark(HAPPY);
-    await post('/lines/bulk-field', { field: 'comment', value: 'x' });
+    await post('/lines/bulk-field', { confirmed:true, field: 'comment', value: 'x' });
 
     const n = await pool.query(`select 1 from line_mark where marked`);
     expect(n.rowCount, 'отметки остались — следующее действие задело бы те же строки').toBe(0);
@@ -99,14 +99,14 @@ describe('POST /lines/bulk-field — массовая правка', () => {
   test('массово правится только разрешённый список полей', async () => {
     await mark(HAPPY);
     for (const field of ['quantity', 'sale_price', 'status']) {
-      const { status, body } = await post('/lines/bulk-field', { field, value: 1 });
+      const { status, body } = await post('/lines/bulk-field', { confirmed:true, field, value: 1 });
       expect(status, `поле «${field}» прошло массовую правку`).toBe(400);
       expect(body.field).toBe(field);
     }
   });
 
   test('без отмеченных строк → 409', async () => {
-    const { status, body } = await post('/lines/bulk-field', { field: 'comment', value: 'x' });
+    const { status, body } = await post('/lines/bulk-field', { confirmed:true, field: 'comment', value: 'x' });
     expect(status).toBe(409);
     expect(body.code).toBe('nothing_marked');
   });

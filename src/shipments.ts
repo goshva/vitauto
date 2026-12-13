@@ -140,6 +140,7 @@ shipments.openapi(createRoute({
   try {
     await client.query('begin');
 
+    await client.query("select pg_advisory_xact_lock(hashtext('shipment-number'))");
     const shipmentId = crypto.randomUUID();
 
     // Блокировка кандидатов + повторная проверка ДО заголовка: 0 строк → rollback
@@ -155,7 +156,7 @@ shipments.openapi(createRoute({
     }
 
     const seq = await client.query<{ n: string }>(
-      `select (coalesce(max(nullif(regexp_replace(number, '\\D', '', 'g'), '')::bigint), 0) + 1)::text as n
+      `select (coalesce(max(nullif(regexp_replace(number, '\\D', '', 'g'), '')::numeric), 0) + 1)::text as n
          from shipment where number like 'ОТ-%'`,
     );
     const number = `ОТ-${String(seq.rows[0]!.n).padStart(4, '0')}`;

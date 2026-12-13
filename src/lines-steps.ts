@@ -1,3 +1,7 @@
+import { purchasePoint } from './card-purchase.ts';
+import { incomingRequest } from './line-tasks.ts';
+import { reviewProcess } from './process-review.ts';
+import { reserveManual } from './reserve.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
 import { pool } from './db.ts';
@@ -5,7 +9,7 @@ import { Problem, problemResponse } from './problem.ts';
 import { notifyStatus } from './notices.ts';
 import { roleOf, userIdOf } from './auth.ts';
 import { actorOfId } from './selection.ts';
-import { attachmentSchema, saveStepEvidence } from './step-evidence.ts';
+import { attachmentSchema, saveStepEvidence, stepFacts } from './step-evidence.ts';
 import { processById } from './domain/process-map.ts';
 import { uuid } from './domain/uuid.ts';
 import { record } from './audit.ts';
@@ -36,7 +40,7 @@ lineSteps.get('/lines/step/evidence/:id', async c => {
   if (!id.success) return c.notFound();
   const { rows } = await pool.query(
     `select filename, contents from step_evidence where id=$1 and contents is not null
-       and (actor_id=$2 or $3='admin')`, [id.data, userIdOf(c), roleOf(c)]);
+       and (actor_id=$2 or $3='admin' or (document_title='Фото комплектации' and $3 in ('manager','storekeeper')))`, [id.data, userIdOf(c), roleOf(c)]);
   if (!rows[0]) return c.notFound();
   return new Response(new Uint8Array(rows[0].contents), { headers: {
     'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
@@ -46,6 +50,9 @@ lineSteps.get('/lines/step/evidence/:id', async c => {
 });
 
 const StepBody = z.object({
+  line: z.object({ id:uuid, version:z.number().int().positive(), process:z.string(), step:z.number().int() }).optional(),
+  confirmed: z.boolean().optional(),
+  reserve: z.boolean().optional(),
   attachment: attachmentSchema.optional(),
   selection: z.object({ ids: z.array(uuid).min(1), process: z.string(), step: z.number().int() }).optional(),
   dir: z.enum(['next']).describe('next — на следующий шаг; движение назад запрещено (DEC-OWNER-16)'),
@@ -57,6 +64,9 @@ interface MarkedStep {
   status: string;
   process_id: string | null;
   process_step: number | null;
+  version: number;
+  intake: boolean;
+  operation: string;
   name: string;
 }
 
@@ -78,7 +88,10 @@ lineSteps.openapi(stepRoute, async (c) => {
   // Схема тела принимает единственное значение `dir = next`; запрос с `prev` отклоняется
   // валидацией (400, `validation_failed`) ДО этого кода. Направление здесь не читается
   // намеренно: читать нечего — обратного движения в контракте нет (DEC-OWNER-16).
-  const { selection, attachment } = c.req.valid('json');
+  const { selection, attachment, line: single, confirmed, reserve } = c.req.valid('json');
+  const role = roleOf(c);
+  if (single && (selection || (role !== 'admin' && role !== 'manager' && role !== 'storekeeper')))
+    return problemResponse(c, new Problem(403,'single_scope','Нет права на это действие в карточке.'));
   const actorId = actorOfId(userIdOf(c));
 
   // ВСЁ В ОДНОЙ ТРАНЗАКЦИИ — как и у переходов по состояниям: блокировка строк держится
@@ -87,15 +100,17 @@ lineSteps.openapi(stepRoute, async (c) => {
   try {
     await client.query('begin');
 
+    const args:unknown[] = single ? [single.id] : selection ? [actorId] : [];
+    const intake = role === 'manager' || role === 'admin' ? incomingRequest(args) : 'false';
     const marked = await client.query<MarkedStep>(
-      `select l.id, l.status, l.process_id, l.process_step,
+      `select l.id, l.version, l.operation, ${intake} as intake, l.status, l.process_id, l.process_step,
               coalesce(f.fact_name, l.id::text) as name
          from line l
-         ${selection ? 'join line_selection s on s.line_id = l.id and s.actor_id = $1' : 'join line_mark m on m.id = l.id and m.marked'}
+         ${single ? '' : selection ? 'join line_selection s on s.line_id = l.id and s.actor_id = $1' : 'join line_mark m on m.id = l.id and m.marked'}
          left join line_fact f on f.id = l.id
-        where not l.deleted
+        where not l.deleted ${single ? 'and l.id=$1' : ''}
         order by l.order_date, l.id
-        for update of l, ${selection ? 's' : 'm'}`, selection ? [actorId] : [],
+        for update of l${single ? '' : selection ? ', s' : ', m'}`, args,
     );
 
     if (marked.rowCount === 0) {
@@ -105,6 +120,8 @@ lineSteps.openapi(stepRoute, async (c) => {
     }
 
     const rows = marked.rows;
+    if (single && (single.version !== rows[0]!.version || single.process !== rows[0]!.process_id
+      || single.step !== rows[0]!.process_step)) throw new Problem(409,'version_conflict','Строка изменилась. Откройте карточку заново.');
     if (selection) {
       const expected = new Set(selection.ids);
       if (expected.size !== rows.length || rows.some(r => !expected.has(r.id)
@@ -147,39 +164,82 @@ lineSteps.openapi(stepRoute, async (c) => {
 
     const process = first.process_id!;
     const step = processById(process)!.steps.find(s => s.n === first.process_step)!;
-    const role = roleOf(c);
-    if (role !== 'admin' && !step.roles.includes(role === 'mechanic' ? 'chief_mechanic' : role)) {
+    const accepting = rows.every(r=>r.intake);
+    // Регистрация и передача на подбор фиксируются отдельными шагами одной транзакции.
+    const handoff = accepting && target.nodes.includes('M1') ? canMove(process,target.n) : null;
+    if (rows.some(r=>r.intake) && !accepting)
+      throw new Problem(409,'mixed_intake','Выберите заявки с действующим заказом отдельно.');
+    const picking = step.nodes.includes('M9'), assembly = step.nodes.includes('K3');
+    if (assembly && (role !== 'storekeeper' || !userIdOf(c)))
+      throw new Problem(403,'step_role','Комплектацию подтверждает кладовщик под своей учётной записью.');
+    if ((assembly || picking) && (!confirmed || reserve || (picking && attachment)))
+      throw new Problem(409,'review_required',assembly ? 'Подтвердите комплектацию.' : 'Подтвердите создание задания без вложения.');
+    if (single && role !== 'admin' && !accepting && !picking && !assembly) {
+      if (role !== 'manager' || !purchasePoint(first.operation,process,step.n))
+        throw new Problem(403,'single_scope','Этот переход недоступен менеджеру из карточки.');
+      if (!confirmed || attachment || reserve)
+        throw new Problem(409,'review_required','Подтвердите переход по закупке.');
+    }
+    if (accepting && (((single || role === 'manager') && !confirmed) || attachment || reserve))
+      throw new Problem(409,'intake_required','Подтвердите приём заявки по связанному заказу клиента.');
+    if (!accepting && role !== 'admin' && !step.roles.includes(role === 'mechanic' ? 'chief_mechanic' : role)) {
       throw new Problem(403, 'step_role', 'Этот шаг выполняет другая роль. Обратитесь к администратору.');
     }
     if (attachment && rows.length !== 1) throw new Problem(409, 'attachment_scope', 'Для приложения файла выберите одну строку.');
     const files: string[] = [];
+    let status = target.status;
     for (const line of rows) {
-      const evidence = await saveStepEvidence(client, line.id, process, step.n, step.nodes, actorId, attachment);
-      if (attachment) files.push(...evidence);
+      const facts = await stepFacts(client,line.id);
+      if (accepting && !facts.customer) throw new Problem(409,'missing_order','Заказ клиента больше не доступен.');
+      const review = reviewProcess(process,step.n,line.status,facts);
+      if (line !== rows[0] && status !== review.result)
+        throw new Problem(409,'different_results','Связанные документы требуют разных статусов. Переведите строки отдельно.');
+      status = review.result;
+      if (review.blocks.length) throw new Problem(409,'linked_action',line.name + ' — ' + review.blocks.join(' '));
+      if (review.reserve && (!single || !reserve)) throw new Problem(409,'reserve_required','Подтвердите резерв в карточке строки.');
+      if (role === 'admin' && !confirmed && (single || review.warnings.length > 0))
+        throw new Problem(409,'review_required','Подтвердите переход. ' + review.warnings.join(' '));
+      if (review.reserve) {
+        const held = await reserveManual(client,{id:line.id,name:line.name,
+          nomenclature_id:facts.part ?? null,quantity:facts.qty ?? null},actorId);
+        if (!held.ok) throw new Problem(409,'reserve_failed',held.reason ?? 'Не удалось создать резерв.');
+      }
+      const evidence = await saveStepEvidence(client, line.id, process, step.n, step.nodes, actorId, facts, attachment);
+      if (attachment) files.push(...(assembly ? evidence.slice(0,1) : evidence));
       await client.query(
-        `update line set status = $2, process_step = $3, version = version + 1,
+        `update line set status = $2, process_step = $3, version = version + $4,
                 updated_at = now()
           where id = $1`,
-        [line.id, target.status, target.n],
+        [line.id, review.result, target.n, review.reserve ? 0 : 1],
       );
       // Журнал: смена шага — не правка поля, поэтому отдельный вид действия. По нему потом
       // и видно, кто и когда двигал строку по процессу.
       await record(c, {
         entity: 'line', entityId: line.id, action: 'step',
         field: 'process_step', oldValue: String(line.process_step), newValue: String(target.n),
-        details: { process, nodes: step.nodes, stepRoles: step.roles, evidence },
-      }, client);
-      if (!selection) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
-      await notifyStatus(line.id, target.status, null, client, roleOf(c));
+        details: { process, accepting, nodes: step.nodes, stepRoles: step.roles, evidence, confirmed, reserve:review.reserve,
+          fromStatus:line.status, toStatus:review.result, warnings:review.warnings },
+      }, client, {strict:true});
+      if (handoff) {
+        const references = await saveStepEvidence(client,line.id,process,target.n,target.nodes,actorId,facts);
+        await client.query('update line set process_step=$2 where id=$1',[line.id,handoff.n]);
+        await record(c, {
+          entity:'line',entityId:line.id,action:'step',field:'process_step',
+          oldValue:String(target.n),newValue:String(handoff.n),
+          details:{process,nodes:target.nodes,automatic:true,customerOrderId:facts.customer,evidence:references},
+        },client,{strict:true});
+      }
+      if (!selection && !single) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
+      await notifyStatus(line.id, review.result, null, client, roleOf(c));
     }
 
     await client.query('commit');
     return c.json({
       processed: rows.length,
       total: marked.rowCount!,
-      step: target.n,
+      step: handoff?.n ?? target.n,
       files,
-      status: target.status,
+      status,
     }, 200);
   } catch (e) {
     await client.query('rollback');

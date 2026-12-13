@@ -1,3 +1,4 @@
+import { taskExpression } from './line-tasks.ts';
 import { pool } from './db.ts';
 import { buildFilter, type LineFilters } from './lines-filters.ts';
 import type { Row } from './views/lines.ts';
@@ -9,7 +10,7 @@ import type { FilterValues } from './views/filters.ts';
 // (контракт, общий с API), здесь — КАКИЕ колонки рисовать (дело экрана). Вынесено
 // ещё и по размеру: `lines-ui.ts` перешёл предел 200 строк из §12 задания.
 
-export const LIST_SQL = `
+const listSql = (task = 'null::text') => `
   select v.*,
          -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
          -- бизнес-отметка (line_mark.marked — семантику не трогаем). Два сеанса не смешиваются.
@@ -34,7 +35,7 @@ export const LIST_SQL = `
           (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
             where l.id = v."id" and not l.deleted) as "chosenOffer"
      from (select base.*, l.version, l.author_id as "authorId", l.process_id as "processId",
-                  l.process_step as "processStep", demo.examples as "demoExamples", part.analog_code as "analogCode"
+                  l.process_step as "processStep", ${task} as "taskLabel", demo.examples as "demoExamples", part.analog_code as "analogCode"
              from line_view base join line l on l.id=base.id
              left join nomenclature part on part.id=l.nomenclature_id
              left join demo_line_examples demo on demo.line_id=base.id) v
@@ -43,6 +44,7 @@ export const LIST_SQL = `
     -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.
     order by v."order"
     limit %LIMIT%`;
+export const LIST_SQL = listSql();
 
 /**
  * Строки списка с отбором по каждому полю (ФТ v2 п. 14).
@@ -61,18 +63,19 @@ export const LIST_SQL = `
 // prepared statement requires N». Возвращаемое значение помощника проверяется
 // тестом tests/lines/query-param-consistency (матрица ветвей + падающая реплика
 // исходной версии).
-export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null): { sql: string; params: unknown[] } {
+export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string): { sql: string; params: unknown[] } {
   const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
   const { where, params } = buildFilter(all);
   // D02: единый порядок «SQL ↔ параметры»: слоты в SQL идут в порядке
   // условия фильтра ($1..$n) → LIMIT ($n+1) → actorId ($n+2, если задан),
   // и массив параметров строится в ТОМ ЖЕ порядке (без лишнего null и без
   // «нумеровать в конце, класть в начало»).
+  const task = taskRole ? taskExpression(taskRole,params) : undefined;
   const limitSlot = params.length + 1;
   const dollar = '$';
   const actorSql = actorId != null ? `${dollar}${limitSlot + 1}` : 'null';
-  const sql = LIST_SQL
-    .replace('%WHERE%', where)
+  const sql = listSql(task)
+    .replace('%WHERE%', task ? where + ' and v."taskLabel" is not null' : where)
     .replace('%LIMIT%', `$${limitSlot}`)
     .replace('$ACTOR', actorSql);
   params.push(limit);
@@ -80,8 +83,8 @@ export function composeListQuery(operation: string, filters: FilterValues = {}, 
   return { sql, params };
 }
 
-export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null): Promise<Record<string, unknown>[]> {
-  const { sql, params } = composeListQuery(operation, filters, limit, actorId);
+export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string): Promise<Record<string, unknown>[]> {
+  const { sql, params } = composeListQuery(operation, filters, limit, actorId, taskRole);
   const r = await pool.query<Record<string, unknown>>(sql, params);
   return r.rows;
 }
@@ -91,8 +94,9 @@ export async function loadRows(
   filters: FilterValues = {},
   limit = 100,
   actorId?: string | null,
+  taskRole?: string,
 ): Promise<Row[]> {
-  const { sql, params } = composeListQuery(operation, filters, limit, actorId);
+  const { sql, params } = composeListQuery(operation, filters, limit, actorId, taskRole);
   const r = await pool.query<Row>(sql, params);
   return r.rows;
 }

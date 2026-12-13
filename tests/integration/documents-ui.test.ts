@@ -78,6 +78,9 @@ describe('документ на экране и его действия', () => 
     const id = await makeReturn();
     const { body } = await html('/documents/returns');
 
+    const preview = await html('/documents/returns/'+id);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toContain('Артикул');
     // Из «Оформлен» доступно только «Принят на склад».
     expect(body).toContain(`data-testid="doc-action-${id}-accepted"`);
     expect(body, 'недоступный переход показан').not.toContain(`data-testid="doc-action-${id}-closed"`);
@@ -116,21 +119,30 @@ describe('документ на экране и его действия', () => 
   });
 
   test('отгрузка проходит через тот же экран', async () => {
-    await pool.query(`update line set status = 'ready_to_ship' where id = $1`, [RETURN_LINE]);
-    await request(`/lines/${RETURN_LINE}/mark`, {
+    // У RETURN_LINE уже есть отгрузка. Готовим отдельную свободную позицию с остатком.
+    const sale = 'b0000000-0000-0000-0000-000000000001';
+    await pool.query(`update line set status = 'ready_to_ship' where id = $1`, [sale]);
+    await pool.query(`insert into stock_move(nomenclature_id,kind,quantity)
+      select nomenclature_id,'receipt',3 from line where id=$1`,[sale]);
+    await request(`/lines/${sale}/mark`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ marked: true }),
     });
     const created = await request('/shipments', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
     });
+    expect(created.status).toBe(201);
     const id = String(((await created.json()) as { id: string }).id);
 
     const list = await html('/documents/shipments');
     expect(list.body).toContain('Создана');
     expect(list.body).toContain(`data-testid="doc-action-${id}-shipped"`);
 
+    expect(list.body).toContain('class="doc-eye" href="/documents/shipments/'+id+'"');
+    const preview = await html('/documents/shipments/'+id);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toContain('Артикул');
     const done = await html(`/ui/documents/shipments/${id}/shipped`, { method: 'POST' });
-    expect(done.body).toContain('Отгружена');
+    expect(done.body).toContain('data-testid="doc-'+id+'" data-status="shipped"');
   });
 });

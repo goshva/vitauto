@@ -1,3 +1,4 @@
+import { returnRoute } from './process-review.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
 import { pool } from './db.ts';
@@ -29,6 +30,8 @@ import { stepAt } from './domain/step-move.ts';
 export const lineProcess = createApi();
 
 const AssignBody = z.object({
+  version: z.number().int().positive().optional(),
+  confirmed: z.boolean().optional(),
   processId: z.string().min(1).describe('Идентификатор процесса из карты'),
 });
 
@@ -57,7 +60,7 @@ lineProcess.openapi(assignRoute, async (c) => {
   if (noRight) return problemResponse(c, noRight);
 
   const { id } = c.req.valid('param');
-  const { processId } = c.req.valid('json');
+  const { processId, version, confirmed } = c.req.valid('json');
 
   if (!processById(processId)) {
     return problemResponse(c, new Problem(400, 'bad_request',
@@ -66,35 +69,52 @@ lineProcess.openapi(assignRoute, async (c) => {
   }
 
   const first = stepAt(processId, 1)!;
-  const found = await pool.query<{ status: string; process_id: string | null }>(
-    `select status, process_id from line where id = $1 and not deleted`, [id]);
-  if (found.rowCount === 0) {
-    return problemResponse(c, new Problem(404, 'not_found', `Строка ${id} не найдена`));
-  }
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const found = await client.query<{ return_kind:string|null; version: number; status: string; process_id: string | null }>(
+      `select l.version, l.status, l.process_id, r.kind return_kind
+       from line l left join return_order r on r.id=l.return_id and r.deleted_at is null
+       where l.id = $1 and not l.deleted for update of l`, [id]);
+    if (found.rowCount === 0) {
+      throw new Problem(404, 'not_found', `Строка ${id} не найдена`);
+    }
 
-  const line = found.rows[0]!;
-  if (line.process_id) {
-    return problemResponse(c, new Problem(409, 'already_in_process',
-      `Строка уже в процессе «${line.process_id}». Смена процесса — отдельное решение.`));
-  }
-  if (line.status !== first.status) {
-    return problemResponse(c, new Problem(409, 'status_mismatch',
-      `Первый шаг процесса «${processId}» требует состояние «${first.status}», `
-      + `а строка в «${line.status}». Процесс назначается строке в начале сценария.`,
-      'processId'));
-  }
+    const line = found.rows[0]!;
+    if (version !== undefined && (!confirmed || version !== line.version)) {
+      throw new Problem(409, 'review_required', 'Обновите карточку и подтвердите назначение процесса.');
+    }
+    if (line.process_id) {
+      throw new Problem(409, 'already_in_process',
+        `Строка уже в процессе «${line.process_id}». Смена процесса — отдельное решение.`);
+    }
+    if (line.return_kind && processId.startsWith('return') && processId !== returnRoute(line.return_kind)) {
+      throw new Problem(409,'return_kind','Вид связанного возврата не соответствует маршруту.');
+    }
+    if (line.status !== first.status) {
+      throw new Problem(409, 'status_mismatch',
+        `Первый шаг процесса «${processId}» требует состояние «${first.status}», `
+        + `а строка в «${line.status}». Процесс назначается строке в начале сценария.`,
+        'processId');
+    }
 
-  await pool.query(
-    `update line set process_id = $2, process_step = 1, version = version + 1, updated_at = now()
-      where id = $1`,
-    [id, processId],
-  );
+    await client.query(
+      `update line set process_id = $2, process_step = 1, version = version + 1, updated_at = now()
+        where id = $1`,
+      [id, processId],
+    );
 
-  // Журнал: «кто поставил строку в процесс» — тот же вид действия, что сдвиг по шагу.
-  await record(c, {
-    entity: 'line', entityId: id, action: 'step', field: 'process_id',
-    oldValue: null, newValue: processId, details: { step: 1, status: first.status },
-  });
+    // Журнал: «кто поставил строку в процесс» — тот же вид действия, что сдвиг по шагу.
+    await record(c, {
+      entity: 'line', entityId: id, action: 'step', field: 'process_id',
+      oldValue: null, newValue: processId, details: { step: 1, status: first.status, confirmed },
+    }, client, {strict:true});
+    await client.query('commit');
 
-  return c.json({ id, processId, step: 1, status: first.status }, 200);
+    return c.json({ id, processId, step: 1, status: first.status }, 200);
+  } catch (e) {
+    await client.query('rollback');
+    if (e instanceof Problem) return problemResponse(c, e);
+    throw e;
+  } finally { client.release(); }
 });

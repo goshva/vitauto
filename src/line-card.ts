@@ -1,3 +1,9 @@
+import { pickingDocs } from './picking.ts';
+import { processById } from './domain/process-map.ts';
+import { purchasePoint, cardPurchase } from './card-purchase.ts';
+import { incomingRequest } from './line-tasks.ts';
+import { processTimeline, reviewProcess } from './process-review.ts';
+import { stepFacts } from './step-evidence.ts';
 import { Hono } from 'hono';
 import { roleOf, userIdOf } from './auth.ts';
 import { pool } from './db.ts';
@@ -7,8 +13,11 @@ import { projectCanonLine } from './domain/canon-projection.ts';
 import { LIST_SQL } from './lines-query.ts';
 import { actorOfId } from './selection.ts';
 import { displayValue } from './views/cell-value.ts';
+import { statusTitle } from './domain/status.ts';
+import { saveLineShipment, shipmentChoices } from './line-shipment.ts';
 
 export const lineCard = new Hono();
+lineCard.post('/ui/lines/:id/shipment', saveLineShipment);
 lineCard.get('/ui/lines/:id/card', async c => {
   const id = uuid.safeParse(c.req.param('id'));
   if (!id.success) return c.notFound();
@@ -33,13 +42,29 @@ lineCard.get('/ui/lines/:id/card', async c => {
         and coalesce(n.name, f.fact_name, n.article, f.fact_article) is not null
       order by name, article, l.id`, [id.data]);
   const cells = projectCanonLine(row,role).cells.map(cell => {
-    const field = manualLineField(cell.id,row,role,actor);
+    const field = manualLineField(cell.id,role);
     const value = cell.id === 'code_aa' && row.analogCode
       ? `Внутренний: ${cell.value} · Код аналога: ${row.analogCode}`
-      : field ? cell.value : displayValue(cell.id, cell.value);
-    return { title:cell.title, value, state:cell.state, demo:cell.sourceStatus === 'DEMO',
+      : displayValue(cell.id, cell.value);
+    return { id:cell.id, title:cell.title, value, state:cell.state, demo:cell.sourceStatus === 'DEMO',
       field, editor:cell.editor };
   });
-  return c.json({id:id.data,number:row.internalOrderNumber ?? row.clientOrderNumber,
+  const shipment = role==='admin' && row.operation==='sale' && (!row.shipmentDate || !row.shipmentNumber?.trim())
+    ? await shipmentChoices(id.data) : null;
+  const args:unknown[] = [id.data];
+  const intake = (role === 'admin' || role === 'manager') && [1,2].includes(row.processStep) && !!(await pool.query(
+    `select 1 from line l where l.id=$1 and not l.deleted and ${incomingRequest(args)}`,args)).rowCount;
+  const point = purchasePoint(row.operation,row.processId,row.processStep);
+  const step = row.processId && processById(row.processId)?.steps.find(s=>s.n===row.processStep);
+  const assembly = step?.nodes.includes('K3');
+  const picking = step?.nodes.includes('M9') && step.roles.includes(role);
+  const task = ['admin','storekeeper','manager'].includes(role) ? (await pickingDocs(undefined,id.data))[0]?.id : undefined;
+  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || picking || (role === 'manager' && point)) ? await stepFacts(pool,id.data) : null;
+  const route = facts ? reviewProcess(row.processId,row.processStep,row.status,facts) : null;
+  const purchase = point === 'M4' && facts ? await cardPurchase(facts,row.status) : null;
+  const supplierOrder = (role === 'admin' || role === 'manager')
+    ? (await pool.query(`select so.id,so.number from line l join supplier_order so on so.id=l.supplier_order_id
+        where l.id=$1 and so.deleted_at is null`,[id.data])).rows[0] : null;
+  return c.json({id:id.data,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,parts});
 });

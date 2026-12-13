@@ -1,7 +1,7 @@
 {
   "name": "АРМ закупок и продаж (OData)",
   "short_name": "АРМ",
-  "description": "Клиент АРМ через стандартный интерфейс OData 1С",
+  "description": "Vitauto — рабочее место для обработки заявок, закупок и отгрузок",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

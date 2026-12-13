@@ -18,7 +18,13 @@ export interface DocumentRow {
 }
 
 function row(kind: string, doc: DocumentRow, canEditPrint: boolean): string {
-  const buttons = doc.next
+  const card = kind === 'supplier-orders' ? '/documents/supplier-orders/'+esc(doc.id) : '';
+  const label = 'Просмотреть документ '+esc(doc.number ?? 'без номера');
+  const eye = `<a class="doc-eye" href="/documents/${esc(kind)}/${esc(doc.id)}" aria-label="${label}" title="${label}">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.3"/>
+    </svg></a>`;
+  const buttons = card ? `<a href="${card}">Открыть заказ</a>` : doc.next
     .map(
       (n) => `<button type="button" data-testid="doc-action-${esc(doc.id)}-${esc(n.to)}"
         hx-post="/ui/documents/${esc(kind)}/${esc(doc.id)}/${esc(n.to)}"
@@ -27,13 +33,13 @@ function row(kind: string, doc: DocumentRow, canEditPrint: boolean): string {
     .join('\n        ');
 
   return `<tr id="doc-${esc(doc.id)}" data-testid="doc-${esc(doc.id)}" data-status="${esc(doc.status)}">
-  <td class="c-code">${esc(doc.number ?? '—')}</td>
+  <td class="c-code">${card ? `<a href="${card}">${esc(doc.number ?? 'Без номера')}</a>` : esc(doc.number ?? '—')}</td>
   <td class="c-num">${esc(doc.date)}</td>
   <td data-testid="doc-status-${esc(doc.id)}" class="c-status">
     <span class="s-${esc(doc.status)}">${esc(doc.statusTitle)}</span></td>
-  <td class="doc-actions">${buttons}${canEditPrint
+  <td class="doc-actions">${eye} ${buttons}${canEditPrint
     ? ` <a href="/documents/${esc(kind)}/${esc(doc.id)}/print">Редактировать перед печатью</a>`
-    : buttons ? '' : '<span class="empty">—</span>'}</td>
+    : ''}</td>
 </tr>`;
 }
 

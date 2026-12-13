@@ -1,4 +1,5 @@
-﻿import { Hono } from 'hono';
+import { runSalesJob } from './sales-job.ts';
+import { Hono } from 'hono';
 import { roleOf, userIdOf } from './auth.ts';
 import { actorOfId } from './selection.ts';
 import { pool } from './db.ts';
@@ -31,29 +32,11 @@ async function markedIds(): Promise<{ id: string; status: string }[]> {
 linesUiActions.post('/ui/lines/job', async (c) => {
   const form = await c.req.parseBody();
   const op = opOf(form.view);
-  const lines = await markedIds();
-
-  // Из этих статусов задание забирает строки в закупку.
-  const take = lines.filter((l) => ['new', 'in_work', 'ready_to_ship'].includes(l.status));
-  for (const l of take) {
-    await pool.query(
-      `update line set status = 'ordered', version = version + 1, updated_at = now() where id = $1`,
-      [l.id],
-    );
-    await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
-  }
-
-  if (take.length > 0) {
-    await pool.query(
-      `insert into supplier_order (number, operation, customer_order_id, counterparty_id, total)
-       select 'ЗП-' || to_char(now(), 'YYYYMMDD-HH24MISS'), 'purchase', l.customer_order_id,
-              (select id from counterparty where is_supplier and deleted_at is null limit 1), 0
-         from line l where l.id = $1 and not l.deleted`,
-      [take[0]!.id],
-    );
-  }
-
-  return c.html(await linesPanel(op, filtersOfBody(form as Record<string, unknown>), roleOf(c), actorOfId(userIdOf(c))));
+  const actorId = actorOfId(userIdOf(c));
+  const result = await runSalesJob({ kind: 'personal', actorId });
+  const note = !result ? 'Выберите строки для задания.' : result.skipped.length
+    ? `Обработано: ${result.processed}. Пропущено по статусу: ${result.skipped.length}.` : '';
+  return c.html(await linesPanel(op, filtersOfBody(form as Record<string, unknown>), roleOf(c), actorId, note));
 });
 
 // --- M7, P2: канбан снабжения ---------------------------------------------------------

@@ -1,3 +1,4 @@
+import { record } from './audit.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -59,10 +60,16 @@ function addTransition(
     const client = await pool.connect();
     try {
       await client.query('begin');
-      await client.query(
-        `update supplier_order set status = $2, version = version + 1, updated_at = now() where id = $1`,
-        [id, to],
+      const expected = c.req.header('If-Match');
+      const changed = await client.query(
+        `update supplier_order set status=$2, version=version+1, updated_at=now()
+          where id=$1 and status=$3 and deleted_at is null and ($4::text is null or version::text=$4)`,
+        [id,to,head.status,expected ?? null],
       );
+      if (!changed.rowCount) {
+        await client.query('rollback');
+        return problemResponse(c,new Problem(409,'version_conflict','Заказ изменился. Обновите карточку.'));
+      }
 
       const lineStatus = SUPPLIER_ORDER_STATES[to].lineStatus;
       const lines = lineStatus
@@ -73,6 +80,8 @@ function addTransition(
           )
         : { rowCount: 0 };
 
+      await record(c,{entity:'supplier_order',entityId:id,action:'transition',field:'status',
+        oldValue:head.status,newValue:to,details:{lines:lines.rowCount}},client,{strict:true});
       await client.query('commit');
       return c.json({ id, status: to, lines: lines.rowCount ?? 0 }, 200);
     } catch (e) {

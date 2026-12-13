@@ -92,10 +92,10 @@ describe('POST /lines/{id}/process — назначение процесса', (
     await post(`/lines/${line.id}/mark`, { marked: true });
     const moved = await post('/lines/step', { dir: 'next' });
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
-    expect(moved.body.step).toBe(2);
+    expect(moved.body.step).toBe(3);
 
     const after = await processOf(line.id);
-    expect(after.step).toBe(2);
+    expect(after.step).toBe(3);
     expect(after.p).toBe('happy');
   });
 
@@ -173,8 +173,8 @@ describe('forward_only — движение по процессу только �
 
     const moved = await post('/lines/step', { dir: 'next' });
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
-    expect(moved.body.step).toBe(2);
-    expect((await processOf(line.id)).step).toBe(2);
+    expect(moved.body.step).toBe(3);
+    expect((await processOf(line.id)).step).toBe(3);
   });
 
   test('prev отклоняется валидацией и строку не двигает', async () => {
@@ -261,8 +261,9 @@ describe('forward_only — движение по процессу только �
     const log = await pool.query<{ action: string; field: string; old_value: string; new_value: string }>(
       `select action, field, old_value, new_value from audit_log
         where entity = 'line' and entity_id = $1 and action = 'step' and field = 'process_step'
-        order by id desc limit 1`, [line.id]);
-    expect(log.rowCount, 'сдвиг не попал в журнал').toBe(1);
+        order by old_value`, [line.id]);
+    expect(log.rowCount, 'оба этапа приёма должны быть в журнале').toBe(2);
+    expect(log.rows[1]).toMatchObject({old_value:'2',new_value:'3'});
     expect(log.rows[0]!.field).toBe('process_step');
     expect(log.rows[0]!.old_value).toBe('1');
     expect(log.rows[0]!.new_value).toBe('2');

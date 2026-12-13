@@ -45,7 +45,7 @@ function stepLabel(s: StepInfo): string {
  * переходов по состояниям, и подменять её нельзя — для строки без процесса «следующий шаг»
  * не определён.
  */
-export function stepsPanel(lines: MarkedLine[], hidden = false): string {
+export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): string {
   const point = commonPoint(lines);
   if (!point) return '';
 
@@ -60,16 +60,28 @@ export function stepsPanel(lines: MarkedLine[], hidden = false): string {
 
   const step = processById(point.processId)?.steps.find(s => s.n === point.step);
   const required = stepDocuments(step?.nodes ?? []);
-  const upload = nb.forward && required.length
+  const destination = nb.forward?.nodes.includes('M1')
+    ? 'M1 · Регистрация в Vitauto → M2 · Подбор по заказу клиента'
+    : nb.forward ? stepLabel(nb.forward) : '';
+  const photo = step?.nodes.includes('K3');
+  if (photo && role && role !== 'storekeeper')
+    return '<div class="steps-panel">K3 · Ожидается электронное подтверждение кладовщика.</div>';
+  if (step?.nodes.includes('M9') && role && role !== 'admin' && !step.roles.includes(role))
+    return '<div class="steps-panel">M9 · Ожидается задание на комплектацию от менеджера.</div>';
+  const action = photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Вперёд →';
+  const prompt = photo ? 'Подтвердить сборку всех выбранных строк от вашего имени?' : step?.nodes.includes('M9') ? 'Сформировать задание по каждой строке?' : '';
+  const upload = nb.forward && photo && lines.length === 1
+    ? '<label class="step-evidence">Фото до 5 МБ (необязательно)<input type="file" accept="image/jpeg,image/png,image/webp" id="step-evidence" name="evidence"></label>'
+    : nb.forward && required.length
     ? `<label class="step-evidence">Документ: ${esc(required.map(r => r.title).join(', '))}
        <small>Связанный документ или файл до 5 МБ${lines.length > 1 ? ' (для файла выберите одну строку)' : ''}</small>
        <input type="file" name="evidence" id="step-evidence"${lines.length !== 1 ? ' disabled' : ''}></label>` : '';
   const forward = nb.forward
-    ? `<button type="button" data-testid="step-next"
+    ? `<button type="button" data-testid="step-next" data-step-warning="${esc(point.processId+'.'+point.step)}" data-warning-key="batch.${esc(point.processId)}.${point.step}" data-action-label="${action}" data-prompt="${prompt}" data-from="${esc(step?.titles.join(' / ') ?? '')}" data-to="${esc(destination)}"
         hx-post="/ui/lines/step" hx-encoding="multipart/form-data" hx-include="[id='lines-filter'],[id='step-evidence']"${hidden ? ' disabled' : ''}
         hx-vals="${esc(JSON.stringify({ dir: 'next', ids: lines.map(l => l.id).join(','), process: point.processId, step: point.step }))}"
         hx-target="#lines-panel" hx-swap="outerHTML"
-        title="${esc(stepLabel(nb.forward))}">Вперёд →</button>`
+        title="${esc(destination)}">${action}</button>`
     : '<span class="hint" data-testid="step-end">процесс завершён</span>';
 
   return `<div class="steps-panel" data-testid="steps-panel" data-process="${esc(point.processId)}"
