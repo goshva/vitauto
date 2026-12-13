@@ -113,3 +113,8 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
   return { title:p?.title, total:p?.steps.length, current, next, choices, docs, blocks, warnings,
     reserve, result, level:blocks.length ? 'blocked' : warnings.length ? 'warning' : 'safe' };
 }
+
+export function warehouseCardStep(process:string,step:{nodes:string[],roles:string[]},role:string) {
+  return process==='happy' && step.roles.includes(role) &&
+    step.nodes.some(node=>['K1','K2','M8','M11','M12','K5','M15','K7'].includes(node));
+}

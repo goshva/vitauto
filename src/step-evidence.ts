@@ -63,3 +63,11 @@ export async function stepFacts(client: Pick<PoolClient, "query">, lineId: strin
        where l.id=$1`, [lineId]);
   return rows[0] ?? {};
 }
+
+export function documentType(bytes:Buffer) {
+  const hex = bytes.subarray(0,12).toString('hex');
+  return hex.startsWith('255044462d') ? 'application/pdf'
+    : hex.startsWith('ffd8ff') ? 'image/jpeg'
+    : hex.startsWith('89504e470d0a1a0a') ? 'image/png'
+    : /^52494646.{8}57454250/.test(hex) ? 'image/webp' : null;
+}

@@ -52,11 +52,51 @@ function readStepFile(file) {
   });
 }
 
+function renderReceipt(panel,card,send) {
+  const item=card.receiving;
+  drawTimeline(panel,card.timeline,card.step);
+  const form=document.createElement('form');
+  form.className='zone-task';
+  panel.append(form);
+  if (!item.canAct) {
+    form.textContent='Приёмку по УПД подтверждает кладовщик в карточке строки.';
+    return;
+  }
+  form.innerHTML=`
+    <strong>Приёмка по УПД</strong><span></span>
+    <label>Номер УПД <input name="number" maxlength="100" required></label>
+    <label>Дата УПД <input name="date" type="date" required></label>
+    <label>Принято фактически <input name="quantity" type="number" min="0.01" step="0.01" required></label>
+    <label>УПД · PDF или фото до 5 МБ (необязательно)
+      <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+    <label><input type="checkbox" required> Товар и количество сверены с УПД</label>
+    <small>Товар поступит в зону приёмки. На K2 появится задание на размещение.</small>
+    <button class="primary">Провести приёмку → K2</button>`;
+  form.querySelector('span').textContent=[item.name,item.article,'Ожидается '+Number(item.quantity)].filter(Boolean).join(' · ');
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    event.stopPropagation();
+    const data=new FormData(form);
+    const button=form.querySelector('button');
+    button.disabled=true;
+    try {
+      await send('/ui/lines/'+card.id+'/receive',{version:card.version,confirmed:true,
+        number:data.get('number'),date:data.get('date'),quantity:data.get('quantity')},form.querySelector('[name=file]').files[0]);
+    } finally {button.disabled=false;}
+  };
+}
+
 function renderLineProcess(panel, card, send) {
   const r = card.route;
   panel.replaceChildren();
   panel.hidden = false;
   panel.dataset.level = 'idle';
+  if (card.receipt) {
+    const doc=document.createElement(card.receipt.file?'a':'strong');
+    doc.textContent='УПД № '+card.receipt.number+' от '+card.receipt.date+(card.receipt.file?' · Скачать':' · Проведён');
+    if (card.receipt.file) doc.href='/lines/step/evidence/'+card.receipt.file;
+    panel.append(doc);
+  }
   if (card.transfer) {
     renderTransfer(panel,card,send);
     if (!card.transfer.done_at) {
@@ -64,6 +104,7 @@ function renderLineProcess(panel, card, send) {
       return;
     }
   }
+  if (card.receiving) return renderReceipt(panel,card,send);
   if (card.task) {
     const link = document.createElement('a');
     link.href = '/documents/picking/'+card.task;
@@ -188,6 +229,14 @@ function renderLineProcess(panel, card, send) {
   add('strong',level[r.level]);
   for (const text of [...r.blocks,...r.warnings]) add('p',text);
   for (const doc of r.docs) add('small',doc.title + (doc.linked ? ' · документ найден' : ' · требуется подтверждение'));
+  if (r.blocks.length && card.process==='happy' && (r.current.nodes.includes('M12') || r.current.nodes.includes('N2a'))) {
+    if (r.current.nodes.includes('M12') && !r.docs.some(d=>d.linked))
+      add('p','Администратор заполняет дату и номер отгрузки ниже в карточке и нажимает «Создать черновик».');
+    else {
+      const link=add('a','Открыть отгрузки');
+      link.href='/documents/shipments';
+    }
+  }
   if (r.blocks.length) return;
   const photo = r.current.nodes.includes('K3');
   const upload = photo || r.docs.some(d=>!d.linked) ? add('input','') : null;

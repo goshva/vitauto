@@ -994,6 +994,8 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 
 .zone-task { display:grid; gap:8px; padding:12px; border:1px solid var(--accent); border-radius:10px; background:var(--surface); margin-bottom:10px; overflow-wrap:anywhere; }
 .zone-task button { justify-self:start; }
+.card-process > a { display:block; width:fit-content; margin:4px 0; }
+.card-process .zone-task input[type="checkbox"] { display:inline-block; vertical-align:middle; margin:0 4px 0 0; }
 .zone-task small { color:var(--fg-2); }
 
 .invoice-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr)); }

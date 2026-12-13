@@ -1,3 +1,4 @@
+import { documentType } from './step-evidence.ts';
 import { Hono, type Context } from 'hono';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -24,11 +25,7 @@ async function attachment(file:unknown) {
   if (!(file instanceof File) || (!file.name && !file.size)) return {};
   if (file.size>MAX_FILE_BYTES) throw new Problem(413,'too_large','Размер вложения превышает 5 МБ.');
   const bytes = Buffer.from(await file.arrayBuffer());
-  const hex = bytes.subarray(0,12).toString('hex');
-  const type = hex.startsWith('255044462d') ? 'application/pdf'
-    : hex.startsWith('ffd8ff') ? 'image/jpeg'
-    : hex.startsWith('89504e470d0a1a0a') ? 'image/png'
-    : /^52494646.{8}57454250/.test(hex) ? 'image/webp' : null;
+  const type = documentType(bytes);
   if (!type) throw new Problem(400,'bad_file','Выберите PDF, JPEG, PNG или WebP до 5 МБ.');
   return {bytes,type,name:file.name.replace(/[\x00-\x1f/\\]/g,'_').slice(0,200)};
 }

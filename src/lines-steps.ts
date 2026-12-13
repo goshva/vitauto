@@ -1,7 +1,7 @@
 import { assertNoTransfer,scheduleTransfer } from './zone-tasks.ts';
 import { purchasePoint } from './card-purchase.ts';
 import { incomingRequest } from './line-tasks.ts';
-import { reviewProcess } from './process-review.ts';
+import { reviewProcess, warehouseCardStep } from './process-review.ts';
 import { reserveManual } from './reserve.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
@@ -41,7 +41,7 @@ lineSteps.get('/lines/step/evidence/:id', async c => {
   if (!id.success) return c.notFound();
   const { rows } = await pool.query(
     `select filename, contents from step_evidence where id=$1 and contents is not null
-       and (actor_id=$2 or $3='admin' or (document_title='Фото комплектации' and $3 in ('manager','storekeeper')))`, [id.data, userIdOf(c), roleOf(c)]);
+       and (actor_id=$2 or $3='admin' or (document_title in ('Фото комплектации','Поступление (УПД)') and $3 in ('manager','storekeeper')))`, [id.data, userIdOf(c), roleOf(c)]);
   if (!rows[0]) return c.notFound();
   return new Response(new Uint8Array(rows[0].contents), { headers: {
     'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
@@ -175,7 +175,10 @@ lineSteps.openapi(stepRoute, async (c) => {
       throw new Problem(403,'step_role','Комплектацию подтверждает кладовщик под своей учётной записью.');
     if ((assembly || picking) && (!confirmed || reserve || (picking && attachment)))
       throw new Problem(409,'review_required',assembly ? 'Подтвердите комплектацию.' : 'Подтвердите создание задания без вложения.');
-    if (single && role !== 'admin' && !accepting && !picking && !assembly) {
+    const owner = warehouseCardStep(process,step,role);
+    if (single && owner && !confirmed)
+      throw new Problem(409,'review_required','Подтвердите переход по маршруту.');
+    if (single && !owner && role !== 'admin' && !accepting && !picking && !assembly) {
       if (role !== 'manager' || !purchasePoint(first.operation,process,step.n))
         throw new Problem(403,'single_scope','Этот переход недоступен менеджеру из карточки.');
       if (!confirmed || attachment || reserve)

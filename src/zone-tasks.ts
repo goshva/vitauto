@@ -24,6 +24,7 @@ export async function scheduleTransfer(c:Context,db:PoolClient,id:string,route:s
   await record(c,{entity:'line',entityId:id,action:'create',field:'zone_task',newValue:target.name+' · '+target.code,
     comment:'Задание кладовщику на перемещение',details:{task:task.id,node,quantity,source}},
     db,{strict:true});
+  return task.id as string;
 }
 
 export async function createTransfer(db:PoolClient,id:string,route:string,step:number,only?:string[]) {

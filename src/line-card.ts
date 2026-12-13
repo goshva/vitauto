@@ -1,3 +1,4 @@
+import { receiveLine,receiptCard } from './line-receipt.ts';
 import { transferAction } from './zone-task-action.ts';
 import { transferCard } from './zone-tasks.ts';
 import { bindCatalogPart } from './line-catalog.ts';
@@ -5,7 +6,7 @@ import { pickingDocs } from './picking.ts';
 import { processById } from './domain/process-map.ts';
 import { purchasePoint, cardPurchase } from './card-purchase.ts';
 import { incomingRequest } from './line-tasks.ts';
-import { processTimeline, reviewProcess } from './process-review.ts';
+import { processTimeline, reviewProcess, warehouseCardStep } from './process-review.ts';
 import { stepFacts } from './step-evidence.ts';
 import { Hono } from 'hono';
 import { roleOf, userIdOf } from './auth.ts';
@@ -20,6 +21,7 @@ import { statusTitle } from './domain/status.ts';
 import { saveLineShipment, shipmentChoices } from './line-shipment.ts';
 
 export const lineCard = new Hono();
+lineCard.post('/ui/lines/:id/receive',receiveLine);
 lineCard.post('/ui/lines/:id/transfer',transferAction);
 lineCard.post('/ui/lines/:id/catalog', bindCatalogPart);
 lineCard.post('/ui/lines/:id/shipment', saveLineShipment);
@@ -46,7 +48,11 @@ lineCard.get('/ui/lines/:id/card', async c => {
         and (n.kind = 'good' or (l.norm_hours is null and l.service_type_id is null))
         and coalesce(n.name, f.fact_name, n.article, f.fact_article) is not null
       order by name, article, l.id`, [id.data]);
+  const receipt = ['admin','manager','storekeeper'].includes(role) && row.operation==='sale' && row.processId
+    ? await receiptCard(id.data) : null;
   const cells = projectCanonLine(row,role).cells.map(cell => {
+    if (receipt?.posted && ['upd_number','upd_date','receipt_date'].includes(cell.id))
+      return {id:cell.id,title:cell.title,value:cell.id==='upd_number'?receipt.number:cell.id==='upd_date'?receipt.date:receipt.received};
     const field = manualLineField(cell.id,role);
     const value = cell.id === 'code_aa' && row.analogCode
       ? `Внутренний: ${cell.value} · Код аналога: ${row.analogCode}`
@@ -69,13 +75,16 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const assembly = step?.nodes.includes('K3');
   const picking = step?.nodes.includes('M9') && step.roles.includes(role);
   const task = ['admin','storekeeper','manager'].includes(role) ? (await pickingDocs(undefined,id.data))[0]?.id : undefined;
-  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || picking || (role === 'manager' && point)) ? await stepFacts(pool,id.data) : null;
+  const receiving = row.operation==='sale' && step?.nodes.includes('K1') && processById(row.processId)?.steps.find(s=>s.n===row.processStep+1)?.nodes.includes('K2');
+  const owner = step && warehouseCardStep(row.processId,step,role);
+  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || owner || picking || (role === 'manager' && point)) ? await stepFacts(pool,id.data) : null;
   const route = facts ? reviewProcess(row.processId,row.processStep,row.status,facts) : null;
   const purchase = point === 'M4' && facts ? await cardPurchase(facts,row.status) : null;
   const supplierOrder = (role === 'admin' || role === 'manager')
     ? (await pool.query(`select so.id,so.number from line l join supplier_order so on so.id=l.supplier_order_id
         where l.id=$1 and so.deleted_at is null`,[id.data])).rows[0] : null;
   const transfer = await transferCard(id.data,actor,role);
-  return c.json({id:id.data,transfer,billing:step?.nodes.find((n:string)=>n==='P1'||n==='M7'),catalog,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
+  return c.json({id:id.data,transfer,receipt:receipt?.posted ? receipt : null,
+    receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing:step?.nodes.find((n:string)=>n==='P1'||n==='M7'),catalog,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,parts});
 });
