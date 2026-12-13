@@ -146,6 +146,8 @@ describe('свод и фильтр по заказу', () => {
 describe('экранирование в бланке', () => {
   test('кавычки и скобки в заявке клиента не ломают форму', async () => {
     await setStatus(HAPPY, 'ready_to_ship');
+    // Название из заявки печатается, когда номенклатура ещё не подобрана.
+    await pool.query('update line set nomenclature_id=null where id=$1',[HAPPY]);
     await pool.query(`update line_fact set fact_name = $2 where id = $1`, [HAPPY, '<b>Фильтр</b> & "масло"']);
 
     const { body } = await page('/print/shipment_sheet');

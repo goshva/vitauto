@@ -1,3 +1,4 @@
+import { managedInvoice, paymentHint } from './payment-stage.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse, ProblemSchema } from './problem.ts';
@@ -37,12 +38,13 @@ invoicesFlow.openapi(createRoute({
   const { id } = c.req.valid('param');
   const { to } = c.req.valid('json');
 
-  const current = await pool.query<{ status: string }>(
-    `select status from invoice where id = $1 and deleted_at is null`, [id],
+  const current = await pool.query<{ status: string; managed:boolean }>(
+    `select status,(${managedInvoice}) managed from invoice i where id = $1 and deleted_at is null`, [id],
   );
   if (current.rowCount === 0) {
     return problemResponse(c, new Problem(404, 'not_found', `Счёт ${id} не найден`));
   }
+  if (current.rows[0]!.managed) return problemResponse(c,new Problem(409,'billing_stage',paymentHint));
   const from = current.rows[0]!.status;
 
   // Неизвестное состояние — ошибка ввода (400), недопустимый переход — конфликт (409).

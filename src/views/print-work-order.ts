@@ -40,7 +40,7 @@ function partRow(r: RepairLine): string {
 
 const emptyRow = (cols: number): string => `<tr><td colspan="${cols}">—</td></tr>`;
 
-export function workOrderPage(doc: RepairDoc, editBack?: string): string {
+export function workOrderPage(doc: RepairDoc, back?: string, editable = false): string {
   const req = [
     doc.organization ? `Организация: ${doc.organization}` : null,
     doc.counterparty ? `Клиент: ${doc.counterparty}` : null,
@@ -90,6 +90,6 @@ ${doc.comment
   <p class="sign">Авто выдал ____________________ / ____________________
      &nbsp;&nbsp; Клиент получил ____________________ / ____________________
      &nbsp; дата ____________</p>
-</div>`, editBack,
+</div>`, back, editable,
   );
 }

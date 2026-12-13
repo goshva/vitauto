@@ -1,3 +1,5 @@
+import { paymentStage } from './payment-stage.ts';
+import { stepAt } from './domain/step-move.ts';
 import { pool } from './db.ts';
 import type { SupplierOrderStatus } from './domain/supplier-order-state.ts';
 
@@ -11,7 +13,7 @@ type Item = {
   amount:string|null; days:number|null; receipt:string|null; received:string|null;
 };
 type Customer = {number:string; client_number:string; customer:string; internal:string};
-type Bill = {id:string; number:string; date:string; kind:string; status:string; amount:string|null; paid:string|null};
+type Bill = {due:string|null;filename:string|null;id:string; number:string; date:string; kind:string; status:string; amount:string|null; paid:string|null};
 type Event = {at:string; login:string; action:string; field:string; old_value:string; new_value:string};
 
 export async function supplierDetail(id:string) {
@@ -24,7 +26,7 @@ export async function supplierDetail(id:string) {
       left join contract c on c.id=s.contract_id left join organization o on o.id=s.organization_id
      where s.id=$1 and s.deleted_at is null`,[id]);
   if (!head) return null;
-  const [items,customers,bills,events] = await Promise.all([
+  const [items,customers,bills,events,stages] = await Promise.all([
     // Если закупка выделена отдельной дочерней строкой, её родителя второй раз не считаем.
     pool.query<Item>(`select coalesce(n.name,f.fact_name) name,coalesce(n.article,f.fact_article) article,
         coalesce(u.name,f.fact_unit) unit,l.quantity,l.cost_price,round(l.quantity*l.cost_price,2) amount,
@@ -45,14 +47,19 @@ export async function supplierDetail(id:string) {
         (select customer_order_id from supplier_order where id=$1 union
          select customer_order_id from line where supplier_order_id=$1 and not deleted)
       group by co.id,cp.name order by co.number`,[id]),
-    pool.query<Bill>(`select id,number,to_char(date,'DD.MM.YYYY') date,kind,status,amount,
+    pool.query<Bill>(`select id,number,to_char(date,'DD.MM.YYYY') date,kind,status,amount,file_name filename,to_char(due_date,'DD.MM.YYYY') due,
         to_char(paid_at at time zone 'Europe/Moscow','DD.MM.YYYY') paid
       from invoice where supplier_order_id=$1 and deleted_at is null order by invoice.date desc,number`,[id]),
     pool.query<Event>(`select to_char(at at time zone 'Europe/Moscow','DD.MM.YYYY HH24:MI') at,
         login,action,field,old_value,new_value from audit_log
       where entity='supplier_order' and entity_id=$1 order by audit_log.at desc,id desc`,[id]),
+    pool.query<{stage:string;process_id:string;process_step:number}>(`select ${paymentStage} stage,l.process_id,l.process_step
+      from line l where not l.deleted and l.supplier_order_id=$1`,[id]),
   ]);
-  return {head,items:items.rows,customers:customers.rows,bills:bills.rows,events:events.rows};
+  const p1 = stages.rows.filter(l=>l.stage==='P1');
+  const m7 = stages.rows.filter(l=>l.stage==='M7');
+  const destinations = [...new Set(m7.map(l=>stepAt(l.process_id,l.process_step+1)?.nodes.join(' + ')))];
+  return {head,p1:p1.length,m7:m7.length,destinations,items:items.rows,customers:customers.rows,bills:bills.rows,events:events.rows};
 }
 
 export type SupplierDetail = NonNullable<Awaited<ReturnType<typeof supplierDetail>>>;

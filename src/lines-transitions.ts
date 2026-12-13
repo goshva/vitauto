@@ -78,6 +78,7 @@ transitions.openapi(transitionRoute, async (c) => {
         'Нет отмеченных строк. Отметьте строки в списке и повторите.'));
     }
 
+    const pending = new Set((await client.query('select line_id from zone_task where done_at is null')).rows.map(t=>t.line_id));
     const skipped: string[] = [];
     let processed = 0;
     // Итог резерва — оператору (ФТ v11: показывать результат частичного резерва).
@@ -85,6 +86,7 @@ transitions.openapi(transitionRoute, async (c) => {
     let backordered = 0;
 
     for (const line of marked.rows) {
+      if (pending.has(line.id)) { skipped.push(line.name+' — ожидается перемещение кладовщиком'); continue; }
       const denial = checkTransition(to, line.status);
       if (denial) {
         // Конкретная причина вместо молчаливого пропуска (C21).
@@ -119,6 +121,8 @@ transitions.openapi(transitionRoute, async (c) => {
         if (held > 0) {
           await addMove(client, {
             nomenclatureId: line.nomenclature_id, kind: 'unreserve', quantity: held,
+            ...(await client.query(`select warehouse_id as "warehouseId",cell_id as "cellId",batch_id as "batchId"
+              from stock_move where line_id=$1 and kind='reserve' order by created_at desc limit 1`,[line.id])).rows[0],
             lineId: line.id, comment: `Резерв снят переходом в «${to}»`, authorId: userIdOf(c),
           });
         }

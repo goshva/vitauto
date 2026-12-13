@@ -1,48 +1,73 @@
+import { folded } from './sql-search.ts';
 import { Hono } from 'hono';
+import { roleOf } from './auth.ts';
 import { pool } from './db.ts';
 import { layout } from './views/html.ts';
-import { stockSummary, stockTable, type StockRow } from './views/stock.ts';
-
-// Экран склада (1 маршрут). Домашний экран кладовщика (Q7).
-//
-// Показывает остатки по движениям, а не по денормализованному полю: в legacy
-// остаток лежал в четырёх столбцах строки и расходился с движениями. Здесь
-// источник один — `stock_move`, и экран лишь читает представление.
+import { stockBody, stockParams, type StockParams, type StockResult } from './views/stock.ts';
 
 export const stockUi = new Hono();
 
-/** Остатки по номенклатуре и местам хранения. Нулевые не показываем — их много. */
-async function loadStock(): Promise<StockRow[]> {
-  const r = await pool.query<{
-    nomenclature_id: string; nomenclature: string; article: string | null;
-    warehouse: string | null; cell: string | null; on_hand: string; reserved: string;
-  }>(
-    `select sb.nomenclature_id, n.name as nomenclature, n.article,
-            w.name as warehouse, c.code as cell,
-            sb.on_hand::text, sb.reserved::text
-       from stock_balance sb
-       join nomenclature n on n.id = sb.nomenclature_id and n.deleted_at is null
-       left join warehouse w on w.id = sb.warehouse_id
-       left join storage_cell c on c.id = sb.cell_id
-      where sb.on_hand <> 0 or sb.reserved <> 0
-      order by n.name, c.code`,
-  );
+const columns = { onHand: 'm.on_hand', reserved: 'm.reserved', free: 'm.free', zone: 'm.zone_sort' };
 
-  return r.rows.map((x) => ({
-    nomenclatureId: x.nomenclature_id, nomenclature: x.nomenclature, article: x.article,
-    warehouse: x.warehouse, cell: x.cell, onHand: x.on_hand, reserved: x.reserved,
-  }));
+async function loadStock(q: StockParams): Promise<StockResult> {
+  // Только разрешённые столбцы. Сортируем числа до преобразования в текст.
+  const order = columns[q.sort] + (q.asc ? ' asc' : ' desc') + ' nulls last';
+  // Одна выборка для справочников, итогов и страницы, включая пустой результат.
+  const result = await pool.query<StockResult>(
+    `with base as (
+       select sb.*, n.name as nomenclature, n.article, w.name as warehouse, c.code as cell,
+              z.name as zone, z.sort as zone_sort, coalesce(z.id::text, 'none') as zid,
+              coalesce(sb.warehouse_id::text, 'none') as wid,
+              coalesce(sb.cell_id::text, 'none') as cid, sb.on_hand - sb.reserved as free
+         from stock_balance sb
+         join nomenclature n on n.id = sb.nomenclature_id and n.deleted_at is null
+         left join warehouse w on w.id = sb.warehouse_id
+         left join storage_cell c on c.id = sb.cell_id
+         left join warehouse_zone z on z.id = c.zone_id
+        where sb.on_hand <> 0 or sb.reserved <> 0
+     ), matched as (
+       select * from base
+        where strpos(${folded('nomenclature')}, $1) > 0
+          and strpos(coalesce(${folded('article')}, ''), $2) > 0
+          and ($3 = '' or wid = $3) and ($4 = '' or cid = $4) and ($7 = '' or zid = $7)
+     ), totals as (
+       select count(*)::int as total, coalesce(sum(reserved),0)::text as reserved,
+              count(*) filter (where free < 0)::int as shortage from matched
+     ), page as (
+       select nomenclature_id as "nomenclatureId", nomenclature, article, warehouse, zone, cell,
+              on_hand::text as "onHand", reserved::text
+         from matched m
+        order by ${order}, ${q.sort === 'zone' ? 'zid, cell, m.on_hand desc,' : ''} nomenclature, article, warehouse, cell, nomenclature_id, wid, cid, batch_id
+        limit $5::int offset (select least($6::int - 1, (total - 1) / $5::int) * $5::int from totals)
+     )
+     select totals.*, (select json_agg(page) from page) as items,
+       (select json_agg(o order by label, id) from (
+          select distinct wid as id, coalesce(warehouse,'Без склада') as label from base
+       ) o) as warehouses,
+       (select json_agg(o order by zone_sort, id) from (
+          select id::text as id, name as label, sort as zone_sort from warehouse_zone where deleted_at is null
+          union
+          select zid, coalesce(zone,'Без зоны'), zone_sort from base
+       ) o) as zones,
+       (select json_agg(o order by label, id) from (
+          select distinct cid as id, case when cell is null then 'Без ячейки'
+            else concat_ws(' · ', cell, warehouse) end as label from base
+       ) o) as cells
+     from totals`,
+    [q.name.toLowerCase(), q.article.toLowerCase(), q.warehouse, q.cell, q.size, q.page, q.zone],
+  );
+  return result.rows[0]!;
 }
 
 stockUi.get('/stock', async (c) => {
-  const rows = await loadStock();
-
+  const params = stockParams(c.req.query());
+  const result = await loadStock(params);
   return c.html(layout({
     active: 'stock',
+    role: roleOf(c),
     title: 'Склад',
     testId: 'page-stock',
-    body: `${stockSummary(rows)}
-    ${stockTable(rows)}
+    body: `${stockBody(params, result)}
     <p class="hint">Приход, выдача и списание — движениями.
       Списание по заказ-наряду делается автоматически при его закрытии.
       <a href="/documents/returns">Возвраты</a> · <a href="/fleet">Автопарк</a></p>`,

@@ -41,3 +41,31 @@ for (const role of ['manager','admin']) test('Закупка из карточк
   expect((await card(role)).step).toBe(5);
   expect((await move(await card(),'manager')).status).toBe(403);
 });
+
+test('M2 · менеджер связывает строку с каталогом до перехода на M4',async()=>{
+  const {rows:[item]}=await pool.query('select nomenclature_id from line where id=$1',[id]);
+  await pool.query("update line set nomenclature_id=null,process_id='cancel_supplier' where id=$1",[id]);
+  const a=await card();
+  expect(a.catalog.article).toBe('FLT-OIL-001');
+  expect(a.catalog.linked).toBeFalsy();
+  expect((await card('storekeeper')).catalog).toBeNull();
+  expect((await move(a)).status).toBe(409);
+  const bind=(extra:object={},role='manager')=>post('/ui/lines/'+id+'/catalog',
+    {version:a.version,confirmed:true,nomenclatureId:item.nomenclature_id,...extra},role);
+  expect((await bind({},'storekeeper')).status).toBe(403);
+  expect((await bind({confirmed:false})).status).toBe(400);
+  expect((await bind({nomenclatureId:id})).status).toBe(409);
+  expect((await bind()).status).toBe(200);
+  expect((await bind()).status).toBe(409);
+  const b=await card();
+  expect(b.catalog.linkedArticle).toBe(a.catalog.article);
+  expect(b.catalog.name).toBe(a.catalog.name);
+  expect(b.step).toBe(3);
+  expect(b.route.blocks).toEqual([]);
+  expect((await bind({version:b.version},'admin')).status).toBe(409);
+  expect((await move(b)).status).toBe(200);
+  const c=await card();
+  expect(c.step).toBe(4);
+  expect(c.catalog).toBeNull();
+  expect((await pool.query('select supplier_order_id from line where id=$1',[id])).rows[0].supplier_order_id).toBeNull();
+});

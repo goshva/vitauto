@@ -64,6 +64,8 @@ app.use(
 // это текст драйвера и Postgres: имена таблиц, ограничений, куски SQL. Подробность
 // остаётся в логе вместе с `traceId`, и по нему её найдёт тот, кому надо (находка B8).
 app.onError((err, c) => {
+  if ('code' in err && err.code==='PZ001')
+    return problemResponse(c,new Problem(409,'transfer_pending','Сначала подтвердите перемещение товара в карточке строки.'));
   if (err instanceof Problem) return problemResponse(c, err);
 
   const id = c.get('requestId') ?? '-';
@@ -107,7 +109,7 @@ app.get('/unidentified', async (c, next) => {
 
 app.get('/invoices', async (c, next) => {
   if (!wantsHtml(c)) return next();
-  return c.html(await invoicesPage());
+  return c.html(await invoicesPage(c.req.query(),roleOf(c)));
 });
 
 // Дашборд — домашний экран администратора: GET /. Монтируется ПЕРЕД остальными, иначе / перехватил бы кто-то другой.

@@ -1,4 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import type { PoolClient } from 'pg';
+import { addMove,lockNomenclatures,reservedOf } from './stock-moves.ts';
+import { pendingMessage } from './zone-tasks.ts';
 import { guard } from './auth.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -84,6 +87,11 @@ workOrdersStatus.openapi(createRoute({
     // Автосписание запчастей (Q4). Делается В ТОЙ ЖЕ транзакции, что и закрытие:
     // иначе наряд закрыт, а запчасть на складе числится — ровно то расхождение,
     // из-за которого ручное списание «забывается».
+    if (to==='closed' && (await client.query(`select 1 from zone_task t join line l on l.id=t.line_id
+        where l.work_order_id=$1 and t.done_at is null`,[id])).rowCount) {
+      await client.query('rollback');
+      return problemResponse(c,new Problem(409,'transfer_pending',pendingMessage));
+    }
     const written = to === 'closed' ? await writeOffParts(client, id) : 0;
 
     await client.query('commit');
@@ -120,11 +128,12 @@ workOrdersStatus.openapi(createRoute({
  * здесь значило бы её скрыть.
  */
 async function writeOffParts(
-  client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[]; rowCount: number | null }> },
+  client: PoolClient,
   workOrderId: string,
 ): Promise<number> {
   const parts = await client.query(
-    `select l.id, l.nomenclature_id, l.quantity
+    `select l.id, l.nomenclature_id, l.quantity,l.warehouse_id,l.cell_id,l.batch_id,
+      exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is not null) as transferred
        from line l
       where l.work_order_id = $1 and not l.deleted
         and l.nomenclature_id is not null
@@ -136,9 +145,24 @@ async function writeOffParts(
 
   const rows = parts.rows as {
     id: string; nomenclature_id: string; quantity: string;
+    transferred:boolean; warehouse_id:string;cell_id:string;batch_id:string|null;
   }[];
 
+  await lockNomenclatures(client,rows.map(r=>r.nomenclature_id));
   for (const p of rows) {
+    if (p.transferred) {
+      const held = await reservedOf(client,p.id);
+      const ok = await client.query(`select 1 from stock_balance where nomenclature_id=$1
+        and warehouse_id=$2 and cell_id=$3 and batch_id is not distinct from $4
+        and reserved >= $5 and on_hand-reserved+$5 >= $6`,
+        [p.nomenclature_id,p.warehouse_id,p.cell_id,p.batch_id,held,p.quantity]);
+      if (!ok.rowCount) throw new Problem(409,'shortage','Проверьте остаток в ячейке выдачи по заказ-наряду.');
+      const at = {nomenclatureId:p.nomenclature_id,warehouseId:p.warehouse_id,cellId:p.cell_id,
+        batchId:p.batch_id,lineId:p.id,workOrderId};
+      if (held>0) await addMove(client,{...at,kind:'unreserve',quantity:held});
+      await addMove(client,{...at,kind:'write_off',quantity:p.quantity,comment:'Списание по заказ-наряду'});
+      continue;
+    }
     // Откуда списываем: место с наибольшим остатком. Если остатка нет вовсе,
     // списание всё равно проходит — недостача должна быть ВИДНА, а не скрыта
     // отказом «нечего списывать».

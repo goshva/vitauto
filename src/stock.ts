@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { guard, userIdOf, actorOf } from './auth.ts';
 import { checkAuthor } from './domain/document-rights.ts';
+import { lockNomenclatures } from './stock-moves.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
@@ -124,6 +125,7 @@ stock.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    await lockNomenclatures(client,[body.nomenclatureId]);
 
     // Снятие резерва — только автором (ФТ v2 п. 10: «система сверяет автора»).
     //

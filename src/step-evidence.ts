@@ -44,8 +44,14 @@ export async function stepFacts(client: Pick<PoolClient, "query">, lineId: strin
               where line_id=l.id and nomenclature_id=l.nomenclature_id and kind='expense') expense,
             co.id as customer, so.id as supplier, rc.id as receipt, sh.id as shipment,
             case when l.signed_original then sh.id end as signed, ret.id as return, wo.id as work,
-            (select i.id from invoice i where i.supplier_order_id=so.id and i.status='paid'
-             and i.deleted_at is null order by i.id limit 1) as paid
+            (select i.id from invoice i where i.supplier_order_id=so.id and i.kind='incoming'
+             and i.deleted_at is null and i.status='sent' and i.amount>0 and not exists (
+               select 1 from invoice draft where draft.supplier_order_id=so.id and draft.kind='incoming'
+               and draft.status='draft' and draft.deleted_at is null) order by i.id limit 1) as sent,
+            (select i.id from invoice i where i.supplier_order_id=so.id and i.kind='incoming' and i.status='paid'
+             and i.deleted_at is null and i.amount>0 and not exists (select 1 from invoice pending
+               where pending.supplier_order_id=so.id and pending.kind='incoming' and pending.deleted_at is null
+               and (pending.status<>'paid' or coalesce(pending.amount,0)<=0)) order by i.id limit 1) as paid
        from line l
        left join nomenclature n on n.id=l.nomenclature_id and n.deleted_at is null
        left join customer_order co on co.id=l.customer_order_id and co.deleted_at is null

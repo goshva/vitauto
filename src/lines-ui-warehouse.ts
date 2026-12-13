@@ -20,7 +20,7 @@ async function markedIds(): Promise<{ id: string; status: string }[]> {
   const r = await pool.query<{ id: string; status: string }>(
     `select l.id, l.status from line l
        join line_mark m on m.id = l.id and m.marked
-      where not l.deleted
+      where not l.deleted and not exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)
       order by l.order_date, l.id`,
   );
   return r.rows;

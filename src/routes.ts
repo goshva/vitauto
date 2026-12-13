@@ -1,3 +1,4 @@
+import { supplierBilling } from './supplier-billing.ts';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { health } from './health.ts';
 import { dashboardUi } from './dashboard-ui.ts';
@@ -84,6 +85,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>): void {
   // linesBulk монтируется ДО lines: иначе /lines/{id} перехватил бы /lines/summary.
   app.route('/', linesBulk);
   app.route('/', linesLifecycle);
+  app.route('/', supplierBilling);
   app.route('/', documentsUi);
   app.route('/', auditUi);
   app.route('/', returnsFind);

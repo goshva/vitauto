@@ -1,3 +1,6 @@
+import { demoCells, demoZone, demoWarehouse, storageZone } from './seed-zones.ts';
+import { seedOrderMix } from './seed-order-mix.ts';
+import { seedPicking } from './seed-picking.ts';
 import { createHash } from 'node:crypto';
 import { pool } from '../src/db.ts';
 import canon from '../spec/canon/processes.json' with { type: 'json' };
@@ -36,7 +39,7 @@ try {
   const customers = await seedMoscowCustomers(db);
   const parts = await seedParts(db);
   const supplier = '66666666-6666-6666-6666-666666666604';
-  const warehouse = '44444444-4444-4444-4444-444444444401', cell = '88888888-8888-8888-8888-888888888802';
+  const warehouse = demoWarehouse, cellFor = await demoCells(db);
   const car = await insert('car','car',{name:'Демоавтомобиль FULL',vin:'XTA00000000000001'});
   for (const [kind,value] of Object.entries({brand:'LADA',model:'Vesta',aggregate:'Двигатель',plate:'А001АА77',chassis:'FULL-001',vin:'XTA00000000000001',engine:'21129'})) {
     await insert('car_attribute','car/'+kind,{car_id:car,attr_kind:kind,value_type:'text',value_value:value});
@@ -89,13 +92,15 @@ try {
     const batch = openingStock || receipt ? await insert('batch',key+'/batch',{
       code:'П-'+number,name:'Партия '+number,batch_no:number,supplier_id:supplier,
     }) : null;
+    const place = batch ? cellFor(demoZone(process.id,step.n,part.name,has('K2'))) : null;
+    const cell = place?.cell_id ?? null;
     const identified = has('M2') || priorShipment || process.id === 'defect';
     const keyLine = key+'/line';
     const line = await insert('line',keyLine,{customer_order_id:order,supplier_order_id:purchase,supplier_offer_id:hasPurchase ? offer : null,
       receipt_id:receipt,work_order_id:work,shipment_doc_id:shipment,process_id:process.id,process_step:step.n,
       status:stepAt(process.id,step.n)!.status,operation:'sale',nomenclature_id:identified ? product : null,
       customer_id:customer,supplier_id:hasPurchase ? supplier : null,contract_id:contract,batch_id:batch,
-      cell_id:batch ? cell : null,warehouse_id:warehouse,order_date:date,internal_order_number:number,
+      cell_id:cell,zone_id:place?.zone_id ?? null,warehouse_id:warehouse,order_date:date,internal_order_number:number,
       quantity:qty,cost_price:identified ? cost : null,rrc:retail,coefficient:multiplier,sale_price:price,signed_original:signed,
       urgency:'Плановая',territory:'Москва',comment:step.titles.join(' / '),comment2:'Полный пример · '+number});
     await insert('line_fact',keyLine,{client_order_number:number,fact_name:part.name,fact_qty:String(qty),fact_unit:'шт',vehicle_plate:'А001АА77',fact_article:part.article});
@@ -106,7 +111,7 @@ try {
     const bought = purchase ? await insert('line',key+'/buy',{...linked,operation:'purchase',parent_line_id:line,
       process_id:buyRoute.id,process_step:buyRoute.steps.find(s => s.nodes.includes(buyNode))!.n,
       supplier_order_id:purchase,supplier_offer_id:offer,receipt_id:receipt,supplier_id:supplier,nomenclature_id:product,
-      warehouse_id:warehouse,batch_id:batch,cell_id:batch ? cell : null,quantity:purchaseQty,cost_price:cost,
+      warehouse_id:warehouse,batch_id:batch,cell_id:cell,zone_id:place?.zone_id ?? null,quantity:purchaseQty,cost_price:cost,
       status:receipt ? 'to_stock' : has('P2') ? 'in_transit' : 'ordered'}) : null;
     if (hasLabor) {
       const hour = await insert('unit','labor-hour',{code:'FULL-H',name:'нормо-час'});
@@ -122,7 +127,13 @@ try {
     const reserveInbound = Math.min(qty,purchaseQty);
     const fromStock = process.id === 'mixed_order' || process.id === 'car_repair_in' ? 1 : 2;
     if (openingStock) await move('opening','receipt',fromStock);
-    if (receipt) await move('receipt','receipt',purchaseQty);
+    // Излишек закупки остаётся в хранении, даже если заказ уже уехал.
+    const extra = receipt && purchaseQty>qty && has('M9') ? purchaseQty-qty : 0;
+    if (receipt) await move('receipt','receipt',purchaseQty-extra);
+    if (extra) await insert('stock_move',key+'/move/surplus',{
+      line_id:bought,nomenclature_id:product,warehouse_id:warehouse,batch_id:batch,
+      cell_id:cellFor(storageZone(part.name)).cell_id,kind:'receipt',quantity:extra,created_at:date,comment:number,
+    });
     if (priorShipment && !has('N3') && !has('M16')) await move('prior-shipment','expense',qty);
     if (has('M3')) await move('stock-reserve','reserve',fromStock);
     if (has('K2')) await move('inbound-reserve','reserve',reserveInbound);
@@ -146,6 +157,8 @@ try {
   await seedInvoices(db);
   await seedReturns(db);
   await seedMultiOrders(db);
+  await seedPicking(db);
+  await seedOrderMix(db);
   await db.query('commit');
   console.log(`Проверочные строки ПОЛН-: ${count}. Процессы: ${PROCESSES.length}.`);
 } catch (error) {

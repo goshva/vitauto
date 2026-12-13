@@ -52,3 +52,5 @@ insert into work_order (number, date, car_id, counterparty_id, organization_id, 
 values ('ЗН-REPAIR_STOCK', '2026-11-13',
         'cccccccc-cccc-cccc-cccc-cccccccccc01', '66666666-6666-6666-6666-666666666601', '55555555-5555-5555-5555-555555555501', '22222222-2222-2222-2222-222222222201', 0)
 on conflict do nothing;
+update line set work_order_id=(select id from work_order where number='ЗН-REPAIR_STOCK' and deleted_at is null order by id limit 1)
+where customer_order_id='a0000000-0000-0000-0000-00000000f00c' and work_order_id is null;

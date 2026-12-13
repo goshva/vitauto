@@ -1,3 +1,4 @@
+import { loginReturnPath } from './login-return.ts';
 import { Hono } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { pool } from './db.ts';
@@ -44,8 +45,10 @@ const DEMO = [
 const demoEnabled = (): boolean => Bun.env.NODE_ENV !== 'production';
 
 /** Форма входа. `error` — причина, если вход не удался. */
-function loginPage(error?: string): string {
+function loginPage(error?: string, target?:string|null): string {
+  const destination = `<input type="hidden" name="returnTo" value="${esc(target ?? '')}">`;
   const buttons = DEMO.map((d) => `<form method="post" action="/login" class="demo-login">
+      ${destination}
       <input type="hidden" name="login" value="${esc(d.login)}">
       <input type="hidden" name="password" value="${esc(d.password)}">
       <button type="submit" data-testid="${esc(d.testId)}">
@@ -60,6 +63,7 @@ function loginPage(error?: string): string {
       <h2>Вход в АРМ</h2>
       ${error ? `<p class="hint-partial" data-testid="login-error">${esc(error)}</p>` : ''}
       <form method="post" action="/login" data-testid="login-form">
+        ${destination}
         <label>Логин
           <input name="login" data-testid="login-name" autocomplete="username" required>
         </label>
@@ -81,11 +85,12 @@ function loginPage(error?: string): string {
 }
 
 // --- GET /login ----------------------------------------------------------------------
-loginUi.get('/login', (c) => c.html(loginPage()));
+loginUi.get('/login', (c) => c.html(loginPage(undefined, loginReturnPath(c.req.query('returnTo')))));
 
 // --- POST /login ---------------------------------------------------------------------
 loginUi.post('/login', async (c) => {
   const form = await c.req.parseBody();
+  const target = loginReturnPath(form.returnTo);
   const login = String(form.login ?? '').trim();
   const password = String(form.password ?? '');
 
@@ -99,10 +104,10 @@ loginUi.post('/login', async (c) => {
   // подсказали бы, какие логины существуют.
   const wrong = 'Неверный логин или пароль.';
   const user = r.rows[0];
-  if (!user) return c.html(loginPage(wrong), 401);
+  if (!user) return c.html(loginPage(wrong,target), 401);
 
   const ok = await Bun.password.verify(password, user.password_hash);
-  if (!ok) return c.html(loginPage(wrong), 401);
+  if (!ok) return c.html(loginPage(wrong,target), 401);
 
   setCookie(c, SESSION_COOKIE, encodeSession({ userId: user.id, role: user.role }), {
     httpOnly: true,           // из скрипта куку не прочесть: XSS не украдёт сессию
@@ -116,7 +121,7 @@ loginUi.post('/login', async (c) => {
     secure: Bun.env.NODE_ENV === 'production',
   });
 
-  return c.redirect('/lines');
+  return c.redirect(target ?? '/lines');
 });
 
 // --- GET /api/whoami — кто вошёл -------------------------------------------------------

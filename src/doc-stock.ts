@@ -1,3 +1,4 @@
+import { pendingMessage } from './zone-tasks.ts';
 import type { PoolClient } from 'pg';
 import { addMove, availableFor, lockNomenclatures, placeFor, reservedOf } from './stock-moves.ts';
 
@@ -20,10 +21,12 @@ export async function shipStock(
     warehouse_id: string | null; cell_id: string | null; batch_id: string | null;
   }>(
     `select id, nomenclature_id, quantity, warehouse_id, cell_id, batch_id
-       from line where shipment_doc_id = $1 and not deleted order by id`,
+       from line where shipment_doc_id = $1 and not deleted order by id for update`,
     [shipmentId],
   );
 
+  if ((await client.query('select 1 from zone_task where line_id=any($1::uuid[]) and done_at is null',
+    [rows.rows.map(l=>l.id)])).rowCount) return { moved:0,denial:pendingMessage };
   // ПРОВЕРКА ИДЁТ ПО НОМЕНКЛАТУРЕ, А НЕ ПО СТРОКЕ.
   //
   // Дефект: строки проверялись независимо, каждая — против одного и того же свободного
@@ -93,9 +96,9 @@ export async function returnStock(
 ): Promise<number> {
   const rows = await client.query<{
     id: string; nomenclature_id: string | null; quantity: string | null;
-    warehouse_id: string | null; cell_id: string | null;
+    warehouse_id: string | null; cell_id: string | null; batch_id:string|null;
   }>(
-    `select id, nomenclature_id, quantity, warehouse_id, cell_id
+    `select id, nomenclature_id, quantity, warehouse_id, cell_id, batch_id
        from line where return_id = $1 and not deleted order by id`,
     [returnId],
   );
@@ -138,7 +141,7 @@ export async function returnStock(
     if (!line.nomenclature_id) continue;
     await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'return',
       quantity: line.quantity ?? 0, warehouseId: line.warehouse_id, cellId: line.cell_id,
-      lineId: line.id, comment: `Возврат ${number} принят на склад (K6)` });
+      batchId:line.batch_id, lineId: line.id, comment: `Возврат ${number} принят на склад (K6)` });
     moved++;
   }
   return moved;

@@ -1,3 +1,4 @@
+import { sizes,option,pagination } from './list-pages.ts';
 import { esc } from './html.ts';
 
 // Экран склада: остатки по номенклатуре и местам хранения.
@@ -12,6 +13,7 @@ export interface StockRow {
   nomenclature: string;
   article: string | null;
   warehouse: string | null;
+  zone: string | null;
   cell: string | null;
   onHand: string;
   reserved: string;
@@ -29,6 +31,7 @@ function row(r: StockRow, i: number): string {
   <td>${esc(r.nomenclature)}</td>
   <td class="c-code">${esc(r.article ?? '—')}</td>
   <td>${esc(r.warehouse ?? '—')}</td>
+  <td>${esc(r.zone ?? 'Без зоны')}</td>
   <td class="c-code">${esc(r.cell ?? '—')}</td>
   <td class="c-num">${esc(num(r.onHand))}</td>
   <td class="c-num" data-testid="stock-reserved-${i}">${esc(num(r.reserved))}</td>
@@ -36,30 +39,81 @@ function row(r: StockRow, i: number): string {
 </tr>`;
 }
 
-export function stockTable(rows: StockRow[]): string {
-  if (rows.length === 0) {
-    return `<p data-testid="stock-empty">Склад пуст. Проведите приёмку или заведите остаток движением.</p>`;
-  }
 
-  return `<table class="stock" data-testid="stock-table">
-  <thead><tr>
-    <th>Номенклатура</th><th>Артикул</th><th>Склад</th><th>Ячейка</th>
-    <th class="c-num">На складе</th><th class="c-num">Резерв</th><th class="c-num">Свободно</th>
-  </tr></thead>
-  <tbody>
-${rows.map(row).join('\n')}
-  </tbody>
-</table>`;
+const labels = { onHand: 'На складе', reserved: 'Резерв', free: 'Свободно', zone: 'Зона' };
+type Column = keyof typeof labels;
+type Choice = { id: string; label: string };
+export interface StockResult {
+  total: number;
+  reserved: string;
+  shortage: number;
+  items: StockRow[] | null;
+  warehouses: Choice[] | null;
+  zones: Choice[] | null;
+  cells: Choice[] | null;
 }
 
-/** Сводка: сколько позиций и что зарезервировано. */
-export function stockSummary(rows: StockRow[]): string {
-  const reserved = rows.reduce((s, r) => s + Number(r.reserved), 0);
-  const shortage = rows.filter((r) => available(r) < 0).length;
+export function stockParams(input: Record<string, string>) {
+  const page = Number(input.page);
+  const key = input.sort?.replace(/-asc$/, '');
+  const sort: Column = key === 'reserved' || key === 'free' || key === 'zone' ? key : 'onHand';
+  return {
+    name: input.name?.trim() ?? '', article: input.article?.trim() ?? '',
+    zone: input.zone ?? '', warehouse: input.warehouse ?? '', cell: input.cell ?? '',
+    sort, asc: input.sort === sort + '-asc',
+    size: sizes.includes(Number(input.size)) ? Number(input.size) : 50,
+    page: Number.isInteger(page) && page > 0 && page <= 2147483647 ? page : 1,
+  };
+}
+export type StockParams = ReturnType<typeof stockParams>;
 
-  return `<p class="hint" data-testid="stock-summary">
-    Позиций: <strong>${rows.length}</strong> ·
-    зарезервировано: <strong>${esc(num(String(reserved)))}</strong>${
-      shortage ? ` · <strong class="stock-negative">недостача по ${shortage} поз.</strong>` : ''}
-  </p>`;
+function filters(q: StockParams, data: StockResult): string {
+  const choices = (items: Choice[] | null, current: string) =>
+    option('', 'Все', current) + (items ?? []).map(o => option(o.id, o.label, current)).join('');
+  const current = q.sort + (q.asc ? '-asc' : '');
+  const sorts = Object.entries(labels).map(([id, label]) =>
+    option(id, label + ' ↓', current) + option(id + '-asc', label + ' ↑', current)).join('');
+  return `<form class="stock-filters" action="/stock" method="get" id="stock-filters">
+    <label>Номенклатура<input type="search" name="name" placeholder="Часть названия" value="${esc(q.name)}"></label>
+    <label>Артикул<input type="search" name="article" placeholder="Часть артикула" value="${esc(q.article)}"></label>
+    <label>Склад<select name="warehouse">${choices(data.warehouses, q.warehouse)}</select></label>
+    <label>Зона<select name="zone">${choices(data.zones, q.zone)}</select></label>
+    <label>Ячейка<select name="cell">${choices(data.cells, q.cell)}</select></label>
+    <label>Сортировка<select name="sort">${sorts}</select></label>
+    <label>На странице<select name="size">${sizes.map(n => option(String(n), String(n), String(q.size))).join('')}</select></label>
+    <button class="primary">Применить</button><a class="btn" href="/stock">Сбросить</a>
+  </form>`;
+}
+
+export function stockBody(q: StockParams, data: StockResult): string {
+  const form = filters(q, data);
+  if (!data.items?.length) {
+    const message = q.name || q.article || q.warehouse || q.zone || q.cell
+      ? 'По заданным условиям остатков нет. <a href="/stock">Сбросить фильтры</a>'
+      : 'Склад пуст. Проведите приёмку или заведите остаток движением.';
+    return `${form}<p data-testid="stock-empty">${message}</p>`;
+  }
+  const {name,article,warehouse,zone,cell}=q;
+  const pages = pagination('/stock','остатков',q,data.total,new URLSearchParams({
+    name,article,warehouse,zone,cell,sort:q.sort+(q.asc?'-asc':''),size:String(q.size)
+  }));
+  const header = (key: Column) => {
+    const active = q.sort === key;
+    const direction = active ? (q.asc ? 'ascending' : 'descending') : 'none';
+    return `<th class="${key === 'zone' ? '' : 'c-num'}" aria-sort="${direction}">${labels[key]}${active ? (q.asc ? ' ↑' : ' ↓') : ''}</th>`;
+  };
+  return `${form}
+  <p class="hint" data-testid="stock-summary">
+    Позиций: <strong>${data.total}</strong> · зарезервировано: <strong>${esc(num(data.reserved))}</strong>${
+      data.shortage ? ` · <strong class="stock-negative">недостача по ${data.shortage} поз.</strong>` : ''}
+  </p>
+  ${pages}
+  <div class="stock-scroll"><table class="stock" data-testid="stock-table">
+    <thead><tr>
+      <th>Номенклатура</th><th>Артикул</th><th>Склад</th>${header('zone')}<th>Ячейка</th>
+      ${header('onHand')}${header('reserved')}${header('free')}
+    </tr></thead>
+    <tbody>${data.items.map(row).join('\n')}</tbody>
+  </table></div>
+  ${pages}`;
 }

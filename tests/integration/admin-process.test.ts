@@ -44,7 +44,7 @@ test('M4 не создаёт закупку, файл не заменяет за
   expect((await step(b,{attachment:{filename:'test.txt',content:'YWJj'}})).status).toBe(409);
   await pool.query("update line set process_step=5 where id=$1",[id]);
   const c=await card();
-  expect(c.route.blocks.join(' ')).toContain('оплату');
+  expect(c.route.blocks.join(' ')).toContain('Новая закупка');
   expect((await step(c)).status).toBe(409);
 });
 

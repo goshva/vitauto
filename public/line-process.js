@@ -1,3 +1,47 @@
+function renderTransfer(panel,card,send) {
+  const t=card.transfer;
+  const box=document.createElement('section');
+  box.className='zone-task';
+  box.dataset.testid='zone-task';
+  const add=(tag,text)=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    box.append(el);
+    return el;
+  };
+  const time=value=>new Date(value).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+  add('strong','Перемещение · '+(t.done_at?'Выполнено':t.seen_at?'Просмотрено':'Новое задание кладовщику'));
+  add('div',t.warehouse+' · '+t.source+' → '+t.destination);
+  add('div',[t.name,t.article,t.batch].filter(Boolean).join(' · ')+' · Переместить '+Number(t.quantity));
+  if (!t.done_at) {
+    add('div','В исходной ячейке '+Number(t.balance)+' · В резерве '+Number(t.reserved)+' · Резерв строки '+Number(t.held));
+    if (Number(t.balance)<Number(t.quantity)) add('strong','Недостаточный остаток. Сверьте исходную ячейку.');
+  }
+  if (t.seen_at) add('small','Просмотрено '+time(t.seen_at)+(t.done_at?' · Выполнено '+time(t.done_at):''));
+  if (!t.done_at && t.canAct) {
+    const action=t.seen_at?'done':'seen';
+    const button=add('button',t.seen_at?'Подтвердить выполнение':'Подтвердить просмотр');
+    button.type='button';
+    button.className='primary';
+    button.dataset.testid='transfer-'+action;
+    if (t.seen_at) {
+      const label=document.createElement('label');
+      const check=document.createElement('input');
+      check.type='checkbox';
+      check.onchange=()=>{button.disabled=!check.checked;};
+      label.append(check,' Товар перемещён, ячейка и количество проверены');
+      button.before(label);
+      button.disabled=true;
+    }
+    button.onclick=async()=>{
+      button.disabled=true;
+      try { await send('/ui/lines/'+card.id+'/transfer',{taskId:t.id,version:card.version,action,confirmed:true}); }
+      finally {button.disabled=false;}
+    };
+  } else if (!t.done_at) add('div',t.seen_at?'Задание принято кладовщиком. Ожидается выполнение.':'Ожидается подтверждение кладовщика.');
+  panel.append(box);
+}
+
 function readStepFile(file) {
   if (!file.size || file.size > 5 * 1024 * 1024) throw Error('Выберите непустой файл до 5 МБ.');
   return new Promise((resolve,reject) => {
@@ -13,6 +57,13 @@ function renderLineProcess(panel, card, send) {
   panel.replaceChildren();
   panel.hidden = false;
   panel.dataset.level = 'idle';
+  if (card.transfer) {
+    renderTransfer(panel,card,send);
+    if (!card.transfer.done_at) {
+      if (card.timeline) drawTimeline(panel,card.timeline,card.step);
+      return;
+    }
+  }
   if (card.task) {
     const link = document.createElement('a');
     link.href = '/documents/picking/'+card.task;
@@ -22,13 +73,20 @@ function renderLineProcess(panel, card, send) {
   }
   if (card.supplierOrder) {
     const link = document.createElement('a');
-    link.href = '/documents/supplier-orders/'+card.supplierOrder.id;
-    link.textContent = 'Заказ поставщику · '+(card.supplierOrder.number || 'Открыть');
+    link.href = '/documents/supplier-orders/'+card.supplierOrder.id+(card.billing?'#billing':'');
+    link.textContent = (card.billing ? 'Счета и оплата · ' : 'Заказ поставщику · ')+(card.supplierOrder.number || 'Открыть');
     panel.append(link);
   }
-  if (!r || card.intake) {
+  if (!r || card.intake || (card.billing && card.supplierOrder)) {
     if (card.timeline) drawTimeline(panel,card.timeline,card.step);
     else panel.textContent = card.statusTitle + ' · Процесс не назначен';
+    if (card.billing && card.supplierOrder) {
+      const note = document.createElement('p');
+      note.textContent = card.billing==='P1' ? 'В заказе поставщику подтвердите заказ, добавьте счёт и передайте его на оплату.'
+        : 'Откройте заказ поставщику, чтобы проверить оплату и перейти на следующий шаг.';
+      panel.append(note);
+    }
+    if (card.catalog) renderLineCatalog(panel,card,send);
     if (card.intake) {
       const button = document.createElement('button');
       const action = card.step === 1 ? 'Принять заявку' : 'Завершить регистрацию';
@@ -89,6 +147,7 @@ function renderLineProcess(panel, card, send) {
     return;
   }
 
+  if (card.catalog) renderLineCatalog(panel,card,send);
   if (card.purchase) {
     const p = card.purchase;
     if (p.error) { add('p',p.error); return; }

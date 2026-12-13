@@ -60,5 +60,5 @@ export async function pickingDocs(id?:string, line?:string) {
     left join app_user a on a.id=k.actor_id
     where (t.document_title=$1 or t.part->>'task' is null)
       and ($3::uuid is null or t.id=$3)
-    order by t.created_at desc limit 200`,[TASK,DONE,id,line])).rows;
+    order by (k.id is null) desc,t.created_at desc,t.id limit 200`,[TASK,DONE,id,line])).rows;
 }

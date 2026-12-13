@@ -1,3 +1,6 @@
+import { INVOICE_STATES } from '../domain/invoice-state.ts';
+import { sortLabels,type InvoiceParams } from '../invoice-list.ts';
+import { option,pagination,sizes } from './list-pages.ts';
 import { esc } from './html.ts';
 
 // Экран счетов: список со статусом оплаты и кнопками переходов.
@@ -16,6 +19,7 @@ export interface InvoiceRow {
   amount: string | null;
   counterparty: string | null;
   comment: string | null;
+  orderId?:string|null;
   paidAt: string | null;
 }
 
@@ -30,17 +34,17 @@ const KIND_TITLES: Record<string, string> = {
   outgoing: 'Исходящий',
 };
 
-function row(inv: InvoiceRow): string {
+function row(inv: InvoiceRow,postUrl:string): string {
   const next = NEXT[inv.status];
-  const button = next
+  const button = inv.orderId && next ? `<a href="/documents/supplier-orders/${esc(inv.orderId)}#billing">Счета и оплата</a>` : next
     ? `<button type="button" data-testid="invoice-action-${esc(inv.id)}-${esc(next.to)}"
-        hx-post="/ui/invoices/transition" hx-vals='{"id":"${esc(inv.id)}","to":"${esc(next.to)}"}'
+        hx-post="${esc(postUrl)}" hx-vals='{"id":"${esc(inv.id)}","to":"${esc(next.to)}"}'
         hx-target="#invoices-panel" hx-swap="outerHTML">${esc(next.title)}</button>`
     : '<span class="empty">Оплачен</span>';
 
   return `<tr id="invoice-${esc(inv.id)}" data-testid="invoice-${esc(inv.id)}" data-status="${esc(inv.status)}">
   <td class="c-code">${esc(inv.number ?? '—')}</td>
-  <td class="c-num">${esc(inv.date)}</td>
+  <td class="c-num">${esc(inv.date.split('-').reverse().join('.'))}</td>
   <td>${esc(KIND_TITLES[inv.kind] ?? inv.kind)}</td>
   <td>${esc(inv.counterparty ?? '—')}</td>
   <td class="c-num" data-testid="invoice-amount-${esc(inv.id)}">${esc(inv.amount ?? '—')}</td>
@@ -50,22 +54,59 @@ function row(inv: InvoiceRow): string {
 </tr>`;
 }
 
-export function invoicesTable(rows: InvoiceRow[], unpaidTotal: string): string {
-  const total = `<p class="hint" data-testid="invoices-unpaid">
-    Не оплачено: <strong>${esc(unpaidTotal)}</strong> ₽ · счетов: <strong>${rows.length}</strong>
-  </p>`;
+function invoiceFilters(q:InvoiceParams) {
+  const field=(key:'number'|'counterparty'|'comment'|'from'|'to'|'min'|'max',label:string,type='search')=>
+    `<label>${label}<input type="${type}" name="${key}" value="${esc(q[key])}"${type==='number'?' min="0" step="0.01"':''}></label>`;
+  const select=(key:'status'|'kind',label:string,labels:Record<string,string>)=>
+    `<label>${label}<select name="${key}">${option('','Все',q[key])}${
+      Object.entries(labels).map(([v,title])=>option(v,title,q[key])).join('')}</select></label>`;
+  const current=q.sort+(q.asc?'-asc':'');
+  const sorts=Object.entries(sortLabels).map(([key,title])=>
+    option(key,title+' ↓',current)+option(key+'-asc',title+' ↑',current)).join('');
+  return `<form class="stock-filters invoice-filters" action="/invoices" method="get" id="invoice-filters">
+    ${field('number','Номер счёта')}${field('counterparty','Контрагент')}${field('comment','Примечание')}
+    ${select('kind','Вид',KIND_TITLES)}
+    ${select('status','Состояние',Object.fromEntries(Object.entries(INVOICE_STATES).map(([k,v])=>[k,v.title])))}
+    ${field('from','Дата с','date')}${field('to','Дата по','date')}
+    ${field('min','Сумма от, ₽','number')}${field('max','Сумма до, ₽','number')}
+    <label>Сортировка<select name="sort">${sorts}</select></label>
+    <label>На странице<select name="size">${sizes.map(n=>option(String(n),String(n),String(q.size))).join('')}</select></label>
+    <button class="primary">Применить</button><a class="btn" href="/invoices">Сбросить</a>
+  </form>`;
+}
 
-  if (rows.length === 0) {
-    return `${total}<p data-testid="invoices-empty">Счетов нет. Выставьте счёт по заказу или вручную.</p>`;
-  }
-
-  return `${total}<table class="invoices" data-testid="invoices-table">
-  <thead><tr>
-    <th>Номер</th><th class="c-num">Дата</th><th>Вид</th><th>Контрагент</th>
-    <th class="c-num">Сумма</th><th>Состояние</th><th>Примечание</th><th>Действие</th>
-  </tr></thead>
-  <tbody>
-${rows.map(row).join('\n')}
-  </tbody>
-</table>`;
+export function invoicesPanel(q:InvoiceParams,data:{rows:InvoiceRow[];unpaid:string;total:number},message?:string) {
+  const {sort,asc,size,page,...filters}=q;
+  const params=new URLSearchParams();
+  for (const [key,value] of Object.entries(filters)) if (value) params.set(key,value);
+  const filtered=params.size>0;
+  params.set('sort',sort+(asc?'-asc':''));
+  params.set('size',String(size));
+  const pages=pagination('/invoices','счетов',q,data.total,params);
+  if (page>1) params.set('page',String(page));
+  const postUrl='/ui/invoices/transition?'+params.toString();
+  const header=(key:keyof typeof sortLabels)=>{
+    const active=key===sort;
+    const direction=active?(asc?'ascending':'descending'):'none';
+    return `<th aria-sort="${direction}" class="${key==='date'||key==='amount'?'c-num':''}">${sortLabels[key]}${active?(asc?' ↑':' ↓'):''}</th>`;
+  };
+  const empty=filtered?'По заданным условиям счетов нет. <a href="/invoices">Сбросить фильтры</a>':
+    'Счетов нет. Выставьте счёт по заказу или вручную.';
+  return `<div id="invoices-panel" data-testid="invoices-panel">
+    ${invoiceFilters(q)}
+    ${message ? `<p class="hint-partial" data-testid="invoices-message">${esc(message)}</p>` : ''}
+    <p class="hint" data-testid="invoices-unpaid">
+      Не оплачено${filtered?' по отбору':''}: <strong>${esc(data.unpaid)}</strong> ₽ · счетов: <strong>${data.total}</strong>
+    </p>
+    ${pages}
+    ${!data.total ? `<p data-testid="invoices-empty">${empty}</p>` : `
+    <div class="stock-scroll"><table class="invoices" data-testid="invoices-table">
+      <thead><tr>
+        ${header('number')}${header('date')}${header('kind')}${header('counterparty')}
+        ${header('amount')}${header('status')}<th>Примечание</th><th>Действие</th>
+      </tr></thead>
+      <tbody>${data.rows.map(inv=>row(inv,postUrl)).join('\n')}</tbody>
+    </table></div>`}
+    ${pages}
+  </div>`;
 }

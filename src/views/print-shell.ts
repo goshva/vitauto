@@ -13,13 +13,13 @@ import { esc } from './html.ts';
  * `nowrap` у числовых ячеек обязателен: суммы разделяются пробелами, и без запрета
  * переноса «4 050» может разорваться между строками прямо в печатной форме.
  */
-export function printShell(title: string, testId: string, body: string, editBack?: string): string {
+export function printShell(title: string, testId: string, body: string, back?: string, editable = false): string {
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
   body { font-family: Arial, sans-serif; font-size: 10pt; margin: 12mm; color: #000; }
   .page { page-break-after: always; }
-  .page:last-child { page-break-after: auto; }
+  .page:last-of-type { page-break-after: auto; }
   h1 { font-size: 14pt; margin: 0 0 4mm; }
   h2 { font-size: 11pt; margin: 4mm 0 1mm; }
   p { margin: 0 0 1.5mm; }
@@ -39,7 +39,10 @@ export function printShell(title: string, testId: string, body: string, editBack
     font: inherit; font-size: 9pt; padding: 1mm 3mm; cursor: pointer;
     border: 1px solid #666; border-radius: 1mm; background: #f2f2f2; color: #000;
   }
-  @media print { .back { display: none !important; } }
+  @media print { @page { size: A4; margin: 12mm; } body { margin: 0; } .back { display: none !important; } tr, .sign, .grand { break-inside: avoid; } }
+  td { overflow-wrap: anywhere; }
+  .pick-sign { margin-top: 12mm; }
+  .pick-plan td { padding: 3mm 1.5mm; }
   @media screen {
     [contenteditable]:hover { background: #f0f5ff; }
     [contenteditable]:focus { outline: 2px solid #2563eb; }
@@ -47,14 +50,14 @@ export function printShell(title: string, testId: string, body: string, editBack
 </style></head>
 <body data-testid="${esc(testId)}">
 <p class="back">
-  <a href="${esc(editBack ?? '/lines')}" data-testid="print-back">${editBack ? '← К документам' : '← Назад к строкам'}</a>
-  ${editBack ? '<span>Нажмите на текст или ячейку, чтобы изменить печатную копию. Суммы проверяются вручную.</span>' : ''}
+  <a href="${esc(back ?? '/lines')}" data-testid="print-back">${back ? '← К документам' : '← Назад к строкам'}</a>
+  ${editable ? '<span>Нажмите на текст или ячейку, чтобы изменить печатную копию. Суммы проверяются вручную.</span>' : ''}
   <button type="button" data-testid="print-go" onclick="window.print()">Печать</button>
 </p>
 <div class="page">
 ${body}
 </div>
-${editBack ? `<script>for (const el of document.querySelectorAll('.page h1, .page p, .page td')) el.contentEditable = 'plaintext-only';</script>` : ''}
+${editable ? `<script>for (const el of document.querySelectorAll('.page h1, .page p, .page td')) el.contentEditable = 'plaintext-only';</script>` : ''}
 </body></html>`;
 }
 

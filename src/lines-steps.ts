@@ -1,3 +1,4 @@
+import { assertNoTransfer,scheduleTransfer } from './zone-tasks.ts';
 import { purchasePoint } from './card-purchase.ts';
 import { incomingRequest } from './line-tasks.ts';
 import { reviewProcess } from './process-review.ts';
@@ -186,6 +187,7 @@ lineSteps.openapi(stepRoute, async (c) => {
       throw new Problem(403, 'step_role', 'Этот шаг выполняет другая роль. Обратитесь к администратору.');
     }
     if (attachment && rows.length !== 1) throw new Problem(409, 'attachment_scope', 'Для приложения файла выберите одну строку.');
+    await assertNoTransfer(client,rows.map(r=>r.id));
     const files: string[] = [];
     let status = target.status;
     for (const line of rows) {
@@ -212,6 +214,7 @@ lineSteps.openapi(stepRoute, async (c) => {
           where id = $1`,
         [line.id, review.result, target.n, review.reserve ? 0 : 1],
       );
+      await scheduleTransfer(c,client,line.id,process,target.n);
       // Журнал: смена шага — не правка поля, поэтому отдельный вид действия. По нему потом
       // и видно, кто и когда двигал строку по процессу.
       await record(c, {

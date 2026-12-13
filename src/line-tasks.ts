@@ -1,3 +1,4 @@
+import { paymentStage } from './payment-stage.ts';
 import { PROCESSES } from './domain/process-map.ts';
 import { pool } from './db.ts';
 
@@ -35,12 +36,18 @@ export function taskExpression(role:string, params:unknown[]) {
   const identify = admin || role === 'storekeeper';
   return `case
     when l.deleted or l.status in ('closed','cancelled','refused') then null
+    when exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)
+      then ${role==='storekeeper' ? `(select case when t.seen_at is null then 'Перемещение · Просмотреть' else 'Перемещение · Выполнить' end
+        from zone_task t where t.line_id=l.id and t.done_at is null)` : 'null'}
     ${admin ? "when l.process_id is null or l.process_step is null then 'Назначить процесс'" : ''}
     ${identify ? `when l.zone_id='99999999-9999-9999-9999-999999999904' and l.nomenclature_id is null
       then '${admin ? 'A1 · Опознать позицию' : 'K8 · Розыск позиции'}'` : ''}
     when exists (select 1 from step_evidence e where e.line_id=l.id
       and e.process_id=l.process_id and e.process_step=l.process_step) then null
     ${admin || role === 'manager' ? "when " + incomingRequest(params) + " then case when l.process_step=1 then 'N1 → M2 · Принять заявку' else 'M1 → M2 · Завершить регистрацию' end" : ''}
+    ${role==='manager' ? `when (${paymentStage})='P1' and exists (
+      select 1 from supplier_order so where so.id=l.supplier_order_id and so.deleted_at is null
+      and so.status in ('new','confirmed')) then 'P1 · Проверить заказ и счёт поставщика'` : ''}
     else $${slot}::jsonb ->> (l.process_id || '/' || l.process_step::text) end`;
 }
 

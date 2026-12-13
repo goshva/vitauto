@@ -1,5 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
+import { scheduleTransfer } from './zone-tasks.ts';
 import { guard } from './auth.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
@@ -80,9 +81,9 @@ receiptsFlow.openapi(createRoute({
         `Приёмка ${head.number} уже проведена: товар на складе. Повторное проведение удвоило бы остаток.`));
     }
 
-    const lines = await client.query<{ id: string; nomenclature_id: string | null; quantity: string | null; warehouse_id: string | null }>(
-      `select id, nomenclature_id, quantity, $2::uuid as warehouse_id
-         from line where receipt_id = $1 and not deleted`,
+    const lines = await client.query<{ id: string; nomenclature_id: string | null; quantity: string | null; warehouse_id: string | null; cell_id:string|null; batch_id:string|null }>(
+      `select id, nomenclature_id, quantity, coalesce($2::uuid,warehouse_id) as warehouse_id,cell_id,batch_id
+         from line where receipt_id = $1 and not deleted order by id for update`,
       [id, head.warehouse_id],
     );
 
@@ -98,10 +99,10 @@ receiptsFlow.openapi(createRoute({
       // не к чему привязать, и он «повис» бы в отчёте.
       if (!line.nomenclature_id) continue;
       await client.query(
-        `insert into stock_move (nomenclature_id, warehouse_id, kind, quantity, line_id, comment)
-         values ($1, $2, 'receipt', $3, $4, $5)`,
-        [line.nomenclature_id, head.warehouse_id, line.quantity ?? 0, line.id,
-          `Приёмка ${head.number}`],
+        `insert into stock_move (nomenclature_id, warehouse_id, kind, quantity, line_id, comment,cell_id,batch_id)
+         values ($1, $2, 'receipt', $3, $4, $5,$6,$7)`,
+        [line.nomenclature_id, line.warehouse_id, line.quantity ?? 0, line.id,
+          `Приёмка ${head.number}`,line.cell_id,line.batch_id],
       );
       moved++;
     }
@@ -109,9 +110,11 @@ receiptsFlow.openapi(createRoute({
     // Товар на складе, но ещё не разложен: размещение по ячейкам — отдельный шаг (K2).
     const updated = await client.query(
       `update line set status = 'to_stock', version = version + 1, updated_at = now()
-        where receipt_id = $1 and not deleted`,
+        where receipt_id = $1 and not deleted returning id,process_id,process_step`,
       [id],
     );
+    for (const l of updated.rows) if (l.process_id && l.process_step)
+      await scheduleTransfer(c,client,l.id,l.process_id,l.process_step,['K1','K2']);
 
     await client.query('commit');
     return c.json({ id, posted: true, moved, lines: updated.rowCount ?? 0 }, 200);

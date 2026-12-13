@@ -43,7 +43,7 @@ export const stockMove = pgTable(
      */
     workOrderId: uuid('work_order_id'),
     kind: text('kind')
-      .$type<'receipt' | 'expense' | 'write_off' | 'reserve' | 'unreserve' | 'shipment' | 'return'>()
+      .$type<'receipt' | 'expense' | 'write_off' | 'reserve' | 'unreserve' | 'shipment' | 'return' | 'transfer_in' | 'transfer_out'>()
       .notNull(),
     quantity: numeric('quantity', { precision: 15, scale: 3 }).notNull(),
     /**

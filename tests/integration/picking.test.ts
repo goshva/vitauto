@@ -26,11 +26,20 @@ test('M9 создаёт задание, K3 требует подтвержден
   const url='/documents/picking/'+c.task;
   expect(await (await request('/documents/picking',{},'storekeeper')).text()).toContain(url);
   expect(await (await request(url,{},'storekeeper')).text()).toContain('Ожидает подтверждения');
+  const before=await (await request(url+'/print',{},'storekeeper')).text();
+  expect(before).toContain('data-testid="print-picking"');
+  expect(before).toContain('Подпись');
+  expect(before).not.toContain('contentEditable');
+  expect(before).not.toContain('Цена');
+  expect((await request(url+'/print',{},'mechanic')).status).toBe(404);
   expect((await move('manager')).status).toBe(403);
   expect((await move('admin')).status).toBe(403);
   expect((await move('storekeeper',false)).status).toBe(409);
   expect((await move('storekeeper')).status).toBe(200);
   expect((await card('manager')).step).toBe(13);
+  const completed=await (await request(url+'/print')).text();
+  expect(completed).toContain('Комплектация подтверждена электронно');
+  expect(completed).not.toContain('contentEditable');
   expect(await (await request(url)).text()).toContain('Комплектацию подтвердил');
 });
 

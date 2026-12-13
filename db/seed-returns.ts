@@ -59,6 +59,12 @@ export async function seedReturns(db: PoolClient) {
           (select 1 from stock_move where line_id=$1 and kind=$6)`,
           [row.id,row.nomenclature_id,row.warehouse_id,row.cell_id,row.batch_id,kind,row.quantity,row.order_date,row.number]);
       }
+      // После передачи поставщику или повторной выдачи клиенту остаток обнуляется.
+      if (status === 'closed') await db.query(`insert into stock_move
+        (id,line_id,nomenclature_id,warehouse_id,cell_id,batch_id,kind,quantity,created_at,comment)
+        values(md5('full-grid-exit/'||$1::text)::uuid,$1::uuid,$2,$3,$4,$5,'expense',$6,$7,$8)
+        on conflict(id) do nothing`,[row.id,row.nomenclature_id,row.warehouse_id,row.cell_id,
+          row.batch_id,row.quantity,row.order_date,row.number]);
     }
     count++;
   }

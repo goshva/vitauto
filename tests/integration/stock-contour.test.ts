@@ -30,7 +30,13 @@ const call = async (method: string, path: string, init: { role?: string; body?: 
   return { status: r.status, body };
 };
 const post = (p: string, b?: unknown) => call('POST', p, { body: b });
-const patch = (p: string, field: string, value: unknown) => call('PATCH', p, { body: { field, value } });
+const patch = async (p: string, field: string, value: unknown) => {
+  const version = await num('select version as n from line where id=$1',[p.split('/').at(-1)]);
+  const response = await request(p,{method:'PATCH',
+    headers:{'content-type':'application/json','if-match':String(version)},
+    body:JSON.stringify({field,value,confirmed:true})});
+  expect(response.status,await response.text()).toBe(200);
+};
 const mark = (id: string) => post(`/lines/${id}/mark`, { marked: true });
 
 /** Новая строка с номенклатурой и количеством. */
@@ -123,21 +129,19 @@ describe('резерв: инварианты', () => {
   });
 });
 
+// Остаток задаётся самим тестом. Повторное поступление удвоило бы его.
+async function readyLine(quantity:string) {
+  const id=await newLine(quantity);
+  await pool.query("update line set status='to_stock' where id=$1",[id]);
+  for (const to of ['assembly','ready_to_ship']) {
+    const result=await post('/lines/transition',{to,lineId:id});
+    expect(result.status,JSON.stringify(result.body)).toBe(200);
+  }
+  return id;
+}
+
 describe('отгрузка: инварианты', () => {
   /** Строка, доведённая до «Собрано»: готова к отгрузке. */
-  async function readyLine(quantity: string): Promise<string> {
-    const id = await newLine(quantity);
-    await mark(id); await post('/supply/status', { status: 'paid' });
-    await mark(id); await post('/supply/status', { status: 'in_transit' });
-    await mark(id); await post('/supply/status', { status: 'acceptance' });
-    await mark(id); await post('/receipts', {});
-    const receipt = String((await q(`select id from receipt where id in (select receipt_id from line where id = $1)`, [id]))[0]?.id ?? '');
-    if (receipt) await post(`/receipts/${receipt}/post`, {});
-    await mark(id); await post('/lines/transition', { to: 'assembly' });
-    await mark(id); await post('/lines/transition', { to: 'ready_to_ship' });
-    return id;
-  }
-
   test('6. отгрузка использует собственный резерв строки', async () => {
     await stock(NOM, 3);
     const id = await newLine('3');
@@ -174,9 +178,13 @@ describe('отгрузка: инварианты', () => {
     await stock(NOM, 2);
     const a = await readyLine('2');
     const b = await readyLine('2');
-    const [ra, rb] = await Promise.all([
-      (async () => { await mark(a); const s = await post('/shipments', {}); return post(`/shipments/${String(s.body.id)}/ship`, {}); })(),
-      (async () => { await mark(b); const s = await post('/shipments', {}); return post(`/shipments/${String(s.body.id)}/ship`, {}); })(),
+    // Отметки общие. Сначала создаём два документа, затем конкурентно проводим.
+    await mark(a);
+    const first=await post('/shipments',{});
+    await mark(b);
+    const second=await post('/shipments',{});
+    const [ra,rb]=await Promise.all([
+      post('/shipments/'+first.body.id+'/ship',{}),post('/shipments/'+second.body.id+'/ship',{}),
     ]);
     expect([ra.status, rb.status]).toContain(200);
     const negative = await num(`select count(*)::int n from stock_balance where on_hand < 0`);
@@ -198,10 +206,7 @@ describe('возврат: инварианты', () => {
   /** Отгруженная строка: возврат возможен только по ней. */
   async function shippedLine(quantity: string): Promise<string> {
     await stock(NOM, Number(quantity) + 2);
-    const id = await newLine(quantity);
-    await mark(id); await post('/supply/status', { status: 'paid' });
-    await mark(id); await post('/lines/transition', { to: 'assembly' });
-    await mark(id); await post('/lines/transition', { to: 'ready_to_ship' });
+    const id = await readyLine(quantity);
     await mark(id);
     const sh = await post('/shipments', {});
     await post(`/shipments/${String(sh.body.id)}/ship`, {});

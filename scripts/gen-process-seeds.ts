@@ -104,7 +104,7 @@ ${stock}${shipped}`;
   }).join('\n');
 
   const carNote = p.car
-    ? `\n-- Автомобиль: процесс начинается с открытия заказ-наряда (G1).\ninsert into work_order (number, date, car_id, counterparty_id, organization_id, service_type_id, total)\nvalues ('ЗН-${p.id.toUpperCase()}', '2026-11-13',\n        '${CAR}', '${CUSTOMER}', '${ORG}', '${SERVICE_KIND}', 0)\non conflict do nothing;\n`
+    ? `\n-- Автомобиль: процесс начинается с открытия заказ-наряда (G1).\ninsert into work_order (number, date, car_id, counterparty_id, organization_id, service_type_id, total)\nvalues ('ЗН-${p.id.toUpperCase()}', '2026-11-13',\n        '${CAR}', '${CUSTOMER}', '${ORG}', '${SERVICE_KIND}', 0)\non conflict do nothing;\nupdate line set work_order_id=(select id from work_order where number='ЗН-${p.id.toUpperCase()}' and deleted_at is null order by id limit 1)\nwhere customer_order_id='${oid}' and work_order_id is null;\n`
     : '';
 
   const sale0 = p.salePrice ?? P.PRICE[p.id] ?? 1200;

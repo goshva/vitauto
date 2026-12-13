@@ -1,3 +1,4 @@
+import { loginLocation } from './login-return.ts';
 import type { MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { decodeSession, SESSION_COOKIE } from './session.ts';
@@ -41,12 +42,13 @@ export const requireSession: MiddlewareHandler = async (c, next) => {
   // «форма входа внутри таблицы». Правильный ответ для него — заголовок HX-Redirect:
   // браузер уйдёт на вход целиком.
   if (c.req.header('hx-request')) {
-    c.header('HX-Redirect', '/login');
+    const current = c.req.header('hx-current-url');
+    c.header('HX-Redirect', current ? loginLocation(c.req.url,current) : '/login');
     return c.body(null, 200);
   }
 
   // Браузеру — на вход. Агенту — отказ с тем же типом ошибки, что и всё API.
-  if (wantsHtml(c)) return c.redirect('/login', 302);
+  if (wantsHtml(c)) return c.redirect(c.req.method==='GET' ? loginLocation(c.req.url) : '/login', 302);
 
   return problemResponse(c, new Problem(401, 'unauthorized',
     'Нужен вход: сессия не найдена или истекла. Войдите и повторите запрос.'));

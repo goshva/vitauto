@@ -1,3 +1,4 @@
+import { paymentStage } from './payment-stage.ts';
 import { runSalesJob } from './sales-job.ts';
 import { Hono } from 'hono';
 import { roleOf, userIdOf } from './auth.ts';
@@ -68,10 +69,13 @@ linesUiActions.post('/ui/lines/supply', async (c) => {
 
   for (const l of await markedIds()) {
     if (!rule.from.includes(l.status)) continue;
-    await pool.query(
-      `update line set status = $2, version = version + 1, updated_at = now() where id = $1`,
+    const changed = await pool.query(
+      `update line l set status = $2, version = version + 1, updated_at = now() where id = $1
+         and not exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)
+         and (supplier_order_id is null or (${paymentStage}) is null or $2 not in ('paid','in_transit'))`,
       [l.id, rule.to],
     );
+    if (!changed.rowCount) continue;
     await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
   }
 

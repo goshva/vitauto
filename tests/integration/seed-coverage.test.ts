@@ -1,3 +1,4 @@
+import { updateDemoDocuments } from '../../db/seed-picking.ts';
 import { request } from '../helpers/request.ts';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
@@ -326,4 +327,28 @@ describe('3. с каждого узла можно идти дальше', () =>
       `select status from line where id = $1`, [id]);
     expect(after.rows[0]!.status, 'переход не сработал').toBe('ready_to_ship');
   });
+});
+
+test('Документы витрины и заказ-наряды имеют строки, задания K3 не дублируются',async()=>{
+  await seedProcess('repair_stock');
+  await seedProcess('car_repair_in');
+  await seedExtra.showcase();
+  for (const [table,fk] of [['return_order','return_id'],['shipment','shipment_doc_id'],
+    ['supplier_order','supplier_order_id'],['work_order','work_order_id']]) {
+    const {rows}=await pool.query(`select number from ${table} d where d.deleted_at is null
+      and not exists(select 1 from line l where not l.deleted and l.${fk}=d.id)`);
+    expect(rows).toEqual([]);
+  }
+  await updateDemoDocuments();
+  await updateDemoDocuments();
+  const {rows}=await pool.query(`select l.id,l.process_id,l.process_step,l.status,count(t.id)::int as tasks
+    from line l left join step_evidence t on t.line_id=l.id and t.process_step=l.process_step-1
+    and t.document_title='Задание на комплектацию'
+    where l.internal_order_number like 'ДЕМО-КОМПЛ-%' group by l.id`);
+  expect(rows.length).toBe(10);
+  for (const line of rows) {
+    expect(line.tasks).toBe(1);
+    expect(line.status).toBe('assembly');
+    expect(stepAt(line.process_id,line.process_step)?.nodes).toContain('K3');
+  }
 });

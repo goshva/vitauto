@@ -184,6 +184,7 @@ for (const r of rows) {
   sql.push('');
 }
 
+sql.push(readFileSync(resolve(import.meta.dir, '../db/seed/showcase-links.sql'), 'utf8').trimEnd());
 writeFileSync(OUT, `${sql.join('\n')}\n`, 'utf8');
 
 const byStatus = new Map<string, number>();

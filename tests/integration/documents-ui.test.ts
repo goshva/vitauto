@@ -78,7 +78,13 @@ describe('документ на экране и его действия', () => 
     const id = await makeReturn();
     const { body } = await html('/documents/returns');
 
-    const preview = await html('/documents/returns/'+id);
+    const path = '/documents/returns/'+id;
+    const preview = await html(path);
+    expect(preview.body).toContain(path+'/print');
+    expect((await html(path+'/print')).body).toContain('contentEditable');
+    const copy = await (await request(path+'/print',{},'storekeeper')).text();
+    expect(copy).toContain('data-testid="print-go"');
+    expect(copy).not.toContain('contentEditable');
     expect(preview.status).toBe(200);
     expect(preview.body).toContain('Артикул');
     // Из «Оформлен» доступно только «Принят на склад».

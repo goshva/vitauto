@@ -61,11 +61,11 @@ const num = (v: string | null): number => (v === null ? 0 : Number(v));
  */
 export async function loadRepairDoc(workOrderId: string): Promise<RepairDoc | null> {
   const head = await pool.query<{
-    id: string; number: string | null; date: Date; status: string; comment: string | null;
+    id: string; number: string | null; date: string; status: string; comment: string | null;
     counterparty: string | null; organization: string | null;
     car: string | null; vin: string | null; department: string | null;
   }>(
-    `select w.id, w.number, w.date, w.status, w.comment,
+    `select w.id, w.number, to_char(w.date,'YYYY-MM-DD') as date, w.status, w.comment,
             k.name as counterparty, o.name as organization,
             c.name as car, c.vin, d.name as department
        from work_order w
@@ -151,7 +151,7 @@ export async function loadRepairDoc(workOrderId: string): Promise<RepairDoc | nu
   return {
     id: h.id,
     number: h.number?.trim() || '—',
-    date: h.date.toISOString().slice(0, 10),
+    date: h.date,
     status: h.status,
     statusTitle: statusTitle(h.status),
     counterparty: h.counterparty,

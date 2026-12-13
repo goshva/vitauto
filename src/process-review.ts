@@ -44,11 +44,20 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
     const to = (node:string) => next.nodes.includes(node);
     if (from('M9')) warnings.push('Vitauto сформирует задание по строке и передаст его кладовщику.');
     if (from('K3')) warnings.push('Подтвердите фактическую комплектацию. В журнале сохранятся ваша учётная запись и время подтверждения.');
+    const awaitingPayment = from('M7') && status==='ordered';
+    if (from('P1') && to('M7') && f.supplier && f.supplier_state !== 'cancelled') {
+      result = f.paid ? 'paid' : 'ordered';
+      if (f.supplier_state !== 'confirmed' && f.supplier_state !== 'received')
+        blocks.push('Подтвердите заказ в карточке поставщика.');
+      else if (!f.sent && !f.paid)
+        blocks.push('В карточке заказа поставщику добавьте входящий счёт и нажмите «Передать на оплату».');
+      if (!f.paid) warnings.push('На M7 нужно отдельно подтвердить фактическую оплату. Статус останется «Заказан».');
+    }
     const receiving = status === 'to_stock' && current.status === 'acceptance' && f.posted === 'true';
     const returned = status === 'to_stock' && current.status === 'return' && f.return_state === 'accepted';
     // Проведение документа уже изменило состояние. При сверке шагов не откатываем склад.
     if ((receiving || returned) && next.status === current.status) result = status;
-    if (status !== current.status && status !== next.status && !receiving && !returned) {
+    if (status !== current.status && status !== next.status && !receiving && !returned && !awaitingPayment) {
       blocks.push('Статус строки расходится с картой. Сверьте документы и текущий узел.');
     }
     if (f.return_kind && id?.startsWith('return') && id !== returnRoute(f.return_kind))
@@ -62,13 +71,15 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
     }
     if (from('M3') && (!(Number(f.qty)>0) || Number(f.held)!==Number(f.qty)))
       blocks.push('Сначала сверьте резерв по строке с количеством товара.');
-    if (from('M2') && to('M4') && (!f.item || !(Number(f.qty)>0)))
-      blocks.push('Для завершения подбора укажите номенклатуру и количество.');
+    if (from('M2') && to('M4')) {
+      if (!f.item) blocks.push('Выберите деталь из справочника и привяжите её к строке.');
+      if (!(Number(f.qty)>0)) blocks.push('Укажите количество больше нуля в поле «Кол-во».');
+    }
     if (to('M4') && !f.supplier) warnings.push('На M4 оформите заказ отдельно кнопкой «Создать закупку».');
     if ((from('M4') || from('P1') || from('M13')) && (!f.supplier || f.supplier_state === 'cancelled'))
       blocks.push('Нужен действующий заказ поставщику. Используйте «Новая закупка».');
-    if ((next.status === 'paid' || from('M7')) && !f.paid)
-      blocks.push('В разделе «Счета» подтвердите оплату счёта по этому заказу поставщику.');
+    if (from('M7') && !f.paid)
+      blocks.push('В карточке заказа поставщику подтвердите оплату всех входящих счетов на M7.');
     if (from('K1') && f.posted !== 'true') blocks.push('Привяжите и проведите поступление по УПД.');
     if ((next.status === 'shipped' || from('K5')) && id !== 'delivery_split' &&
         (!['shipped','closed'].includes(f.shipment_state ?? '') || f.expense !== 'true'))
@@ -94,7 +105,7 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
         blocks.push('Подтвердите подписанный оригинал и закройте отгрузку.');
       }
     }
-    if (status === result && next.status !== current.status && !warnings.length)
+    if (!from('P1') && status === result && next.status !== current.status && !warnings.length)
       warnings.push('Документ уже изменил статус. Будет обновлён только шаг процесса.');
     if (status !== result) warnings.unshift('Статус изменится с «'+statusTitle(status)+'» на «'+statusTitle(result)+'».');
     if (docs.some(d => !d.linked) && !blocks.length) warnings.push('Подтверждающий файл сохранится в истории шага.');

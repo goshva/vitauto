@@ -1,3 +1,4 @@
+import { seedOrderMix } from './seed-order-mix.ts';
 import type { PoolClient } from 'pg';
 import { pool } from '../src/db.ts';
 
@@ -85,7 +86,7 @@ if (import.meta.main) {
   const db = await pool.connect();
   try {
     await db.query('begin');
-    const count = await seedMultiOrders(db);
+    const count = await seedMultiOrders(db) + await seedOrderMix(db);
     await db.query('commit');
     console.log(`Добавлено многопозиционных заказов: ${count}`);
   } catch (error) {

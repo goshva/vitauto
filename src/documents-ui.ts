@@ -4,7 +4,7 @@ import { supplierPage } from './views/supplier-detail.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { layout, esc } from './views/html.ts';
-import { documentsTable, type DocumentRow } from './views/documents.ts';
+import { documentPrintLink, documentsTable, type DocumentRow } from './views/documents.ts';
 import { app } from './server.ts';
 import { RETURN_STATES } from './domain/return-state.ts';
 import { SHIPMENT_STATES } from './domain/shipment-state.ts';
@@ -13,7 +13,7 @@ import { WORK_ORDER_STATES } from './domain/work-order-state.ts';
 import { sessionHeaders } from './internal-call.ts';
 import { roleOf } from './auth.ts';
 import { uuid } from './domain/uuid.ts';
-import { editablePrintPage } from './document-print.ts';
+import { documentPrintPage } from './document-print.ts';
 
 // Экраны документов: возвраты, отгрузки, заказы поставщику, заказ-наряды.
 //
@@ -113,7 +113,7 @@ function page(kind: Pick<DocKind,"key"|"title">, rows: DocumentRow[], role: stri
       : ''}
     ${rows.length === 0
       ? `<p data-testid="documents-empty">Документов «${kind.title}» пока нет</p>`
-      : documentsTable(kind.key, rows, role === 'admin' && kind.key !== 'picking')}`,
+      : documentsTable(kind.key, rows)}`,
   });
 }
 
@@ -156,7 +156,7 @@ documentsUi.get('/documents/picking/:id',async c=>{
   if (!t) return c.notFound();
   const title = (t.standalone?'Подтверждение комплектации К3-':'Задание на комплектацию ЗК-')+id.data.slice(0,8);
   return c.html(layout({role,title,active:'documents',testId:'picking-detail',body:`
-    <a href="/documents/picking">← Задания на комплектацию</a>
+    <a href="/documents/picking">← Задания на комплектацию</a> ${documentPrintLink('picking',id.data,title)}
     <p>${t.standalone?'Подтверждение':'Задание сформировано'} · ${esc(t.issued)} МСК · ${esc(t.author ?? 'Vitauto')}</p>
     ${partsTable([t.part])}
     <p>${t.completed?'Комплектацию подтвердил кладовщик · '+esc(t.keeper ?? '—')+' · '+esc(t.completed)+' МСК':'Ожидает подтверждения кладовщика'}</p>
@@ -174,14 +174,16 @@ documentsUi.get('/documents/:kind/:id',async c=>{
     v."stockCell",v.batch,v."nomenclatureArticle",v.nomenclature,v."factName",v."factArticle",v."nomenclatureUnit",v.quantity
     from line l join line_view v on v.id=l.id where l.${fk}=$1 and not l.deleted order by v."order"`,[id.data]);
   return c.html(layout({role:roleOf(c),active:'documents',testId:'document-detail',title:kind.title+' · '+(doc.number ?? 'Без номера'),
-    body:`<a href="/documents/${kind.key}">← ${kind.title}</a>
+    body:`<a href="/documents/${kind.key}">← ${kind.title}</a> ${documentPrintLink(kind.key,id.data,doc.number)}
       <p>${esc(doc.date)} · <strong>${esc(doc.statusTitle)}</strong></p>${partsTable(rows)}`}));
 });
 documentsUi.get('/documents/:kind/:id/print', async c => {
-  if (roleOf(c) !== 'admin') return c.text('Редактирование печатной копии доступно администратору.', 403);
+  const role = roleOf(c);
+  if (c.req.param('kind') === 'picking' && !canPick(role)) return c.notFound();
   const id = uuid.safeParse(c.req.param('id'));
   if (!id.success) return c.notFound();
-  const html = await editablePrintPage(c.req.param('kind'), id.data);
+  const html = await documentPrintPage(c.req.param('kind'), id.data, role);
+  c.header('Cache-Control','private, no-store');
   return html ? c.html(html) : c.notFound();
 });
 documentsUi.get('/documents/:kind', async (c) => {

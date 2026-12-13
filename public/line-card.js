@@ -110,7 +110,7 @@
         return;
       }
       saving = true;
-      message.textContent = body.cardVersion ? 'Создание закупки…' : 'Проверка перехода…';
+      message.textContent = body.nomenclatureId ? 'Привязка номенклатуры…' : body.cardVersion ? 'Создание закупки…' : 'Проверка перехода…';
       try {
         if (file) body.attachment = await readStepFile(file);
         const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -118,7 +118,7 @@
         const order = body.cardVersion ? await response.json() : null;
         dirty = true;
         await load(currentId);
-        message.textContent = order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
+        message.textContent = body.taskId ? (body.action==='seen' ? 'Просмотр подтверждён. После перемещения подтвердите выполнение.' : 'Товар перемещён. Остатки и резервы обновлены.') : body.nomenclatureId ? 'Номенклатура привязана. Проверьте количество и завершите подбор.' : order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
           ? 'Заявка зарегистрирована в Vitauto и передана на подбор номенклатуры (M2).' : 'Переход записан в журнал.';
       } catch (error) { message.textContent = error.message; }
       finally { saving = false; }

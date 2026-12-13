@@ -42,7 +42,7 @@ const listSql = (task = 'null::text') => `
     %WHERE%
     -- Порядок задаётся номером строки, а НЕ срочностью: срочность — только метка
     -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.
-    order by v."order"
+    order by ${task==='null::text' ? '' : `(v."taskLabel" like 'Перемещение · %') desc,`} v."order"
     limit %LIMIT%`;
 export const LIST_SQL = listSql();
 

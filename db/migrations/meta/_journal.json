@@ -288,6 +288,27 @@
       "when": 1796245600000,
       "tag": "0040_nomenclature_analog_code",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796332000000,
+      "tag": "0041_supplier_invoice_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796418400000,
+      "tag": "0042_line_mix",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796504800000,
+      "tag": "0043_zone_tasks",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { index, integer, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { customType, date, index, integer, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Счёт: статус оплаты, а не бухгалтерия.
 //
@@ -33,6 +33,10 @@ export const invoice = pgTable(
     supplierOrderId: uuid('supplier_order_id'),
     amount: numeric('amount', { precision: 15, scale: 2 }),
     /** Дата фактической оплаты — заполняется на переходе в `paid`. */
+    dueDate: date('due_date'),
+    fileName: text('file_name'),
+    fileType: text('file_type'),
+    fileData: customType<{data:Buffer}>({dataType:()=> 'bytea'})('file_data'),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     comment: text('comment'),
     /** Автор документа (ФТ v2 п. 20) — см. комментарий в `doc.ts`. */

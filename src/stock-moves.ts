@@ -21,7 +21,7 @@ import type { PoolClient } from 'pg';
 // до него вставки были в трёх файлах, и два контура (отгрузка и возврат) движений
 // не создавали вовсе (находки D6 и D1 аудита).
 
-type MoveKind = 'receipt' | 'return' | 'expense' | 'write_off' | 'reserve' | 'unreserve' | 'transfer';
+type MoveKind = 'receipt' | 'return' | 'expense' | 'write_off' | 'reserve' | 'unreserve' | 'transfer' | 'transfer_in' | 'transfer_out';
 
 interface MoveInput {
   nomenclatureId: string;

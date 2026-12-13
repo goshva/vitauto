@@ -1,9 +1,10 @@
+import { managedInvoice, paymentHint } from './payment-stage.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { layout } from './views/html.ts';
-import { invoicesTable, type InvoiceRow } from './views/invoices.ts';
+import { invoicesPanel } from './views/invoices.ts';
 import { checkInvoiceTransition } from './domain/invoice-state.ts';
-import { SELECT, toItem } from './invoices-query.ts';
+import { invoiceParams,loadInvoices } from './invoice-list.ts';
 
 // Экран счетов (2 маршрута): список и переход состояния.
 //
@@ -14,39 +15,15 @@ import { SELECT, toItem } from './invoices-query.ts';
 
 export const invoicesUi = new Hono();
 
-async function loadInvoices(): Promise<{ rows: InvoiceRow[]; unpaidTotal: string }> {
-  const r = await pool.query<Parameters<typeof toItem>[0]>(
-    `${SELECT} where i.deleted_at is null order by i.date desc, i.number desc`,
-  );
-  const unpaid = await pool.query<{ t: string }>(
-    `select coalesce(sum(amount), 0)::text t from invoice
-      where deleted_at is null and status <> 'paid'`,
-  );
-  return { rows: r.rows.map(toItem), unpaidTotal: unpaid.rows[0]!.t };
-}
-
-function invoicesPanel(rows: InvoiceRow[], unpaidTotal: string, message?: string): string {
-  return `<div id="invoices-panel" data-testid="invoices-panel">
-    ${message ? `<p class="hint-partial" data-testid="invoices-message">${message}</p>` : ''}
-    ${invoicesTable(rows, unpaidTotal)}
-  </div>`;
-}
-
-/**
- * Страница счетов целиком.
- *
- * Экспортируется, потому что её отдаёт МАРШРУТ API (`invoices.ts`) при запросе
- * HTML — как у `/lines` и `/fleet`: адрес один, формат выбирается по `Accept`.
- */
-export async function invoicesPage(): Promise<string> {
-  const { rows, unpaidTotal } = await loadInvoices();
+export async function invoicesPage(input:Record<string,string>,role:string): Promise<string> {
+  const q=invoiceParams(input);
   return layout({
-    active: 'invoices',
+    active: 'invoices',role,
     title: 'Счета',
     testId: 'page-invoices',
     body: `<p class="hint">Статус оплаты: черновик → отправлен → оплачен.
       Бухгалтерии здесь нет — только то, без чего нельзя закрыть заказ.</p>
-      ${invoicesPanel(rows, unpaidTotal)}`,
+      ${invoicesPanel(q,await loadInvoices(q))}`,
   });
 }
 
@@ -57,15 +34,15 @@ invoicesUi.post('/ui/invoices/transition', async (c) => {
   const id = String(form.id ?? '');
   const to = String(form.to ?? '');
 
-  const current = await pool.query<{ status: string }>(
-    `select status from invoice where id = $1 and deleted_at is null`, [id],
+  const current = await pool.query<{ status: string; managed:boolean }>(
+    `select status,(${managedInvoice}) managed from invoice i where id = $1 and deleted_at is null`, [id],
   );
 
   let message: string | undefined;
   if (current.rowCount === 0) {
     message = 'Счёт не найден.';
   } else {
-    const denial = checkInvoiceTransition(current.rows[0]!.status, to);
+    const denial = current.rows[0]!.managed ? paymentHint : checkInvoiceTransition(current.rows[0]!.status, to);
     if (denial) {
       // Причина показывается на странице, а не глотается: оператор должен видеть,
       // почему кнопка не сработала.
@@ -81,6 +58,6 @@ invoicesUi.post('/ui/invoices/transition', async (c) => {
     }
   }
 
-  const { rows, unpaidTotal } = await loadInvoices();
-  return c.html(invoicesPanel(rows, unpaidTotal, message));
+  const q=invoiceParams(c.req.query());
+  return c.html(invoicesPanel(q,await loadInvoices(q),message));
 });

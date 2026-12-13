@@ -17,7 +17,15 @@ export interface DocumentRow {
   next: { to: string; title: string }[];
 }
 
-function row(kind: string, doc: DocumentRow, canEditPrint: boolean): string {
+export function documentPrintLink(kind:string, id:string, number?:string|null) {
+  const title = 'Печать документа '+esc(number || 'без номера');
+  return `<a class="doc-print" href="/documents/${esc(kind)}/${esc(id)}/print" title="${title}" aria-label="${title}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6zM17 10.5h2"/>
+    </svg>Печать</a>`;
+}
+
+function row(kind: string, doc: DocumentRow): string {
   const card = kind === 'supplier-orders' ? '/documents/supplier-orders/'+esc(doc.id) : '';
   const label = 'Просмотреть документ '+esc(doc.number ?? 'без номера');
   const eye = `<a class="doc-eye" href="/documents/${esc(kind)}/${esc(doc.id)}" aria-label="${label}" title="${label}">
@@ -37,13 +45,11 @@ function row(kind: string, doc: DocumentRow, canEditPrint: boolean): string {
   <td class="c-num">${esc(doc.date)}</td>
   <td data-testid="doc-status-${esc(doc.id)}" class="c-status">
     <span class="s-${esc(doc.status)}">${esc(doc.statusTitle)}</span></td>
-  <td class="doc-actions">${eye} ${buttons}${canEditPrint
-    ? ` <a href="/documents/${esc(kind)}/${esc(doc.id)}/print">Редактировать перед печатью</a>`
-    : ''}</td>
+  <td class="doc-actions">${eye} ${documentPrintLink(kind,doc.id,doc.number)} ${buttons}</td>
 </tr>`;
 }
 
-export function documentsTable(kind: string, rows: DocumentRow[], canEditPrint = false): string {
+export function documentsTable(kind: string, rows: DocumentRow[]): string {
   return `<table class="docs" data-testid="documents-table" data-kind="${esc(kind)}">
   <thead>
     <tr>
@@ -54,7 +60,7 @@ export function documentsTable(kind: string, rows: DocumentRow[], canEditPrint =
     </tr>
   </thead>
   <tbody>
-${rows.map((d) => row(kind, d, canEditPrint)).join('\n')}
+${rows.map((d) => row(kind, d)).join('\n')}
   </tbody>
 </table>`;
 }

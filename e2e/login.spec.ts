@@ -237,3 +237,22 @@ test.describe('выход и смена роли', () => {
     }
   });
 });
+
+test('После ошибки и повторного входа открывается исходный документ в той же вкладке', async ({page,context})=>{
+  await context.clearCookies();
+  const target='/documents/supplier-orders?document=c099b2c9-6198-42db-a3e6-d3fcc5f7cfd1#doc-tabs';
+  const stored=()=>page.evaluate(()=>sessionStorage.getItem('vitauto.login.returnTo'));
+  await page.goto(target);
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await stored()).toBe(target);
+  await page.reload();
+  await page.getByTestId('login-name').fill('manager');
+  await page.getByTestId('login-password').fill('wrong');
+  await page.getByTestId('login-submit').click();
+  await expect(page.getByTestId('login-error')).toBeVisible();
+  expect(await stored()).toBe(target);
+  await page.getByTestId('demo-manager').click();
+  await expect(page).toHaveURL(target);
+  await expect(page.getByTestId('documents-table').or(page.getByTestId('documents-empty'))).toBeVisible();
+  expect(await stored()).toBeNull();
+});

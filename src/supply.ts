@@ -1,3 +1,4 @@
+import { paymentStage } from './payment-stage.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
 import { pool } from './db.ts';
@@ -79,10 +80,12 @@ supply.openapi(supplyRoute, async (c) => {
       skipped.push(`${line.name}: статус «${line.status}» не переходит в «${status}»`);
       continue;
     }
-    await pool.query(
-      `update line set status = $2, version = version + 1, updated_at = now() where id = $1`,
+    const changed = await pool.query(
+      `update line l set status = $2, version = version + 1, updated_at = now() where id = $1
+         and (supplier_order_id is null or (${paymentStage}) is null or $2 not in ('paid','in_transit'))`,
       [line.id, rule.to],
     );
+    if (!changed.rowCount) { skipped.push(line.name+': откройте заказ поставщику для контроля оплаты.'); continue; }
     await pool.query(`update line_mark set marked = false where id = $1`, [line.id]);
     processed++;
   }

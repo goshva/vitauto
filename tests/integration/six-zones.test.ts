@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync,readFileSync } from 'node:fs';
 import { request } from '../helpers/request.ts';
 import { seedExtra, seedProcess, seedRefs } from '../../db/seed.ts';
 import { pool } from '../../src/db.ts';
@@ -34,11 +34,18 @@ const html = async (url: string) => {
 };
 
 /** Шесть зон из УТВЕРЖДЁННОЙ схемы (legacy-миграция 0014). */
-function approvedZones(): { code: string; name: string; purpose: string }[] {
-  const sql = readFileSync('../db/migrations/0014_warehouse_zones.sql', 'utf8');
+function approvedZones(): { name: string; purpose: string }[] {
+  const legacy='../db/migrations/0014_warehouse_zones.sql';
+  if (!existsSync(legacy)) {
+    // В standalone утверждённые названия и назначения перенесены в миграцию 0018.
+    const local=readFileSync(new URL('../../db/migrations/0018_rapid_morlun.sql',import.meta.url),'utf8');
+    return [...local.matchAll(/predefined = true,\s*name = '([^']+)', purpose = '([^']+)', sort = (\d+)/g)]
+      .map(m=>({name:m[1]!,purpose:m[2]!}));
+  }
+  const sql = readFileSync(legacy,'utf8');
   return [...sql.matchAll(
     /\('c2000000-[0-9a-f-]+',\s*'(\w+)',\s*'([^']+)',\s*'([^']+)',\s*\d+\)/g,
-  )].map((m) => ({ code: m[1]!, name: m[2]!, purpose: m[3]! }));
+  )].map((m) => ({ name: m[2]!, purpose: m[3]! }));
 }
 
 beforeEach(async () => {
@@ -48,7 +55,7 @@ beforeEach(async () => {
 });
 
 describe('№7 · шесть предопределённых зон', () => {
-  test('источник схемы — legacy-миграция, и в ней ровно шесть', () => {
+  test('в миграции схемы ровно шесть зон', () => {
     const zones = approvedZones();
     expect(zones.length, 'в исходной схеме не шесть зон').toBe(6);
     expect(zones.map((z) => z.name)).toEqual([

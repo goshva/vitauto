@@ -1,3 +1,6 @@
+import { transferAction } from './zone-task-action.ts';
+import { transferCard } from './zone-tasks.ts';
+import { bindCatalogPart } from './line-catalog.ts';
 import { pickingDocs } from './picking.ts';
 import { processById } from './domain/process-map.ts';
 import { purchasePoint, cardPurchase } from './card-purchase.ts';
@@ -17,6 +20,8 @@ import { statusTitle } from './domain/status.ts';
 import { saveLineShipment, shipmentChoices } from './line-shipment.ts';
 
 export const lineCard = new Hono();
+lineCard.post('/ui/lines/:id/transfer',transferAction);
+lineCard.post('/ui/lines/:id/catalog', bindCatalogPart);
 lineCard.post('/ui/lines/:id/shipment', saveLineShipment);
 lineCard.get('/ui/lines/:id/card', async c => {
   const id = uuid.safeParse(c.req.param('id'));
@@ -56,6 +61,11 @@ lineCard.get('/ui/lines/:id/card', async c => {
     `select 1 from line l where l.id=$1 and not l.deleted and ${incomingRequest(args)}`,args)).rowCount;
   const point = purchasePoint(row.operation,row.processId,row.processStep);
   const step = row.processId && processById(row.processId)?.steps.find(s=>s.n===row.processStep);
+  const catalog = step?.nodes.includes('M2') && row.operation==='sale' && row.status==='new'
+    && (role==='manager' || role==='admin') ? {
+      article:row.factArticle, name:row.factName, quantity:row.quantity,
+      linked:row.nomenclature, linkedArticle:row.nomenclatureArticle,
+    } : null;
   const assembly = step?.nodes.includes('K3');
   const picking = step?.nodes.includes('M9') && step.roles.includes(role);
   const task = ['admin','storekeeper','manager'].includes(role) ? (await pickingDocs(undefined,id.data))[0]?.id : undefined;
@@ -65,6 +75,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const supplierOrder = (role === 'admin' || role === 'manager')
     ? (await pool.query(`select so.id,so.number from line l join supplier_order so on so.id=l.supplier_order_id
         where l.id=$1 and so.deleted_at is null`,[id.data])).rows[0] : null;
-  return c.json({id:id.data,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
+  const transfer = await transferCard(id.data,actor,role);
+  return c.json({id:id.data,transfer,billing:step?.nodes.find((n:string)=>n==='P1'||n==='M7'),catalog,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,parts});
 });

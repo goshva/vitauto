@@ -14,7 +14,7 @@ test('Предпросмотр совпадает с картой всех ма�
 
 test('Черновики не заменяют оплату, проведение, расход, подпись и закрытие',()=>{
   expect(reviewProcess('happy',5,'ordered',{supplier:'a'}).level).toBe('blocked');
-  expect(reviewProcess('happy',5,'ordered',{supplier:'a',paid:'b'}).level).toBe('warning');
+  expect(reviewProcess('happy',5,'ordered',{supplier:'a',supplier_state:'confirmed',paid:'b'}).level).toBe('warning');
   expect(reviewProcess('happy',8,'acceptance',{receipt:'x',posted:'false'}).level).toBe('blocked');
   expect(reviewProcess('happy',14,'ready_to_ship',{shipment_state:'shipped'}).level).toBe('blocked');
   expect(reviewProcess('happy',16,'shipped',{shipment_state:'closed'}).level).toBe('blocked');

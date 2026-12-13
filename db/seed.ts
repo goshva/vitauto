@@ -1,3 +1,5 @@
+import { applyOrderMix } from './seed-order-mix.ts';
+import { updateDemoDocuments } from './seed-picking.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pool } from '../src/db.ts';
@@ -156,6 +158,8 @@ if (import.meta.main) {
       await seedProcess(id);
       console.log(`процесс ${id}: состояние применено`);
     }
+    await updateDemoDocuments();
+    await applyOrderMix();
   } else if (arg === '--nodes') {
     await seedNodes();
     console.log('сид проверки: строка на каждый узел каждого процесса');

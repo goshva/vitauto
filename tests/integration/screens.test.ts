@@ -1,3 +1,4 @@
+import { pool } from '../../src/db.ts';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { request } from '../helpers/request.ts';
 import { seedExtra, seedRefs } from '../../db/seed.ts';
@@ -199,6 +200,36 @@ describe('экран склада /stock', () => {
     expect(status).toBe(200);
     expect(body).toContain('data-testid="page-stock"');
     expect(body).toContain('data-testid="stock-empty"');
+  });
+
+  test('поиск, место хранения, числовая сортировка и страницы работают вместе', async () => {
+    await pool.query(
+      `insert into stock_move(nomenclature_id,warehouse_id,cell_id,batch_id,kind,quantity)
+       select $1, $2, $3, md5(i::text)::uuid, kind, qty
+         from generate_series(1,12) i
+         cross join lateral (values ('receipt', 15), ('reserve', i)) v(kind,qty)`,
+      [NOM, WH, CELL],
+    );
+    await pool.query(`insert into stock_move(nomenclature_id,warehouse_id,kind,quantity)
+      values ($1,$2,'receipt',100)`, [NOM, WH]);
+    const url = `/stock?name=МаСл&article=mot5&warehouse=${WH}&zone=99999999-9999-9999-9999-999999999902&cell=${CELL}&sort=reserved&size=10`;
+    const { body } = await html(url);
+    expect(body).toContain('<td>Малый склад</td>');
+    expect(body).toContain('1–10 из 12');
+    expect((await html('/stock?zone=none')).body).toContain('Позиций: <strong>1</strong>');
+    expect((await html('/stock?sort=zone-asc')).body).toContain('aria-sort="ascending">Зона ↑');
+    expect(body).toContain('зарезервировано: <strong>78</strong>');
+    expect(body).toContain('data-testid="stock-reserved-0">12<');
+    expect(body).toContain('data-testid="stock-reserved-9">3<');
+    const next = body.match(/href="([^"]+)">Вперёд →/);
+    expect(next).toBeTruthy();
+    const last = await html(next![1]!.replaceAll('&amp;', '&'));
+    expect(last.body).toContain('11–12 из 12');
+    expect(last.body).toContain('data-testid="stock-reserved-0">2<');
+    expect((await html(url.replace('reserved', 'free'))).body).toContain('data-testid="stock-reserved-0">1<');
+    for (const invalid of ['mot5', 'МаСл', WH, CELL]) {
+      expect((await html(url.replace(invalid, 'xxx'))).body).toContain('По заданным условиям остатков нет');
+    }
   });
 
   test('остаток показан с местом хранения', async () => {
