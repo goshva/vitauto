@@ -77,6 +77,98 @@ function saveColumnSettings() {
 
 applyColumnSettings();
 document.addEventListener('htmx:afterSwap', applyColumnSettings);
+
+// Стрелки перемещают фокус в пределах реестра. Внутри редактора
+// или открытого списка управление остаётся у самого поля.
+(() => {
+  const cellSelector = '.canon-lines tbody tr.line-row > td';
+  const picker = 'td:not([hidden]) .catalog-picker';
+  let restore;
+
+  function focusCell(cell) {
+    if (!cell || cell.hidden) return;
+    const target = cell.querySelector('.catalog-picker') ||
+      cell.querySelector('button:not([hidden]):not(:disabled),input[type=checkbox]:enabled,a[href]');
+    // У select стрелки сразу меняют поставщика. Вход в него — только по Enter.
+    const control = cell.querySelector('select') ? null : target;
+    if (!control) cell.tabIndex = -1;
+    (control || cell).focus({preventScroll:true});
+  }
+
+  function focusGrid() {
+    const grid = document.querySelector('.grid-scroll');
+    const previous = restore;
+    restore = null;
+    if (!grid || document.activeElement !== document.body || document.querySelector('dialog[open]')) return;
+    if (previous) {
+      const row = grid.querySelector('tr[data-row-id="'+CSS.escape(previous.id)+'"]');
+      const cell = row?.cells[previous.index];
+      if (cell && !cell.hidden) return focusCell(cell);
+    }
+    grid.querySelector(picker)?.focus({preventScroll:true});
+  }
+  document.addEventListener('htmx:beforeSwap', () => {
+    const cell = document.activeElement?.closest(cellSelector);
+    restore = cell && {id:cell.parentElement.dataset.rowId,index:cell.cellIndex};
+  });
+  document.addEventListener('htmx:afterSettle',focusGrid);
+  document.addEventListener('focusin',event=>{
+    const cell = event.target.closest(cellSelector);
+    if (!cell) return;
+    const table = cell.closest('table');
+    const grid = table.closest('.grid-scroll');
+    const rect = grid.getBoundingClientRect();
+    const top = rect.top + table.tHead.offsetHeight;
+    const left = rect.left + (cell.cellIndex ? cell.parentElement.cells[0].offsetWidth : 0);
+    const bottom = rect.top + grid.clientHeight;
+    const right = rect.left + grid.clientWidth;
+    const box = (cell.offsetWidth > right-left ? event.target : cell).getBoundingClientRect();
+    if (box.top < top) grid.scrollTop += box.top-top;
+    else if (box.bottom > bottom) grid.scrollTop += box.bottom-bottom;
+    if (!cell.cellIndex) return;
+    if (box.left < left) grid.scrollLeft += box.left-left;
+    else if (box.right > right) grid.scrollLeft += Math.min(box.right-right,box.left-left);
+  });
+  document.addEventListener('click', event=>{
+    const cell = event.target.closest(cellSelector);
+    if (!cell || event.target.closest('button,input,textarea,select,a,form') || !window.getSelection().isCollapsed) return;
+    focusCell(cell);
+  });
+  document.addEventListener('keydown', event=>{
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+    const target = event.target;
+    const cell = target.closest(cellSelector);
+    const key = event.key;
+    if (target.matches('.grid-scroll') && key.startsWith('Arrow')) {
+      event.preventDefault();
+      focusCell(target.querySelector(picker)?.closest('td') || target.querySelector('tbody td:not([hidden])'));
+      return;
+    }
+    if (!cell || target.closest('form,textarea,[contenteditable],input:not([type=checkbox])')) return;
+    if (target.matches('select')) {
+      if (key==='Escape') focusCell(cell);
+      return;
+    }
+    if (key==='Enter' && target===cell) {
+      const select = cell.querySelector('select:enabled');
+      if (select) { event.preventDefault(); select.focus(); }
+      return;
+    }
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key)) return;
+    event.preventDefault();
+    const direction = key==='ArrowLeft' || key==='ArrowUp' ? -1 : 1;
+    if (key==='ArrowUp' || key==='ArrowDown') {
+      const row = cell.parentElement;
+      focusCell(row.parentElement.rows[row.sectionRowIndex+direction]?.cells[cell.cellIndex]);
+    } else {
+      let next = cell;
+      do { next = direction<0 ? next.previousElementSibling : next.nextElementSibling; }
+      while (next?.hidden);
+      focusCell(next);
+    }
+  });
+  focusGrid();
+})();
 document.addEventListener('click', event => {
   if (event.target.closest('.configure-columns')) {
     document.querySelector('.column-settings').showModal();

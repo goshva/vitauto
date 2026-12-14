@@ -30,3 +30,50 @@
 #offer-dialog [role=alert] { color:var(--warn); }
 #offer-dialog [role=alert]:empty { display:none; }
 #offer-dialog [data-part] { overflow-wrap:anywhere; }
+.grid-scroll .canon-lines {
+  --grid-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --grid-hint: color-mix(in srgb, var(--accent) 72%, var(--fg-2));
+}
+/* Для чтения выделяем ячейку, для действия — только сам элемент. */
+.grid-scroll .canon-lines tbody td:focus {
+  outline: none;
+  box-shadow: inset 0 -1px var(--grid-hint), inset 0 0 0 2em var(--grid-tint);
+}
+.grid-scroll .canon-lines td :is(button,input,select,textarea):focus {
+  outline: none;
+  box-shadow: inset 0 -1px var(--grid-hint);
+  background-color: var(--grid-tint);
+}
+.grid-scroll .canon-lines td :is(.catalog-picker,.edit-grid-value,.fill-shipment) {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding-inline: 5px 24px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.grid-scroll .canon-lines td .catalog-picker {
+  max-width: 310px;
+  font-weight: 500;
+}
+.grid-scroll .canon-lines td :is(.catalog-picker,.edit-grid-value,.fill-shipment):is(:focus,:hover,[aria-expanded="true"]) {
+  background: var(--grid-tint);
+  box-shadow: none;
+}
+.grid-scroll .canon-lines td :is(.catalog-picker,.edit-grid-value,.fill-shipment):is(:focus,:hover,[aria-expanded="true"])::after {
+  content: "↵" / "";
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 600 15px/1 system-ui, sans-serif;
+  color: var(--grid-hint);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .grid-scroll .canon-lines tbody td:focus,
+  .grid-scroll .canon-lines td :is(button,input,select,textarea):focus {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

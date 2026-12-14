@@ -71,6 +71,10 @@ document.addEventListener('click', event => {
   input.onkeydown = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); results.firstElementChild?.focus(); }
   };
+  results.onkeydown = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); e.target.nextElementSibling?.focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); (e.target.previousElementSibling || input).focus(); }
+  };
   // Подтверждение открывается поверх выбора, не сбрасывая выбранную позицию.
   const closeOutside = e => {
     if (!e.target.closest('#line-warning') && !panel.contains(e.target)) panel.hidePopover();
