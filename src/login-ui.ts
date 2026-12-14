@@ -66,6 +66,8 @@ function loginPage(error?: string, target?:string|null): string {
   <link rel="stylesheet" href="/static/login.css">
   <script defer src="/static/login-return.js"></script>
   <script defer src="/static/login.js"></script>
+  <link rel="stylesheet" href="/static/action-icons.css">
+  <script defer src="/static/action-icons.js"></script>
 </head>
 <body data-testid="page-login">
   <dialog class="login-card" open closedby="none" aria-labelledby="login-title" data-testid="login-modal">

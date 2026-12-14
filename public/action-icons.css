@@ -1,0 +1,64 @@
+/* Текст сохраняет доступное имя кнопки и остаётся видимым без JavaScript. */
+@media screen {
+  :is(button,a)[data-icon]:not([hidden]) {
+    display:inline-flex !important;
+    align-items:center;
+    justify-content:center;
+    gap:0 !important;
+    font-size:0 !important;
+    line-height:0;
+    padding:0 !important;
+    width:34px;
+    min-width:34px;
+    height:34px;
+    min-height:34px;
+    flex-shrink:0;
+    vertical-align:middle;
+    border-radius:8px;
+  }
+  .action-glyph {
+    display:block;
+    width:18px;
+    height:18px;
+    flex:none;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.8;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    pointer-events:none;
+  }
+  table :is(button,a)[data-icon]:not([hidden]) {
+    width:29px;
+    min-width:29px;
+    height:29px;
+    min-height:29px;
+    border-radius:6px;
+  }
+  .grid-scroll table button[data-icon]:not([hidden]) {
+    width:26px;
+    min-width:26px;
+    height:23px;
+    min-height:0;
+    border-radius:4px;
+  }
+  table .action-glyph { width:16px; height:16px; }
+  .dir-controls > a[data-icon]:hover { background:var(--surface-2); }
+  .catalog-picker:not([data-icon]) + .catalog-source { display:none; }
+  .grid-scroll button[data-icon]::after { display:none; }
+  .grid-scroll .canon-lines td button[data-icon]:focus-visible {
+    box-shadow:inset 0 -2px var(--grid-hint);
+  }
+  .navbar button > .label { display:none; }
+  .navbar button:has(> .label) { justify-content:center; }
+  .login-form button[data-icon]:not([hidden]),.demo-login button[data-icon]:not([hidden]) {
+    width:100%;
+    height:42px;
+  }
+  .demo-login button[data-icon] { flex-direction:column; }
+  .demo-login button[data-icon] .action-glyph { order:-1; }
+  .demo-login button[data-icon] .demo-creds { margin:2px 0 0; line-height:1; }
+  [data-icon="stop"]:not(:disabled) { color:var(--err,#b42318); }
+  [data-icon]:not(:disabled):hover .action-glyph { stroke-width:2.2; }
+}
+@media print { .action-glyph { display:none; } }

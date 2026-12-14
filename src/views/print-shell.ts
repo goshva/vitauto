@@ -47,7 +47,9 @@ export function printShell(title: string, testId: string, body: string, back?: s
     [contenteditable]:hover { background: #f0f5ff; }
     [contenteditable]:focus { outline: 2px solid #2563eb; }
   }
-</style></head>
+</style>
+<link rel="stylesheet" href="/static/action-icons.css">
+<script defer src="/static/action-icons.js"></script></head>
 <body data-testid="${esc(testId)}">
 <p class="back">
   <a href="${esc(back ?? '/lines')}" data-testid="print-back">${back ? '← К документам' : '← Назад к строкам'}</a>

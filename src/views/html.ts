@@ -103,6 +103,8 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   ${active === 'unidentified' ? '<script src="/static/part-search.js" defer></script>' : ''}
   ${active === 'supply' ? '<script src="/static/supply.js" defer></script>' : ''}
   ${active === 'lines' ? '<script src="/static/line-confirm.js" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js" defer></script><script src="/static/line-catalog.js" defer></script><link rel="stylesheet" href="/static/inline-catalog.css"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=excel-fact" defer></script>' : ''}
+  <link rel="stylesheet" href="/static/action-icons.css">
+  <script defer src="/static/action-icons.js"></script>
 </head>
 <body data-testid="${esc(testId)}">
 <div class="app">

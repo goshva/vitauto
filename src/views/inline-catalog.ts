@@ -12,5 +12,6 @@ export function inlineCatalog(r: Record<string, unknown>, role: string) {
   return ` <button class="catalog-picker" type="button" aria-expanded="false" aria-haspopup="dialog"
     data-id="${esc(r.id)}" data-version="${esc(r.version)}" data-order="${esc(r.internalOrderNumber)}"
     data-group="${esc(r.orderGroup || r.id)}"
-    data-query="${esc(r.factArticle || r.factName)}" data-fact="${esc(fact)}" title="${esc(fact)}">Подобрать · ${esc(fact || 'Номенклатура')} ▾</button>`;
+    data-query="${esc(r.factArticle || r.factName)}" data-fact="${esc(fact)}" title="${esc(fact)}">Подобрать · ${esc(fact || 'Номенклатура')} ▾</button>
+    <span class="catalog-linked catalog-source" title="${esc(fact)}">${esc(fact)}</span>`;
 }
