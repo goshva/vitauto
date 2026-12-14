@@ -189,7 +189,9 @@
         // Кнопка видна только при изменении в связанном input: база — dataset.value
         // (заполняется при создании и после успешной отправки, не от текущего поля —
         // иначе «изменение» неотличимо от повторного открытия с тем же значением).
-        button.dataset.value = JSON.stringify(cell.value ?? null);
+        // База хранится в том же виде, что и input.value: строка «как есть» (не JSON —
+        // JSON.stringify добавлял бы кавычки, и сравнение всегда было бы «изменено»).
+        button.dataset.value = input.type === 'checkbox' ? String(input.checked === true) : (cell.value ?? '');
         function reflectCard() {
           const changed = input.type === 'checkbox'
             ? input.checked !== (button.dataset.value === 'true')
@@ -254,7 +256,14 @@
     }
     const input = form.elements.value;
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
-    if (!await confirmLineEdit(form.querySelector('button'), form.dataset.field, form.dataset.title,
+    // После успешного сохранения база сравнения кнопки обновляется новым значением,
+    // иначе кнопка осталась бы видимой при том же значении (изменение ≠ повторное открытие).
+    const btn = form.querySelector('button');
+    if (btn) {
+      btn.dataset.value = input.type === 'checkbox' ? String(value === true) : String(value ?? '');
+      btn.hidden = true;
+    }
+    if (!await confirmLineEdit(btn || form.querySelector('button'), form.dataset.field, form.dataset.title,
       JSON.parse(form.dataset.before), value, form.dataset.status)) return;
     saving = true;
     message.textContent = 'Сохранение…';
