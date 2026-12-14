@@ -513,6 +513,9 @@ table.lines td[data-filter]:hover {
   border: 1px solid var(--line); border-radius: var(--r-s);
   background: var(--surface); color: var(--fg); text-decoration: none;
 }
+/* [hidden] у кнопок/линков диалога: UA «display:none» проигрывает .modal button (class+element
+ * специфичнее атрибута) — кнопка «Сохранить» с hidden="" видна в карточке строки. */
+.modal button[hidden], .modal a[hidden], .modal [hidden] { display: none !important; }
 /* ВЫХОД — ГЛАВНОЕ ДЕЙСТВИЕ В ЭТОМ ОКНЕ, и оно выделено: остальное здесь служебное. */
 .modal .modal-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .modal .modal-primary:hover { opacity: 0.9; }
