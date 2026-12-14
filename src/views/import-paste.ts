@@ -53,6 +53,12 @@ export function importPanel(
   <details class="sheet-example" data-testid="paste-example">
     <summary>Образец заполнения</summary>
     <div data-testid="paste-example-text">${grid(parsePasted(template).rows)}</div>
+    <p><strong>Как проверить сопоставление на M2 в демобазе</strong></p>
+    <ol>
+      <li>По артикулу FLT-OIL-001 выберите «Фильтр масляный» без префикса DEMO|happy. У этой позиции три предложения поставщиков.</li>
+      <li>Для колодок замените в поиске код клиента КЛ-000742 на «Колодки тормозные передние» и выберите BRK-FR-001. У этой позиции пока нет предложений.</li>
+    </ol>
+    <p>Откройте карточку строки и сравните «Заявка клиента (ФАКТ)» и «Наша номенклатура».</p>
   </details>
 
   <form hx-post="/ui/lines/paste" hx-target="#paste-panel" hx-swap="outerHTML"

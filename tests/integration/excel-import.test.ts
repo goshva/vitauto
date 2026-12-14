@@ -19,7 +19,10 @@ function workbook(ext: 'xls' | 'xlsx', invalid = false) {
 test('Excel сохраняет артикул и дробное количество, не округляет ошибочные значения', async () => {
   const response = await request('/ui/lines/template?format=xlsx');
   const template = new File([await response.arrayBuffer()], 'template.xlsx');
-  expect((await readOrder(template,'')).rows).toHaveLength(2);
+  expect((await readOrder(template,'')).rows).toMatchObject([
+    {name:'Фильтр масла двигателя', article:'FLT-OIL-001'},
+    {name:'Колодки передние, комплект', article:'КЛ-000742'},
+  ]);
   for (const ext of ['xls','xlsx'] as const) {
     const parsed = await readOrder(workbook(ext), '');
     expect(parsed.errors).toEqual([]);
