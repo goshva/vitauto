@@ -53,7 +53,8 @@ document.addEventListener('click', event => {
                 headers:{'Content-Type':'application/json'},
                 body:JSON.stringify({nomenclatureId:item.id,version:Number(version),confirmed:true})});
               if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить привязку.');
-              location.reload();
+              panel.hidePopover();
+              refreshAfterCatalog(id);
             } catch (error) {
               input.disabled = false;
               status.textContent = error.message;

@@ -1,6 +1,7 @@
 // Карточка живёт вне заменяемой HTMX-панели. Новое открытие всегда читает текущую версию.
 (() => {
   const dialog = document.querySelector('#line-card');
+  let boundPart = null;
   if (!dialog) return;
   const message = dialog.querySelector('.card-message');
   const fields = dialog.querySelector('.card-fields');
@@ -140,6 +141,7 @@
         const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         if (!response.ok) throw Error((await response.json()).message || 'Не удалось изменить шаг.');
         const order = body.cardVersion ? await response.json() : null;
+        if (body.nomenclatureId) boundPart = currentId;
         dirty = true;
         await load(currentId);
         message.textContent = body.serviceIds ? (body.serviceIds.length?'Услуги сохранены. После поступления или резерва детали задания появятся у механика.':'Деталь сохранена без услуги.') : path.endsWith('/receive') ? 'Приёмка проведена. Создано задание на размещение K2.' : body.taskId ? (body.action==='seen' ? 'Просмотр подтверждён. После перемещения подтвердите выполнение.' : 'Товар перемещён. Остатки и резервы обновлены.') : body.nomenclatureId ? 'Номенклатура привязана. Проверьте количество и завершите подбор.' : order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
@@ -222,7 +224,9 @@
   dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
   dialog.addEventListener('close', () => {
     currentId = null;
-    if (dirty) document.querySelector('#lines-filter')?.requestSubmit();
+    if (boundPart) refreshAfterCatalog(boundPart);
+    else if (dirty) document.querySelector('#lines-filter')?.requestSubmit();
+    boundPart = null;
   });
   fields.addEventListener('submit', async event => {
     event.preventDefault();
