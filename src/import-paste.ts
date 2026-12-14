@@ -4,7 +4,8 @@ import { guard, userIdOf } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import { excelTemplate, readOrder } from './import-excel.ts';
 import { templateText } from './import-template.ts';
-import { importPanel, pastePreview } from './views/import-paste.ts';
+import { orderCustomers, selectedContract } from './import-customers.ts';
+import { importPanel, pastePreview, issues } from './views/import-paste.ts';
 import { layout } from './views/html.ts';
 import { clientSheetPage } from './lines-import-panel.ts';
 
@@ -37,8 +38,8 @@ importPaste.get('/ui/lines/template', (c) => {
 });
 
 // --- GET /ui/lines/paste-form — открыть форму вставки --------------------------------
-importPaste.get('/ui/lines/paste-form', (c) => {
-  const paste = importPanel(templateText());
+importPaste.get('/ui/lines/paste-form', async (c) => {
+  const paste = importPanel(templateText(), await orderCustomers());
   if (c.req.header('HX-Request')) return c.html(paste);
   return c.html(layout({ active: 'client-import', title: 'Загрузить лист клиента (N1 → M1)',
     testId: 'page-client-import', body: clientSheetPage(paste) }));
@@ -57,18 +58,29 @@ importPaste.post('/ui/lines/paste', async (c) => {
   const form = await c.req.parseBody();
   const text = String(form.pasted ?? '');
   const customerId = String(form.customerId ?? '');
+  const contractId = String(form.contractId ?? '');
+  function invalid(messages: string[]) {
+    // При ошибке меняем только блок сообщений, сохраняя файл и выбор в форме.
+    c.header('HX-Retarget', '#paste-preview');
+    c.header('HX-Reswap', 'innerHTML');
+    return c.html(issues(messages), 400);
+  }
 
   const manual = form.matching === 'manual' || (form.workbook instanceof File && !!form.workbook.name);
   const { rows, errors } = await readOrder(form.workbook, text);
   if (!rows.length || (manual && errors.length)) {
-    return c.html(await importPanel(templateText(), errors.length > 0
-      ? errors
-      : ['Ни одной строки с наименованием и количеством.'], undefined, text), 400);
+    return invalid(errors.length ? errors : ['Ни одной строки с наименованием и количеством.']);
   }
 
   const client = await pool.connect();
   try {
     await client.query('begin');
+    // Старые текстовые запросы без формы не передают договор.
+    const contract = manual || contractId ? await selectedContract(client, customerId, contractId) : null;
+    if ((manual || contractId) && !contract) {
+      await client.query('rollback');
+      return invalid(['Выберите заказчика и его действующий договор. Если справочник изменился, обновите страницу.']);
+    }
 
     // Заказ один на всю вставку: «Заказ клиента» — документ, а не набор строк.
     await client.query("select pg_advisory_xact_lock(hashtext('customer_order:ЗК'))");
@@ -80,10 +92,10 @@ importPaste.post('/ui/lines/paste', async (c) => {
 
     const order = await client.query<{ id: string }>(
       `insert into customer_order (number, operation, client_order_number, counterparty_id,
-                                   organization_id, total, author_id)
-       values ($1, 'sale', $2, $3, '55555555-5555-5555-5555-555555555501', 0, $4)
+                                   organization_id, total, author_id, contract_id)
+       values ($1, 'sale', $2, $3, coalesce($6::uuid,'55555555-5555-5555-5555-555555555501'), 0, $4, $5)
        returning id`,
-      [number, rows.find(r => r.clientNumber)?.clientNumber ?? null, customerId || null, userIdOf(c)],
+      [number, rows.find(r => r.clientNumber)?.clientNumber ?? null, customerId || null, userIdOf(c), contractId || null, contract?.organization_id ?? null],
     );
     const orderId = order.rows[0]!.id;
 
@@ -91,14 +103,14 @@ importPaste.post('/ui/lines/paste', async (c) => {
       const id = await client.query<{ id: string }>(
         `insert into line (customer_order_id, operation, status, quantity, order_date,
                            nomenclature_id, comment, urgency, territory, internal_order_number,
-                           customer_id, author_id, process_id, process_step)
+                           customer_id, author_id, process_id, process_step, contract_id)
          values ($1, 'sale', 'new', $2, current_date,
                  case when $8 then null else (select id from nomenclature
                    where deleted_at is null and (article = $3 or name = $4) limit 1) end,
-                 null, $5, $6, $7, $9, $10, case when $8 then 'happy' end, case when $8 then 3 end)
+                 null, $5, $6, $7, $9, $10, case when $8 then 'happy' end, case when $8 then 3 end, $11)
          returning id`,
         [orderId, row.quantity, row.article, row.name,
-          row.urgent ? 'Срочно' : /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, `ВИТ-${number}`, manual, customerId || null, userIdOf(c)],
+          row.urgent ? 'Срочно' : /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, `ВИТ-${number}`, manual, customerId || null, userIdOf(c), contractId || null],
       );
       const lineId = id.rows[0]!.id;
 
@@ -116,8 +128,9 @@ importPaste.post('/ui/lines/paste', async (c) => {
     await client.query('commit');
     if (manual && c.req.header('HX-Request')) {
       c.header('HX-Redirect', '/lines?view=sales&tasks=all&number=' + encodeURIComponent('ВИТ-' + number));
+      return c.body(null, 200);
     }
-    return c.html(await importPanel(templateText(), errors, {
+    return c.html(importPanel(templateText(), await orderCustomers(client), errors, {
       number, lines: rows.length,
     }));
   } catch (e) {

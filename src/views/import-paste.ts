@@ -1,3 +1,4 @@
+import type { OrderCustomer } from '../import-customers.ts';
 import { esc } from './html.ts';
 import { COLUMNS, parsePasted } from '../import-template.ts';
 
@@ -13,7 +14,7 @@ export interface PasteDone {
   lines: number;
 }
 
-function issues(errors: string[]) {
+export function issues(errors: string[]) {
   return errors.length ? `<div class="sheet-issues" role="alert" data-testid="paste-errors">
     <strong>Исправьте ошибки перед загрузкой заказа</strong><ul>${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '';
 }
@@ -31,6 +32,7 @@ export function pastePreview({ rows, errors }: ReturnType<typeof parsePasted>) {
 
 export function importPanel(
   template: string,
+  customers: OrderCustomer[],
   errors: string[] = [],
   done?: PasteDone,
   draft = '',
@@ -56,6 +58,25 @@ export function importPanel(
   <form hx-post="/ui/lines/paste" hx-target="#paste-panel" hx-swap="outerHTML"
         data-testid="paste-form" hx-encoding="multipart/form-data" hx-sync="this:drop" hx-disabled-elt="find [type=submit]">
     <input type="hidden" name="matching" value="manual">
+    <fieldset class="order-parties">
+      <legend>Для всех строк заказа</legend>
+      <label class="paste-field">Поиск заказчика
+        <input type="search" autocomplete="off" placeholder="Название или ИНН" data-testid="customer-search">
+      </label>
+      <label class="paste-field">Заказчик
+        <select required name="customerId" data-testid="order-customer">
+          <option value="">Выберите заказчика</option>
+          ${customers.map(c => `<option value="${esc(c.id)}" data-contracts="${esc(JSON.stringify(c.contracts))}"
+            data-search="${esc(c.full_name)}">${esc(c.name)}${c.inn ? ' · ИНН '+esc(c.inn) : c.code ? ' · '+esc(c.code) : ''}</option>`).join('')}
+        </select>
+      </label>
+      <label class="paste-field">Договор заказчика
+        <select required name="contractId" data-testid="order-contract" disabled>
+          <option value="">Сначала выберите заказчика</option>
+        </select>
+      </label>
+      <small role="status" aria-live="polite">Заказчик и договор будут указаны в заказе и каждой детали.</small>
+    </fieldset>
     <label class="paste-field"><strong>Файл Excel или CSV</strong>
       <input type="file" name="workbook" accept=".xlsx,.xls,.csv" data-testid="paste-file"
         hx-on:change="document.getElementById('paste-preview').replaceChildren()">
@@ -68,7 +89,7 @@ export function importPanel(
     </label>
     <small class="hint">Поддерживаются табуляция, точка с запятой и запятая. Дробные количества можно вводить через запятую или точку.</small>
     <div id="paste-preview" aria-live="polite">${issues(errors)}</div>
-    <input type="hidden" name="customerId" value="66666666-6666-6666-6666-666666666601">
+
     <div class="sheet-buttons"><button type="button" hx-post="/ui/lines/paste-preview" hx-target="#paste-preview"
       hx-include="closest form" hx-encoding="multipart/form-data" hx-swap="innerHTML">Проверить строки</button>
     <button type="submit" class="sheet-primary" data-testid="paste-submit">Загрузить заявку</button></div>

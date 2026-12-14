@@ -33,15 +33,24 @@ test('Excel сохраняет артикул и дробное количест
 test('Один заказ, две отдельные строки M2, привязка с сохранением ФАКТ', async () => {
   await seedRefs();
   await seedExtra.clear();
-  const upload = (invalid: boolean) => {
+  const customer = '66666666-6666-6666-6666-666666666602';
+  const {rows:[selected]} = await pool.query(`insert into contract(name,counterparty_id,kind)
+    values ('Договор для импорта',$1,'customer') returning id`,[customer]);
+  const upload = (invalid: boolean, contract = selected.id) => {
     const body = new FormData();
     body.append('workbook', workbook('xlsx', invalid));
-    body.append('customerId','66666666-6666-6666-6666-666666666601');
+    body.append('customerId',customer);
+    if (contract) body.append('contractId',contract);
     return request('/ui/lines/paste',{method:'POST',body,headers:{'HX-Request':'true'}},'manager');
   };
   const lines = async () => (await pool.query(`select l.*, f.fact_name, f.fact_article, f.vehicle_plate from line l
     join line_fact f on f.id=l.id where f.client_order_number='XLS-TEST' order by f.fact_article desc`)).rows;
   expect((await upload(true)).status).toBe(400);
+  expect((await upload(false,'')).status).toBe(400);
+  expect((await upload(false,'ee000000-0000-0000-0000-000000000003')).status).toBe(400);
+  await pool.query('update contract set inactive=true where id=$1',[selected.id]);
+  expect((await upload(false)).status).toBe(400);
+  await pool.query('update contract set inactive=false where id=$1',[selected.id]);
   expect(await lines()).toHaveLength(0);
   const response = await upload(false);
   expect(response.status).toBe(200);
@@ -50,6 +59,9 @@ test('Один заказ, две отдельные строки M2, привя
   const rows = await lines();
   expect(rows).toHaveLength(2);
   expect(rows[0].customer_order_id).toBe(rows[1].customer_order_id);
+  for (const row of rows) expect(row).toMatchObject({customer_id:customer, contract_id:selected.id});
+  const header = await pool.query('select counterparty_id,contract_id from customer_order where id=$1',[rows[0].customer_order_id]);
+  expect(header.rows[0]).toEqual({counterparty_id:customer,contract_id:selected.id});
   expect(rows[0]).toMatchObject({process_id:'happy',process_step:3,nomenclature_id:null,
     vehicle_plate:'А123ВС77',territory:'Москва',fact_article:'FLT-OIL-001'});
   for (const role of ['manager','admin','storekeeper','mechanic']) {
