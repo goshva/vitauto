@@ -1,0 +1,51 @@
+import { expect,test } from 'bun:test';
+import { request } from '../helpers/request.ts';
+import { pool } from '../../src/db.ts';
+import { catalogs } from '../../src/directory-spec.ts';
+import { seedRefs } from '../../db/seed.ts';
+
+const get = (kind:string,role='admin') => request('/directories?kind='+kind,{},role);
+const add = (kind:string,values:Record<string,string>,role='admin') =>
+  request('/directories?kind='+kind,{method:'POST',body:new URLSearchParams(values)},role);
+
+test('Справочники доступны по ролям и не пересекаются с закрытыми данными',async()=>{
+  for (const role of ['mechanic','storekeeper','municipality']) {
+    expect((await get('customers',role)).status).toBe(403);
+    expect((await add('customers',{name:'Нет доступа'},role)).status).toBe(403);
+  }
+  expect((await get('employees','manager')).status).toBe(403);
+  expect((await add('employees',{full_name:'Тест'},'manager')).status).toBe(403);
+  expect((await get('app_user')).status).toBe(404);
+  expect((await add('customers',{name:'  '})).status).toBe(400);
+  expect((await add('contracts',{name:'Тест',counterparty_id:'66666666-6666-6666-6666-666666666604'})).status).toBe(400);
+});
+
+test('Записи всех справочников, привязка договора и поиск клиента',async()=>{
+  await seedRefs();
+  const ids: Record<string,string> = {};
+  const name = 'Заказчик '+crypto.randomUUID().slice(0,8);
+  const fields: Record<string,Record<string,string>> = {
+    employees:{full_name:'Иван Иванов',role:'manager'},
+    fleet:{plate:'А001АА77',mileage:'44',year:'2021'},nomenclature:{kind:'good',article:'TEST'},
+    contracts:{contract_no:'КП-1',contract_date:'2026-12-01'},maintenance:{day_interval:'100'},
+  };
+  for (const d of [...catalogs].sort((a,b)=>Number(a.fields.some(f=>f.ref&&f.required))-Number(b.fields.some(f=>f.ref&&f.required)))) {
+    const role=d.admin?'admin':'manager';
+    const values:Record<string,string> = {name,code:crypto.randomUUID().slice(0,8),...fields[d.key]};
+    for (const f of d.fields) if (f.ref && f.required) values[f.key]=ids[f.ref]!;
+    const created=await add(d.key,values,role);
+    expect(created.status,d.key).toBe(303);
+    const url = created.headers.get('location')!;
+    ids[d.key]=new URL(url,'http://localhost').searchParams.get('added')!;
+    const result=await request(url,{},role);
+    expect(result.status,d.key).toBe(200);
+    expect(await result.text(),d.key).toContain('Запись добавлена');
+  }
+  const found=await get('customers&q='+encodeURIComponent(name.toUpperCase()),'manager');
+  expect(await found.text()).toContain(name);
+  const order=await request('/ui/lines/paste-form',{},'manager');
+  const html=await order.text();
+  expect(html).toContain(ids.customers!);
+  expect(html).toContain(ids.contracts!);
+  expect((await pool.query('select * from audit_log where entity_id=$1',[ids.customers])).rowCount).toBe(1);
+},60000);

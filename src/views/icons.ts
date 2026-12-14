@@ -17,6 +17,7 @@ const PATHS: Record<string, string> = {
   supply: '<path d="M1.5 4h8v7h-8z"/><path d="M9.5 7h3l2 2v2h-5z"/><circle cx="4" cy="13" r="1.5"/><circle cx="12" cy="13" r="1.5"/>',
   // Документы: лист с загнутым углом.
   documents: '<path d="M4 1.5h5l3.5 3.5v9.5H4z"/><path d="M9 1.5V5h3.5"/>',
+  directories: '<path d="M2 2h10a2 2 0 0 1 2 2v10H4a2 2 0 0 1-2-2zM2 12a2 2 0 0 1 2-2h10M5 5h6M5 7.5h4"/>',
   // Автопарк: машина.
   fleet: '<path d="M2 10l1.5-4.5h9L14 10"/><path d="M1.5 10h13v3h-13z"/><circle cx="4.5" cy="13" r="1.2"/><circle cx="11.5" cy="13" r="1.2"/>',
   // Склад: короб.

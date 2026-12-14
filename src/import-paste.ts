@@ -41,7 +41,7 @@ importPaste.get('/ui/lines/template', (c) => {
 importPaste.get('/ui/lines/paste-form', async (c) => {
   const paste = importPanel(templateText(), await orderCustomers());
   if (c.req.header('HX-Request')) return c.html(paste);
-  return c.html(layout({ active: 'client-import', title: 'Загрузить лист клиента (N1 → M1)',
+  return c.html(layout({ active: 'client-import', title: 'Новый заказ',
     testId: 'page-client-import', body: clientSheetPage(paste) }));
 });
 

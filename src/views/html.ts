@@ -98,6 +98,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <script src="/static/login-return.js" defer></script>
   <script src="/static/registerSW.js" defer></script>
   <script src="/static/htmx.min.js" defer></script>
+  ${active === 'directories' ? '<link rel="stylesheet" href="/static/directories.css">' : ''}
   ${active === 'client-import' ? '<link rel="stylesheet" href="/static/order-parties.css"><script defer src="/static/order-parties.js"></script>' : ''}
   ${active === 'unidentified' ? '<script src="/static/part-search.js" defer></script>' : ''}
   ${active === 'supply' ? '<script src="/static/supply.js" defer></script>' : ''}

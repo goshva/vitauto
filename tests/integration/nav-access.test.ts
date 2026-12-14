@@ -28,8 +28,8 @@ async function openFor(role: string, url: string): Promise<number> {
 await seedRefs();
 
 const expected: Record<string,string[]> = {
-  admin: ['dashboard','lines','client-import','supply','documents','mechanic-services','fleet','stock','unidentified','invoices','processes'],
-  manager: ['lines','client-import','supply','documents','fleet','stock','unidentified','invoices','processes'],
+  admin: ['dashboard','lines','client-import','supply','documents','mechanic-services','directories','stock','unidentified','invoices','processes'],
+  manager: ['lines','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
   storekeeper: ['lines','documents','stock','unidentified','processes'],
   mechanic: ['lines','documents','mechanic-services','processes'],
   municipality: ['lines','client-import'],

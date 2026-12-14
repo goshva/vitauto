@@ -260,7 +260,7 @@ describe('экран склада /stock', () => {
 describe('навигация', () => {
   test('в шапке есть все новые экраны', async () => {
     const { body } = await html('/lines');
-    for (const id of ['nav-fleet', 'nav-invoices', 'nav-stock']) {
+    for (const id of ['nav-directories', 'nav-invoices', 'nav-stock']) {
       expect(body, `нет ссылки ${id}`).toContain(`data-testid="${id}"`);
     }
   });

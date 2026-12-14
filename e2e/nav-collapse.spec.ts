@@ -49,8 +49,8 @@ test.describe('боковая панель сворачивается', () => {
     await page.getByTestId('nav-toggle').click();
     await expect.poll(() => width(page)).toBe(64);
 
-    await page.getByTestId('nav-fleet').click();
-    await expect(page).toHaveURL(/\/fleet$/);
+    await page.getByTestId('nav-directories').click();
+    await expect(page).toHaveURL(/\/directories$/);
     expect(await width(page)).toBe(64);
   });
 
@@ -67,7 +67,7 @@ test.describe('боковая панель сворачивается', () => {
 
   test('при свёрнутой панели у пунктов есть подсказка и имя для диктора', async ({ page }) => {
     await page.goto('/lines');
-    for (const id of ['nav-lines', 'nav-fleet', 'nav-invoices']) {
+    for (const id of ['nav-lines', 'nav-directories', 'nav-invoices']) {
       const link = page.getByTestId(id);
       expect(await link.getAttribute('title'), `${id}: нет подсказки`).toBeTruthy();
       expect(await link.getAttribute('aria-label'), `${id}: нет имени`).toBeTruthy();

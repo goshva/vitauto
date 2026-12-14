@@ -56,11 +56,11 @@ export function fleetPage(rows: FleetRow[], query: { status?: string }): string 
     : '';
 
   return layout({
-    active: 'fleet',
+    active: 'directories',
     title: 'Автопарк',
     testId: 'page-fleet',
     body: `<p class="hint" data-testid="fleet-summary">
-    Машин: <strong>${rows.length}</strong> ·
+    <a href="/directories?kind=fleet">← Справочники</a> · Машин: <strong>${rows.length}</strong> ·
     требуют ТО: <strong>${rows.filter((c) => c.due.due && c.status !== 'written_off').length}</strong> ·
     <a href="/fleet/maintenance" data-testid="link-maintenance">Список ТО</a>
   </p>
@@ -74,7 +74,7 @@ export function fleetPage(rows: FleetRow[], query: { status?: string }): string 
 fleetUi.get('/fleet/maintenance', async (c) => {
   const rows = await loadDue();
   return c.html(layout({
-    active: 'fleet',
+    active: 'directories',
     title: 'Регламентное ТО',
     testId: 'page-maintenance',
     body: `<p class="hint">Машины, которым пора на ТО, с причиной:
@@ -102,7 +102,7 @@ export async function fleetCardPage(id: string): Promise<string | null> {
   );
 
   return layout({
-    active: 'fleet',
+    active: 'directories',
     title: `${item.code ?? 'ТС'} — ${item.name}`,
     testId: 'page-fleet-card',
     body: `<div id="fleet-panel">
@@ -114,7 +114,7 @@ export async function fleetCardPage(id: string): Promise<string | null> {
 
 /** Страница «машина не найдена». */
 export const fleetMissingPage = (id: string): string => layout({
-  active: 'fleet',
+  active: 'directories',
   title: 'Машина не найдена',
   testId: 'page-fleet-missing',
   body: `<p data-testid="fleet-error">Машины с идентификатором «${id}» нет.</p>

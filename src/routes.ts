@@ -17,6 +17,7 @@ import { routeRights } from './route-rights.ts';
 import { supplyUi } from './supply-ui.ts';
 import { loginUi } from './login-ui.ts';
 import { purchaseUi } from './purchase-ui.ts';
+import { directories } from './directories.ts';
 import { refs } from './refs.ts';
 import { refCells } from './ref-cells.ts';
 import { returns } from './returns.ts';
@@ -118,6 +119,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>): void {
   app.route('/', loginUi);
   app.route('/', purchaseUi);
   app.route('/', refs);
+  app.route('/', directories);
   app.route('/', refCells);
   app.route('/', returns);
   app.route('/', returnsFlow);

@@ -1,0 +1,108 @@
+import { Hono, type Context } from 'hono';
+import { pool } from './db.ts';
+import { roleOf } from './auth.ts';
+import { record } from './audit.ts';
+import { uuid } from './domain/uuid.ts';
+import { folded } from './sql-search.ts';
+import { byKey, condition, type Directory } from './directory-spec.ts';
+import { directoryPage, type Option } from './views/directories.ts';
+
+export const directories = new Hono();
+const size = 40;
+const plate = "(select a.value_value from car_attribute a where a.car_id=x.id and a.attr_kind='plate' and a.deleted_at is null limit 1)";
+
+async function page(c:Context, d:Directory, error = '', values:Record<string,string> = {}) {
+  const q = (c.req.query('q') ?? '').trim().slice(0,120);
+  const number = Math.max(1,Math.min(100000,Math.trunc(Number(c.req.query('page'))) || 1));
+  const options: Record<string,Option[]> = {};
+  const joins:string[] = [];
+  const columns = d.fields.map(f => {
+    if (f.type === 'plate') return plate+' as plate';
+    if (f.type === 'date') return "to_char(x."+f.key+",'DD.MM.YYYY') as "+f.key;
+    if (!f.ref) return 'x.'+f.key;
+    const source = byKey(f.ref)!;
+    const alias = 'r'+joins.length;
+    joins.push('left join '+source.table+' '+alias+' on '+alias+'.id=x.'+f.key);
+    return alias+'.name as '+f.key;
+  });
+  const sql = `select x.id,${columns.join(',')} from (select * from ${d.table} where ${condition(d)}) x ${joins.join(' ')}`;
+  const terms = d.fields.filter(f => !['integer','decimal','date'].includes(f.type ?? ''))
+    .map(f => folded('v.'+f.key)+" like $1");
+  const params: unknown[] = [];
+  if (q) params.push('%'+q.toLowerCase().replace(/[\\%_]/g, ch=>'\\'+ch)+'%');
+  const filter = q ? 'where '+terms.join(' or ') : '';
+  const focus = c.req.query('added');
+  if (d.fields.some(f=>f.key==='counterparty_id') && !error) values.counterparty_id=c.req.query('party') ?? '';
+  const first = uuid.safeParse(focus).success ? '(v.id=$'+params.push(focus)+') desc,' : '';
+  const result = await pool.query(`select * from (${sql}) v ${filter}
+    order by ${first}v.${d.fields[0]!.key},v.id limit ${size+1} offset ${(number-1)*size}`,params);
+  for (const f of d.fields) {
+    if (!f.ref) continue;
+    const source = byKey(f.ref)!;
+    options[f.key] = (await pool.query<Option>(`select id, name as title${source.table==='counterparty' ? ",inn" : ''}
+      from ${source.table} where ${condition(source)} order by name,id`)).rows;
+  }
+  return c.html(directoryPage({d,admin:roleOf(c)==='admin',q,number,options,error,values,
+    rows:result.rows.slice(0,size),more:result.rows.length>size,focus}),error ? 400 : 200);
+}
+
+const allowed = (c:Context,d:Directory) => roleOf(c)==='admin' || (roleOf(c)==='manager' && !d.admin);
+directories.get('/directories', c => {
+  const d = byKey(c.req.query('kind') ?? 'customers');
+  if (!d) return c.notFound();
+  if (!allowed(c,d)) return c.text('Нет доступа',403);
+  return page(c,d);
+});
+
+class Invalid extends Error {}
+
+directories.post('/directories', async c => {
+  const d = byKey(c.req.query('kind') ?? '');
+  if (!d) return c.notFound();
+  if (!allowed(c,d)) return c.text('Нет доступа',403);
+  const form = await c.req.parseBody();
+  const values = Object.fromEntries(d.fields.map(f=>[f.key,String(form[f.key] ?? '').trim()]));
+  const db = await pool.connect();
+  let id:string;
+  let error = '';
+  try {
+    await db.query('begin');
+    const data:Record<string,string|boolean> = {...d.fixed};
+    for (const f of d.fields) {
+      const value = values[f.key]!;
+      if (!value && f.required) throw new Invalid('Заполните поле «'+f.label+'».');
+      if (!value) continue;
+      if (value.length > 255 || (f.options && !Object.hasOwn(f.options,value)))
+        throw new Invalid('Проверьте поле «'+f.label+'».');
+      if (f.type==='plate') continue;
+      if (f.type==='integer' && !/^\d{1,9}$/.test(value)) throw new Invalid('Укажите целое число в поле «'+f.label+'».');
+      if (f.type==='decimal' && !/^\d{1,8}([.,]\d{1,2})?$/.test(value)) throw new Invalid('Проверьте число в поле «'+f.label+'».');
+      if (f.key==='year' && (+value<1886 || +value>new Date().getFullYear()+1)) throw new Invalid('Проверьте год выпуска.');
+      if (f.ref) {
+        const source = byKey(f.ref)!;
+        if (!uuid.safeParse(value).success || !(await db.query(
+          `select id from ${source.table} where id=$1 and ${condition(source)} for share`,[value])).rowCount)
+          throw new Invalid('Выберите действующую запись в поле «'+f.label+'».');
+      }
+      data[f.key] = f.type==='decimal' ? value.replace(',','.') : value;
+    }
+    const keys = Object.keys(data);
+    const r = await db.query<{id:string}>(`insert into ${d.table} (${keys.join(',')})
+      values (${keys.map((_,i)=>'$'+(i+1)).join(',')}) returning id`,Object.values(data));
+    id = r.rows[0]!.id;
+    if (d.key==='fleet' && values.plate) await db.query(
+      "insert into car_attribute(car_id,attr_kind,value_type,value_value) values($1,'plate','string',$2)",[id,values.plate]);
+    await record(c,{entity:d.table,entityId:id,action:'create',newValue:values.name || values.full_name || values.code,
+      details:{directory:d.key}},db,{strict:true});
+    await db.query('commit');
+  } catch (e) {
+    await db.query('rollback');
+    const code = (e as {code?:string}).code;
+    if (e instanceof Invalid) error=e.message;
+    else if (code==='23505') error='Запись с такими реквизитами уже существует.';
+    else if (code?.startsWith('22') || code==='23514') error='Проверьте значения полей.';
+    else throw e;
+  } finally { db.release(); }
+  if (error) return page(c,d,error,values);
+  return c.redirect('/directories?kind='+d.key+'&added='+id!,303);
+});

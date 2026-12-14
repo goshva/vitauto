@@ -1,0 +1,30 @@
+.dir { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); }
+.dir-links,.dir-tools,.dir-tools form,.dir-pages,#directory-add footer {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+}
+.dir-links { gap:5px; background:var(--surface); padding:10px; border:1px solid var(--line); border-radius:12px; }
+.dir-links a { font-size:13px; padding:7px 10px; border-radius:7px; color:var(--fg); text-decoration:none; }
+.dir-links a:hover { background:var(--surface-2); }
+.dir-links [aria-current] { background:var(--accent-2); color:var(--accent); font-weight:650; }
+.dir-tools h2 { font-size:19px; margin:0 10px 0 0; }
+.dir-tools form { margin:0 0 0 auto; }
+.dir-tools input { width:min(240px,65vw); }
+.dir-tools button, #directory-add button { white-space:nowrap; }
+.dir-scroll { overflow:auto; max-height:65vh; border:1px solid var(--line); border-radius:10px; }
+.dir-scroll table { margin:0; border:0; overflow:visible; width:100%; }
+.dir-scroll :is(th,td) { white-space:nowrap; padding:8px 12px; }
+.dir-scroll td:first-child { font-weight:550; }
+.dir-scroll .dir-added td,.dir [role=status] { background:var(--accent-2); }
+.dir [role=status] { padding:8px 12px; margin:0; border-radius:7px; }
+.dir-pages { justify-content:center; gap:20px; }
+#directory-add { width:min(600px,94vw); max-height:90vh; overflow:auto; padding:22px; box-sizing:border-box; }
+#directory-add form { display:grid; gap:18px; margin:0; }
+#directory-add header { display:flex; align-items:center; justify-content:space-between; }
+#directory-add h2 { margin:0; font-size:19px; }
+#directory-add footer { justify-content:flex-end; }
+#directory-add [role=alert] { color:var(--warn); margin:0; }
+.dir-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.dir-fields label { display:grid; gap:6px; font-size:13px; min-width:0; }
+.dir-fields label:first-child,.dir-fields label:has(select) { grid-column:1/-1; }
+.dir-fields :is(input,select) { width:100%; min-width:0; }
+@media(max-width:720px) { .dir-tools form { margin:0; } .dir-fields { grid-template-columns:minmax(0,1fr); } }

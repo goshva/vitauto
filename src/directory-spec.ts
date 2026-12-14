@@ -1,0 +1,77 @@
+// Только поля и таблицы из этого списка участвуют в запросах.
+export interface Field {
+  key: string;
+  label: string;
+  required?: boolean;
+  type?: 'date' | 'integer' | 'decimal' | 'email' | 'plate';
+  ref?: string;
+  options?: Record<string,string>;
+}
+export interface Directory {
+  key: string;
+  title: string;
+  singular: string;
+  table: string;
+  fields: Field[];
+  admin?: boolean;
+  filter?: string;
+  fixed?: Record<string, string | boolean>;
+}
+
+const text = (key:string,label:string,required=false):Field => ({key,label,required});
+const ref = (key:string,label:string,source:string,required=false):Field => ({key,label,ref:source,required});
+const code = text('code','Код');
+const name = text('name','Наименование',true);
+const full = text('full_name','Полное наименование');
+const details = [name,text('inn','ИНН'),text('kpp','КПП'),full,code];
+const org = ref('organization_id','Организация','organizations');
+const dept = ref('department_id','Подразделение','departments');
+const integer = (key:string,label:string):Field => ({key,label,type:'integer'});
+const decimal = (key:string,label:string):Field => ({key,label,type:'decimal'});
+const date = (key:string,label:string):Field => ({key,label,type:'date'});
+
+export const catalogs: Directory[] = [
+  {key:'customers',title:'Заказчики',singular:'заказчика',table:'counterparty',
+    filter:'is_customer and not inactive',fixed:{is_customer:true},fields:details},
+  {key:'contracts',title:'Договоры заказчиков',singular:'договор',table:'contract',
+    filter:"(kind='customer' or kind is null) and not inactive",fixed:{kind:'customer'},
+    fields:[name,ref('counterparty_id','Заказчик','customers',true),text('contract_no','Номер договора'),date('contract_date','Дата договора'),org,code]},
+  {key:'suppliers',title:'Поставщики',singular:'поставщика',table:'counterparty',
+    filter:'is_supplier and not inactive',fixed:{is_supplier:true},fields:details},
+  {key:'supplier-contracts',title:'Договоры поставщиков',singular:'договор',table:'contract',
+    filter:"kind='supplier' and not inactive",fixed:{kind:'supplier'},
+    fields:[name,ref('counterparty_id','Поставщик','suppliers',true),text('contract_no','Номер договора'),date('contract_date','Дата договора'),org,code]},
+  {key:'fleet',title:'Автопарк',singular:'автомобиль',table:'car',
+    fields:[name,{key:'plate',label:'Госномер',type:'plate'},text('vin','VIN'),integer('year','Год выпуска'),
+      integer('mileage','Пробег, км'),dept,code]},
+  {key:'nomenclature',title:'Номенклатура',singular:'позицию',table:'nomenclature',
+    fields:[name,text('article','Артикул'),ref('unit_id','Единица измерения','units',true),
+      ref('brand_id','Бренд','brands'),code,text('ext_code','Код поставщика'),
+      {key:'kind',label:'Тип',options:{good:'Товар',service:'Услуга'},required:true}]},
+  {key:'units',title:'Единицы измерения',singular:'единицу измерения',table:'unit',
+    fields:[name,full,text('intl_code','Международный код'),code]},
+  {key:'brands',title:'Бренды',singular:'бренд',table:'brand',fields:[name,text('country','Страна'),code]},
+  {key:'payments',title:'Формы оплаты',singular:'форму оплаты',table:'payment_form',fields:[name,code]},
+  {key:'services',title:'Виды услуг',singular:'вид услуги',table:'service_kind',filter:"kind='general' and active",
+    fixed:{kind:'general'},fields:[name,code]},
+  {key:'batches',title:'Партии',singular:'партию',table:'batch',filter:'not inactive',
+    fields:[name,text('batch_no','Номер партии'),ref('supplier_id','Поставщик','suppliers'),date('expires_at','Годен до'),code]},
+  {key:'warehouses',title:'Склады',singular:'склад',table:'warehouse',admin:true,fields:[name,org,code]},
+  {key:'zones',title:'Складские зоны',singular:'зону',table:'warehouse_zone',admin:true,
+    fields:[name,code,text('purpose','Назначение'),integer('sort','Порядок')]},
+  {key:'cells',title:'Ячейки',singular:'ячейку',table:'storage_cell',admin:true,
+    fields:[text('code','Код ячейки',true),ref('warehouse_id','Склад','warehouses',true),
+      ref('zone_id','Зона','zones',true),decimal('capacity','Вместимость')]},
+  {key:'organizations',title:'Организации',singular:'организацию',table:'organization',admin:true,
+    fields:[...details,text('ogrn','ОГРН')]},
+  {key:'departments',title:'Подразделения',singular:'подразделение',table:'department',admin:true,fields:[name,code]},
+  {key:'employees',title:'Сотрудники',singular:'сотрудника',table:'employee',admin:true,
+    fields:[text('full_name','ФИО',true),dept,text('position','Должность'),
+      {key:'role',label:'Роль',required:true,options:{manager:'Менеджер',mechanic:'Механик',storekeeper:'Кладовщик',admin:'Администратор',municipality:'Муниципалитет'}},
+      text('phone','Телефон'),{key:'email',label:'Электронная почта',type:'email'}]},
+  {key:'maintenance',title:'Нормы ТО',singular:'норму ТО',table:'maintenance_rule',admin:true,
+    fields:[name,code,integer('mileage_interval','Интервал, км'),integer('day_interval','Интервал, дней'),decimal('norm_hours','Нормо-часы')]},
+];
+
+export const byKey = (key: string) => catalogs.find(d => d.key === key);
+export const condition = (d:Directory) => 'deleted_at is null' + (d.filter ? ' and '+d.filter : '');
