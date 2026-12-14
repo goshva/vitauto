@@ -143,6 +143,21 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
     title: 'Строки заказов',
     testId: 'page-lines',
     body: await linesPanel(operation, filters, role, actorId) + `
+      ${['admin','manager'].includes(role) ? `<dialog id="offer-dialog" class="modal" aria-labelledby="offer-title">
+        <form>
+          <header><h2 id="offer-title">Добавить предложение поставщика</h2>
+            <button type="button" data-dismiss aria-label="Закрыть">×</button></header>
+          <strong data-part></strong>
+          <label>Поиск поставщика<input type="search" name="search" placeholder="Название или ИНН" autocomplete="off"></label>
+          <label>Поставщик<select name="supplierId" required></select></label>
+          <div class="offer-values">
+            <label>Цена за единицу, ₽<input name="price" inputmode="decimal" placeholder="0,00" required maxlength="16"></label>
+            <label>Срок поставки, дней<input name="days" type="number" min="0" max="9999" step="1" required placeholder="0 — сегодня"></label>
+          </div>
+          <small>Предложение будет доступно для этой детали во всех заказах. В текущей строке изменятся поставщик и закупочная цена. Заказ поставщику оформляется отдельно.</small>
+          <div role="alert"></div>
+          <footer><button type="button" data-dismiss>Отмена</button><button type="submit" class="primary">Сохранить и выбрать</button></footer>
+        </form></dialog>` : ''}
       <dialog id="line-warning" class="modal" data-actor="${escAttr(actorId)}"
         aria-labelledby="warning-title" aria-describedby="warning-effect warning-context">
         <header><h2 id="warning-title"></h2>

@@ -6,6 +6,7 @@ import { lines } from './lines.ts';
 import { fields } from './lines-fields.ts';
 import { services } from './mechanic-services.ts';
 import { lineCard } from './line-card.ts';
+import { lineOffers } from './line-offers.ts';
 import { transitions } from './lines-transitions.ts';
 import { imports } from './imports.ts';
 import { operations } from './operations.ts';
@@ -105,6 +106,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>): void {
   app.route('/', auditApi);
   app.route('/', fields);
   app.route('/', lineCard);
+  app.route('/', lineOffers);
   app.route('/', services);
   app.route('/', transitions);
   app.route('/', imports);

@@ -18,3 +18,15 @@
   background:transparent; border:0; border-radius:6px; padding:8px;
 }
 .catalog-options button:is(:hover,:focus-visible) { background:var(--accent-2); }
+.offer-add { margin-inline-start:5px; padding:3px 8px; color:var(--accent); font-size:12px; white-space:nowrap; }
+#offer-dialog { width:min(510px,94vw); max-height:90vh; overflow:auto; padding:22px; box-sizing:border-box; }
+#offer-dialog form,#offer-dialog label { display:grid; gap:12px; min-width:0; margin:0; }
+#offer-dialog label { gap:5px; font-size:13px; }
+#offer-dialog :is(input,select) { width:100%; min-width:0; }
+#offer-dialog header,#offer-dialog footer { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+#offer-dialog footer { justify-content:flex-end; }
+#offer-dialog h2 { font-size:18px; margin:0; }
+#offer-dialog .offer-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+#offer-dialog [role=alert] { color:var(--warn); }
+#offer-dialog [role=alert]:empty { display:none; }
+#offer-dialog [data-part] { overflow-wrap:anywhere; }

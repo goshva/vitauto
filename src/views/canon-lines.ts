@@ -21,13 +21,14 @@ const stateClass: Record<string, string> = { VALUE: 'ec-editable', NULL_VALUE: '
 const policyTitle = (state: string, _hint: string): string => state === 'VISIBLE_EDITABLE' ? 'редактируется (доказанный write path)' : state === 'VISIBLE_READONLY' ? 'только чтение' : state === 'VISIBLE_RESTRICTED' ? 'значение закрыто серверной границей' : state === 'ACTION_REQUIRED' ? 'требуется операция (кнопка/документ)' : 'источник не подключён';
 
 // offer-select внутри ячейки delivery_term (не 59-я колонка), переиспользует контракт /ui/lines/{id}/offer
-const offerCellHtml = (rowId: string, offers: SupplyOffer[], chosen: unknown): string => {
+const offerCellHtml = (rowId: string, offers: SupplyOffer[], chosen: unknown, add=''): string => {
   const label = (o: SupplyOffer) => [esc(o.supplier), o.price == null ? null : esc(o.price)+' ₽', daysLabel(o.days)]
     .filter(Boolean).join(' · ');
-  if (offers.length === 0) return '<td class="c-offer ec-unavailable" data-column-id="delivery_term"><span class="empty">—</span></td>';
-  if (offers.length === 1) return `<td class="c-offer" data-column-id="delivery_term" data-testid="offer-single-${esc(rowId)}"><span class="offer-one">${label(offers[0]!)}</span></td>`;
+  if (!offers.length) return add ? `<td class="c-offer" data-column-id="delivery_term">${add}</td>` :
+    '<td class="c-offer ec-unavailable" data-column-id="delivery_term"><span class="empty">—</span></td>';
+  if (offers.length === 1) return `<td class="c-offer" data-column-id="delivery_term" data-testid="offer-single-${esc(rowId)}"><span class="offer-one">${label(offers[0]!)}</span>${add}</td>`;
   const opts = offers.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? ' selected' : ''}>${label(o)}</option>`).join('');
-  return `<td class="c-offer" data-column-id="delivery_term"><select aria-label="Предложение поставщика" data-testid="offer-${esc(rowId)}" hx-post="/ui/lines/${esc(rowId)}/offer" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="" disabled${offers.some(o => o.id === chosen) ? '' : ' selected'}>— выберите —</option>${opts}</select></td>`;
+  return `<td class="c-offer" data-column-id="delivery_term"><select aria-label="Предложение поставщика" data-testid="offer-${esc(rowId)}" hx-post="/ui/lines/${esc(rowId)}/offer" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="" disabled${offers.some(o => o.id === chosen) ? '' : ' selected'}>— выберите —</option>${opts}</select>${add}</td>`;
 };
 
 // E1: флажок выбора строки — в СУЩЕСТВУЮЩЕЙ канон-колонке cell_select (НЕ 59-я). hx-include
@@ -118,8 +119,14 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
         const label = signed ? 'Подписано' : 'Не подписано';
         return `<td data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}" title="${label}"><input type="checkbox" disabled${signed ? ' checked' : ''} aria-label="${label}"></td>`;
       }
-      if (cell.id === 'delivery_term' && Array.isArray(line.row.offers) && line.row.offers.length)
-        return offerCellHtml(line.id, line.row.offers, line.row.chosenOffer);
+      if (cell.id === 'delivery_term') {
+        const offers = Array.isArray(line.row.offers) ? line.row.offers : [];
+        const add = r.canAddOffer && ['admin','manager'].includes(opts.role) ?
+          `<button type="button" class="offer-add" data-id="${esc(line.id)}" data-version="${esc(r.version)}"
+            data-part="${esc([r.nomenclatureArticle,r.nomenclature].filter(Boolean).join(' · '))}"
+            aria-haspopup="dialog" aria-label="Добавить предложение поставщика" title="Добавить предложение поставщика">${offers.length?'+':'Добавить предложение поставщика'}</button>` : '';
+        if (offers.length || add) return offerCellHtml(line.id,offers,line.row.chosenOffer,add);
+      }
       const display = displayValue(cell.id, cell.value);
       if (cell.sourceStatus === 'DEMO') return `<td data-column-id="${cell.id}"><small class="demo-label">Демо</small> ${esc(display)}</td>`;
       if (cell.id === 'delivery_term') return offerCellHtml(line.id, [], null);

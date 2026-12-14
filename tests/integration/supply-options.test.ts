@@ -57,6 +57,36 @@ beforeEach(async () => {
   await seedProcess('happy');
 });
 
+test('Предложение из строки выбирается без создания закупки и без дублей',async()=>{
+  const {rows:[part]}=await pool.query("select id from nomenclature where article='BRK-FR-001' limit 1");
+  const id=await lineWith(part.id);
+  const url='/ui/lines/'+id+'/offers';
+  const {rows:[line]}=await pool.query("select version from line where id=$1",[id]);
+  expect((await html('/lines?tasks=all','manager')).body).toContain('class="offer-add"');
+  expect((await html('/lines?tasks=all','storekeeper')).body).not.toContain('class="offer-add"');
+  const {body}=await json(url,{},'manager');
+  const supplierId=(body.suppliers as {id:string}[])[0]!.id;
+  const data={supplierId,price:'732,15',days:0,version:line.version};
+  expect((await json(url,{},'storekeeper')).status).toBe(403);
+  expect((await post(url,data,'mechanic')).status).toBe(403);
+  for (const invalid of [{price:'0'},{price:'1.234'},{days:-1},{days:1.5},{supplierId:NOM}])
+    expect((await post(url,{...data,...invalid})).status).toBe(400);
+  const result=await post(url,data,'manager');
+  expect(result.status).toBe(200);
+  const offerId=result.body.offerId;
+  try {
+    expect(await lineOf(id)).toMatchObject({supplier_id:supplierId,cost_price:'732.15',supplier_offer_id:offerId});
+    expect((await post(url,data)).status).toBe(409);
+    expect((await post(url,{...data,version:line.version+1})).body.offerId).toBe(offerId);
+    const {rows:[saved]}=await pool.query('select l.supplier_order_id,o.delivery_days,o.nomenclature_id from line l join supplier_offer o on o.id=l.supplier_offer_id where l.id=$1',[id]);
+    expect(saved).toEqual({supplier_order_id:null,delivery_days:0,nomenclature_id:part.id});
+    expect((await pool.query("select id from audit_log where entity_id=$1 and action='create'",[offerId])).rowCount).toBe(1);
+  } finally {
+    await pool.query('update line set supplier_offer_id=null where id=$1',[id]);
+    await pool.query('delete from supplier_offer where id=$1',[offerId]);
+  }
+});
+
 describe('№12 · список вариантов', () => {
   test('варианты отдаются с ЦЕНОЙ и СРОКОМ по каждому', async () => {
     const id = await lineWith(NOM);
@@ -175,14 +205,14 @@ describe('№12 · выбор варианта', () => {
 describe('№12 · поле выбора В САМОЙ СТРОКЕ', () => {
   test('в списке у строки с вариантами появляется поле выбора', async () => {
     const id = await lineWith(NOM);
-    const { body } = await html('/lines');
+    const { body } = await html('/lines?tasks=all');
     expect(body, 'поля выбора варианта нет в строке').toContain(`data-testid="offer-${id}"`);
     expect(body, 'поле не отправляет выбор').toContain(`/ui/lines/${id}/offer`);
   });
 
   test('в поле видны и цена, и срок — по ним и выбирают', async () => {
     await lineWith(NOM);
-    const { body } = await html('/lines');
+    const { body } = await html('/lines?tasks=all');
     expect(body, 'в вариантах нет цены').toContain('395');
     expect(body, 'в вариантах нет срока').toContain('21 дн.');
     expect(body, 'нет пометки «со склада» для срочного').toContain('со склада');
@@ -190,7 +220,7 @@ describe('№12 · поле выбора В САМОЙ СТРОКЕ', () => {
 
   test('одно предложение — не выпадающий список, а подпись', async () => {
     const id = await lineWith(NOM_SINGLE);
-    const { body } = await html('/lines');
+    const { body } = await html('/lines?tasks=all');
     // Список с единственным пунктом выглядит как выбор, которого нет.
     expect(body).toContain(`data-testid="offer-single-${id}"`);
     expect(body, 'для одного предложения нарисовали список').not.toContain(`data-testid="offer-${id}"`);
@@ -214,10 +244,10 @@ describe('№12 · поле выбора В САМОЙ СТРОКЕ', () => {
     await pool.query("update line set operation='purchase' where id=$1", [id]);
     const r = await request(`/ui/lines/${id}/offer`, {
       method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'},
-      body:new URLSearchParams({offerId:OFFER_FAST,view:'purchases'}).toString(),
+      body:new URLSearchParams({offerId:OFFER_FAST,view:'purchases',tasks:'all'}).toString(),
     });
     expect(r.status).toBe(200);
-    for (const body of [await r.text(), (await html('/ui/lines/panel?view=purchases')).body]) {
+    for (const body of [await r.text(), (await html('/ui/lines/panel?view=purchases&tasks=all')).body]) {
       const select = body.split(`data-testid="offer-${id}"`)[1]?.split('</select>')[0];
       expect(select).toContain(`value="${OFFER_FAST}" selected`);
     }

@@ -42,6 +42,8 @@ const listSql = (task = 'null::text', extended = false) => `
   )
   select base.*, v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
          demo.examples as "demoExamples", part.analog_code as "analogCode",
+         (l.operation='sale' and l.status in ('new','in_work','ordered') and l.supplier_order_id is null
+           and part.kind='good' and not part.inactive and part.deleted_at is null) as "canAddOffer",
          -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
          -- бизнес-отметка (line_mark.marked — семантику не трогаем). Два сеанса не смешиваются.
          -- EXISTS (а не coalesce(line_id, false)): подзапрос возвращает uuid, и COALESCE
@@ -59,7 +61,7 @@ const listSql = (task = 'null::text', extended = false) => `
                     'days', o.delivery_days)
                   order by o.delivery_days nulls last, o.price)
              from supplier_offer o
-             join counterparty cp on cp.id = o.supplier_id and cp.deleted_at is null
+             join counterparty cp on cp.id = o.supplier_id and cp.is_supplier and not cp.inactive and cp.deleted_at is null
             where o.deleted_at is null
               and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
           (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
