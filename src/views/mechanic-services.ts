@@ -1,5 +1,5 @@
 import { directoryLinks } from './directories.ts';
-import { esc, layout } from './html.ts';
+import { esc, icon, layout } from './html.ts';
 
 type Service={id:string;name:string;norm_hours:string;version:number;active:boolean;customer_price:string;hourly_rate:string;cost:string};
 type Plan={id:string;day:string;service_name:string;norm_hours:string;part:string;full_name:string;customer_price:string;cost:string};
@@ -30,7 +30,7 @@ function editor(catalog:Service[]) {
       <strong>Себестоимость · <output>—</output></strong>
       <label><input name="active" type="checkbox"> Доступна механику</label>
       <div role="alert"></div>
-      <div class="ms-head"><button type="button" id="ms-close">Отмена</button><button class="primary">Сохранить</button></div>
+      <div class="ms-head"><button type="button" id="ms-close">Отмена</button><button class="primary" aria-label="Сохранить">${icon('save')}</button></div>
     </form></dialog>`;
 }
 

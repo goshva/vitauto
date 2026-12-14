@@ -46,7 +46,7 @@
       <select name="document"><option value="">Новая отгрузка</option></select></label>
       <label>Дата отгрузки<input name="shipment_date" type="date" required></label>
       <label>Номер отгрузки<input name="shipment_number" maxlength="100" required placeholder="Введите номер"></label>
-      <small></small><button type="submit">Сохранить отгрузку</button>`;
+      <small></small><button type="submit" aria-label="Сохранить отгрузку"><svg class="action-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8"/></svg></button>`;
     const select = form.elements.document;
     const date = form.elements.shipment_date;
     const number = form.elements.shipment_number;
@@ -180,9 +180,25 @@
         input.checked = cell.value === true;
         input.value = cell.value ?? '';
         const button = document.createElement('button');
-        lineWarnings.label(button, 'edit.' + cell.field, 'Сохранить');
-        button.setAttribute('aria-label','Сохранить поле «' + cell.title + '»');
+        button.dataset.warningKey = 'edit.' + cell.field;
+        button.dataset.actionLabel = 'Сохранить';
+        button.setAttribute('aria-label', 'Сохранить поле «' + cell.title + '»');
+        button.setAttribute('data-icon', 'save');
+        button.innerHTML = '<svg class="action-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8"/></svg>';
         form.append(input,button);
+        // Кнопка видна только при изменении в связанном input: база — dataset.value
+        // (заполняется при создании и после успешной отправки, не от текущего поля —
+        // иначе «изменение» неотличимо от повторного открытия с тем же значением).
+        button.dataset.value = JSON.stringify(cell.value ?? null);
+        function reflectCard() {
+          const changed = input.type === 'checkbox'
+            ? input.checked !== (button.dataset.value === 'true')
+            : input.value !== button.dataset.value;
+          button.hidden = !changed;
+        }
+        reflectCard();
+        input.addEventListener('input', reflectCard);
+        input.addEventListener('change', reflectCard);
         row.append(form);
       } else {
         const value = document.createElement('span');

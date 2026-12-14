@@ -1,5 +1,5 @@
 import { documentPrintLink } from './documents.ts';
-import { esc, layout } from './html.ts';
+import { esc, icon, layout } from './html.ts';
 import { SUPPLIER_ORDER_STATES, type SupplierOrderStatus } from '../domain/supplier-order-state.ts';
 import { invoiceStatusTitle } from '../domain/invoice-state.ts';
 import { checkAccess } from '../domain/access.ts';
@@ -53,7 +53,7 @@ function billingPanel(data:SupplierDetail, sum:number|null) {
         <label>Сумма, ₽<input required name="amount" type="number" step="0.01" min="0.01" value="${incoming.length?'':Number(h.total ?? sum)||''}"></label>
         <label>Срок оплаты<input required name="due" type="date" min="${today}"></label>
         <label class="bill-file">PDF или фото до 5 МБ · необязательно<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
-        <button type="submit">Сохранить счёт</button>
+        <button type="submit" aria-label="Сохранить счёт">${icon('save')}</button>
       </form></details>`:''}
     ${active && incoming.length && (p1||drafts)?`<button data-billing="send" data-effect="На контроль оплаты перейдут строки заказа на P1 (${p1}). Счета будут переданы на M7 без отметки об оплате.">Передать на оплату</button>`:''}
     ${canPay && incoming.length && !unpaid.length?`<button data-billing="next" data-effect="Завершится контроль оплаты по строкам на M7 (${m7}). Далее · ${esc(next)}.">Следующий шаг → ${esc(next)}</button>`:''}

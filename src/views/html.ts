@@ -1,6 +1,7 @@
 import { tryGetContext } from 'hono/context-storage';
 import { roleOf } from '../auth.ts';
 import { icon } from './icons.ts';
+export { icon };
 import { UI_SCRIPT } from './ui-script.ts';
 import { navItems } from './nav.ts';
 

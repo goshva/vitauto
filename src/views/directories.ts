@@ -1,5 +1,6 @@
 import { esc, layout } from './html.ts';
 import { catalogs, type Directory, type Field } from '../directory-spec.ts';
+import { icon } from './icons.ts';
 
 export interface Option {id:string; title:string; inn?:string}
 interface Props {
@@ -36,7 +37,7 @@ function createForm(p:Props) {
       ${!edit && values.counterparty_id && !error ? '<p class="hint">Контрагент выбран. Проверьте реквизиты договора.</p>' : ''}
       <div class="dir-fields">${d.fields.map(f=>`<label>${f.label}${f.required?' *':''}${control(f,p)}</label>`).join('')}</div>
       <footer><button type="button" onclick="this.closest('dialog').close()">Отмена</button>
-      <button type="submit" class="primary">Сохранить</button></footer>
+      <button type="submit" class="primary" aria-label="Сохранить">${icon('save')}</button></footer>
     </form>
   </dialog>${edit || error || values.counterparty_id ? '<script>document.getElementById("directory-add").showModal()</script>':''}`;
 }

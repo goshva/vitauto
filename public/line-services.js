@@ -45,7 +45,9 @@ function renderLineServices(card,send) {
   const options=picker.querySelector('.service-options');
   const button=document.createElement('button');
   button.className='primary';
-  button.textContent='Сохранить услуги';
+  button.setAttribute('aria-label','Сохранить услуги');
+  button.setAttribute('data-icon','save');
+  button.innerHTML='<svg class="action-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8"/></svg>';
   button.disabled=true;
   const changed=()=>{
     button.disabled=items.every(s=>chosen.has(s.id)===s.selected);

@@ -320,7 +320,11 @@ document.addEventListener('click', event => {
   }
   input.setAttribute('aria-label', trigger.getAttribute('aria-label'));
   const save = document.createElement('button');
-  lineWarnings.label(save, 'edit.' + trigger.dataset.field, 'Сохранить');
+  save.dataset.warningKey = 'edit.' + trigger.dataset.field;
+  save.dataset.actionLabel = 'Сохранить';
+  save.setAttribute('aria-label', 'Сохранить поле «' + trigger.dataset.title + '»');
+  save.setAttribute('data-icon', 'save');
+  save.innerHTML = '<svg class="action-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8"/></svg>';
   const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.textContent = 'Отмена';
@@ -331,6 +335,20 @@ document.addEventListener('click', event => {
   form.append(input,save,cancel,message);
   input.focus();
   if (input.type !== 'checkbox') input.select();
+  // Кнопка показывается ТОЛЬКО при изменении в связанном input: исходное значение —
+  // data-value кнопки (заполняется при создании и после успешной отправки), а не
+  // текущее поле (иначе любой ввод сразу делал бы кнопку видимой, и «изменение»
+  // нельзя было бы отличить от повторного открытия с тем же значением).
+  const initial = () => input.type === 'checkbox' ? String(input.checked) : input.value;
+  save.dataset.value = input.type === 'checkbox' ? String(input.checked === true) : input.value;
+  function reflect() {
+    const changed = input.type === 'checkbox' ? input.checked !== (save.dataset.value === 'true') : input.value !== save.dataset.value;
+    save.hidden = !changed;
+    cancel.hidden = !changed;
+  }
+  reflect();
+  input.addEventListener('input', reflect);
+  input.addEventListener('change', reflect);
   function close() { form.remove(); trigger.hidden = false; trigger.focus(); }
   cancel.onclick = close;
   input.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
@@ -341,6 +359,8 @@ document.addEventListener('click', event => {
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
     const old = input.type === 'checkbox' && before !== '' ? before === 'true' : before;
     if (!await confirmLineEdit(save, field, title, old, value, status)) return;
+    save.dataset.value = input.type === 'checkbox' ? String(value === true) : String(value ?? '');
+    save.hidden = true; cancel.hidden = true;
     save.disabled = cancel.disabled = input.disabled = true;
     try {
       const id = trigger.closest('td').dataset.rowId;
