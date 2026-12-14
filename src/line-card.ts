@@ -16,7 +16,6 @@ import { pool } from './db.ts';
 import { uuid } from './domain/uuid.ts';
 import { manualLineField } from './domain/manual-line-fields.ts';
 import { projectCanonLine } from './domain/canon-projection.ts';
-import { LIST_SQL } from './lines-query.ts';
 import { actorOfId } from './selection.ts';
 import { displayValue } from './views/cell-value.ts';
 import { statusTitle } from './domain/status.ts';
@@ -32,10 +31,18 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const id = uuid.safeParse(c.req.param('id'));
   if (!id.success) return c.notFound();
   const actor = userIdOf(c), role = roleOf(c);
-  const sql = LIST_SQL.replace('$ACTOR','$2').replace('%WHERE%','where v.id=$1').replace('%LIMIT%','1');
+  // Карточке не нужны группировка всего списка и предложения поставщиков.
+  const sql = `select v.*, l.version,l.process_id as "processId",l.process_step as "processStep",
+    demo.examples as "demoExamples",n.analog_code as "analogCode",
+    exists(select 1 from line_selection where line_id=l.id and actor_id=$2) as "actorMarked"
+    from line l join line_view v on v.id=l.id
+    left join nomenclature n on n.id=l.nomenclature_id
+    left join demo_line_examples demo on demo.line_id=l.id
+    where l.id=$1 and not l.deleted`;
   const { rows } = await pool.query(sql,[id.data,actorOfId(actor)]);
   const row = rows[0];
-  if (!row) return c.notFound();
+  if (!row) return c.json({message:'Строка не найдена или удалена.'},404);
+  c.header('Cache-Control','private, no-store');
   const { rows: parts } = await pool.query(
     `select coalesce(n.name, f.fact_name) as name, coalesce(n.article, f.fact_article) as article,
             coalesce(l.quantity::text, f.fact_qty) as quantity, coalesce(u.name, f.fact_unit) as unit
@@ -89,7 +96,9 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const transfer = await transferCard(id.data,actor,role);
   const work = role==='mechanic' && actor && row.operation==='sale' ? await planForLine(id.data,actor) : null;
   const services=await serviceChoices(id.data,role);
-  return c.json({id:id.data,services,work,transfer,receipt:receipt?.posted ? receipt : null,
+  return c.json({id:id.data,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
+    client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
+  } : null,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing:step?.nodes.find((n:string)=>n==='P1'||n==='M7'),catalog,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,parts});
 });

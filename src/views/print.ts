@@ -1,3 +1,4 @@
+import { partIdentity } from '../domain/part-identity.ts';
 import { cell, esc, layout } from './html.ts';
 
 // Печатные формы (решение заказчика Q4: переносим, серверный рендер).
@@ -52,6 +53,7 @@ export interface PrintRow {
   nomenclatureArticle: string | null;
   nomenclature: string | null;
   factName: string | null;
+  factArticle?: string | null;
   batch: string | null;
   nomenclatureUnit: string | null;
   quantity: string | null;
@@ -105,11 +107,12 @@ function bodyRow(kind: PrintKind, r: PrintRow, i: number): string {
     ? `<td class="c-num">${cell(money(num(r.salePrice)))}</td>` +
       `<td class="c-num">${cell(money(num(r.saleSum)))}</td>`
     : '';
+  const part = partIdentity(r,!kind.assembly);
   return `<tr data-testid="print-row-${i + 1}">
       <td class="c-num">${i + 1}</td>
       <td>${cell(r.stockCell)}</td>
-      <td>${cell(r.nomenclatureArticle)}</td>
-      <td>${cell(r.nomenclature ?? r.factName)}</td>
+      <td>${cell(part.article)}</td>
+      <td>${cell(part.name)}</td>
       <td>${cell(r.batch)}</td>
       <td>${cell(r.nomenclatureUnit)}</td>
       <td class="c-num" data-testid="print-qty-${i + 1}">${cell(qty(num(r.quantity)))}</td>

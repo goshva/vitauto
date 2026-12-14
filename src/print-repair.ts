@@ -125,8 +125,9 @@ export async function loadRepairDoc(workOrderId: string): Promise<RepairDoc | nu
       // Нумерация отдельная в каждой таблице: в печатной форме это два разных
       // списка, и «№ 3» в работах не должен значить «№ 3» в запчастях.
       no: (isLabor ? labor.length : parts.length) + 1,
-      name: x.name ?? x.fact_name ?? '—',
-      article: x.article ?? x.fact_article,
+      // В клиентской печати детали называются как в заявке, работы — по справочнику.
+      name: (!isLabor && x.fact_name?.trim()) || x.name || x.fact_name || '—',
+      article: (!isLabor && x.fact_article?.trim()) || x.article || x.fact_article,
       unit: x.unit,
       amount: isLabor ? (x.norm_hours ?? '0') : (x.quantity ?? '0'),
       price,

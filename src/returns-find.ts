@@ -51,7 +51,7 @@ async function search(q: FindQuery): Promise<FoundLine[]> {
   // по машине, с которой её сняли, и это самый надёжный признак.
   sub(['plate', 'vin', 'brand', 'model'], q.plate);
   sub(['"factName"', '"nomenclature"'], q.name);
-  sub(['"nomenclatureArticle"', '"nomenclatureCode"'], q.article);
+  sub(['"factArticle"', '"nomenclatureArticle"', '"nomenclatureCode"'], q.article);
   sub(['customer'], q.customer);
 
   if (q.dateFrom) { params.push(q.dateFrom); parts.push(`"shipmentDate" >= $${params.length}::date`); }

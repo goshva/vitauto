@@ -68,6 +68,12 @@ test('Один заказ, две отдельные строки M2, привя
     const html = await (await request(url,{headers:{accept:'text/html'}},role)).text();
     expect((html.match(/class="catalog-picker"/g) ?? []).length).toBe(['manager','admin'].includes(role) ? 2 : 0);
   }
+  const card = async (role:string) => {
+    const response=await request('/ui/lines/'+rows[0].id+'/card',{},role);
+    expect(response.status).toBe(200);
+    return await response.json() as {comparison:{client:string[],internal:(string|null)[]}};
+  };
+  expect((await card('admin')).comparison).toEqual({client:['FLT-OIL-001','Фильтр от клиента'],internal:[null,null]});
   const lookup = (q:string) => request('/ui/unidentified/parts?q='+encodeURIComponent(q),{},'manager').then(r=>r.json()) as Promise<{id:string}[]>;
   expect(await lookup('FL')).toEqual([]);
   expect((await lookup('фил')).length).toBeGreaterThan(0);
@@ -79,4 +85,20 @@ test('Один заказ, две отдельные строки M2, привя
   const after = await lines();
   expect(after[0]).toMatchObject({nomenclature_id:part.id,fact_name:'Фильтр от клиента',fact_article:'FLT-OIL-001'});
   expect(after[1].nomenclature_id).toBeNull();
+  const linked=(await card('manager')).comparison;
+  expect(linked.client).toEqual(['FLT-OIL-001','Фильтр от клиента']);
+  expect(linked.internal[1]).toBeTruthy();
+  await pool.query("update line_fact set fact_article='000747' where id=$1",[rows[0].id]);
+  const filtered=await request('/lines?view=sales&tasks=all&article=000747',{headers:{accept:'text/html'}},'admin');
+  expect(await filtered.text()).toContain(rows[0].id);
+  const print=async (status:string,kind:string)=>{
+    await pool.query("update line set status=$2 where id=$1",[rows[0].id,status]);
+    return (await request('/print/'+kind,{},'admin')).text();
+  };
+  const sheet=await print('ready_to_ship','shipment_sheet');
+  expect(sheet).toContain('000747');
+  expect(sheet).toContain('Фильтр от клиента');
+  const assembly=await print('assembly','assembly_sheet');
+  expect(assembly).not.toContain('000747');
+  expect(assembly).toContain(linked.internal[1]!);
 },30000);

@@ -19,7 +19,7 @@ export const LineFilters = z.object({
   /** Номер: наш внутренний, заказа клиента или заказа покупателя — что найдётся. */
   number: z.string().optional().describe('Любой номер: наш, клиента или заказа'),
   name: z.string().optional().describe('Наименование или факт заявки'),
-  article: z.string().optional().describe('Наш артикул или код поставщика'),
+  article: z.string().optional().describe('Артикул клиента, наш артикул или код поставщика'),
   clientNumber: z.string().optional().describe('Номер заказа клиента'),
   customer: z.string().optional().describe('Заказчик'),
   supplier: z.string().optional().describe('Поставщик'),
@@ -78,7 +78,7 @@ export function buildFilter(f: LineFilters): { where: string; params: unknown[] 
   // «№» ищет по ВСЕМ номерам сразу: оператор не помнит, какой из трёх у него на бумаге.
   sub(['"order"::text', '"internalOrderNumber"', '"clientOrderNumber"'], f.number);
   sub(['"factName"', '"nomenclature"'], f.name);
-  sub(['"nomenclatureArticle"', '"nomenclatureCode"'], f.article);
+  sub(['"factArticle"', '"nomenclatureArticle"', '"nomenclatureCode"'], f.article);
   sub(['"clientOrderNumber"'], f.clientNumber);
   sub(['customer'], f.customer);
   sub(['supplier'], f.supplier);

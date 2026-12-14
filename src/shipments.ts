@@ -90,7 +90,7 @@ shipments.openapi(createRoute({
   const lines = await pool.query(
     `select l.id, l.status, l.quantity, l.cell_id,
             (select code from storage_cell c where c.id = l.cell_id) as cell,
-            f.fact_name
+            f.fact_name, f.fact_article
        from line l left join line_fact f on f.id = l.id
       where l.shipment_doc_id = $1 and not l.deleted
       order by l.id`,

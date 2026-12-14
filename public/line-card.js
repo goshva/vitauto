@@ -101,12 +101,32 @@
     return form;
   }
   async function load(id) {
-    const response = await fetch('/ui/lines/' + encodeURIComponent(id) + '/card');
-    if (!response.ok) throw Error('Не удалось загрузить строку. Обновите страницу.');
+    const url = '/ui/lines/' + encodeURIComponent(id) + '/card';
+    const get = () => fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});
+    let response = await get().catch(() => null);
+    if (!response || [502,503,504].includes(response.status)) response = await get();
+    if (response.status === 401 || response.redirected && new URL(response.url).pathname === '/login')
+      throw Error('Сеанс завершён. Войдите в систему повторно.');
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null);
+      throw Error(problem?.message || (response.status===403 ? 'Нет доступа к строке.' :
+        response.status===404 ? 'Строка не найдена или удалена.' : 'Ошибка загрузки строки (HTTP '+response.status+').'));
+    }
     const card = await response.json();
     if (id !== currentId || !dialog.open) return;
     version = card.version;
     showParts(card.parts);
+    const comparison = dialog.querySelector('.card-comparison');
+    comparison.replaceChildren();
+    comparison.hidden = !card.comparison;
+    if (card.comparison) {
+      for (const [label,values] of [['Заявка клиента (ФАКТ)',card.comparison.client],['Наша номенклатура',card.comparison.internal]]) {
+        const row = document.createElement('div'), title = document.createElement('strong');
+        title.textContent = label;
+        row.append(title,document.createTextNode(values.filter(Boolean).join(' · ') || 'Не сопоставлена'));
+        comparison.append(row);
+      }
+    }
     const send = async (path, body, file) => {
       if (saving || card.id !== currentId || version !== card.version) return;
       if (fields.querySelector(body.serviceIds?'[data-changed]:not(.line-services)':'[data-changed]')) {
@@ -176,6 +196,7 @@
     currentId = open.dataset.line;
     dirty = false;
     dialog.querySelector('.card-process').hidden = true;
+    dialog.querySelector('.card-comparison').hidden = true;
     partsToggle.hidden = true;
     partsToggle.setAttribute('aria-expanded', 'false');
     partsList.hidden = true;
@@ -188,7 +209,14 @@
       message.textContent = '';
       if (open.dataset.shipment) fields.querySelector('[name="' + open.dataset.shipment + '"]')?.focus();
     }
-    catch (error) { message.textContent = error.message; }
+    catch (error) {
+      if (!dialog.open || currentId!==open.dataset.line) return;
+      const retry=document.createElement('button');
+      retry.type='button';
+      retry.textContent='Повторить';
+      retry.onclick=()=>open.click();
+      message.replaceChildren(error.message+' ',retry);
+    }
   });
   dialog.querySelector('[data-card-close]').onclick = () => { if (!saving) dialog.close(); };
   dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });

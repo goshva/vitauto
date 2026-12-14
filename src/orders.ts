@@ -95,7 +95,7 @@ orders.openapi(createRoute({
 
   const lines = await pool.query(
     `select l.id, l.status, l.quantity, l.nomenclature_id, l.cell_id,
-            n.name as nomenclature, f.fact_name, f.fact_qty,
+            n.name as nomenclature, n.article as nomenclature_article, f.fact_name, f.fact_article, f.fact_qty,
             coalesce(l.quantity, 0) * coalesce(l.sale_price, 0) as sale_sum
        from line l
        left join nomenclature n on n.id = l.nomenclature_id

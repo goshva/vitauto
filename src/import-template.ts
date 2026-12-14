@@ -52,8 +52,8 @@ const TEMPLATE_ROWS: string[][] = [
  * молча становилось пустым, а строки не создавались.
  */
 const ALIASES: Record<string, string[]> = {
-  name: ['наименование', 'номенклатура', 'позиция', 'товар', 'деталь', 'как написал клиент'],
-  article: ['артикул', 'код', 'артикул поставщика'],
+  name: ['наименование', 'номенклатура', 'позиция', 'товар', 'деталь', 'как написал клиент', 'наименование клиента', 'наименование заказчика', 'наименование детали'],
+  article: ['артикул', 'код', 'артикул поставщика', 'артикул клиента', 'артикул заказчика', 'артикул детали'],
   quantity: ['кол-во', 'количество', 'колво', 'qty'],
   unit: ['ед.', 'ед', 'единица', 'единица измерения', 'ед. изм.', 'ед. изм', 'ед изм'],
   plate: ['гос. номер', 'гос номер', 'госномер', 'номер авто', 'номер тс', 'машина грз', 'грз'],
@@ -64,7 +64,7 @@ const ALIASES: Record<string, string[]> = {
 
 /** Позиция колонки по её названию в шапке. */
 const fieldOf = (header: string): string | null => {
-  const h = header.trim().toLowerCase().replace(/\s*\(факт\).*$/, '').trim();
+  const h = header.trim().toLowerCase().replace(/\s+/g,' ').replace(/\s*\(\s*факт\s*\).*$/, '').trim();
   for (const [field, names] of Object.entries(ALIASES)) {
     if (names.includes(h)) return field;
   }
@@ -113,7 +113,7 @@ export function parseCells(lines: string[][], numeric?: (row: number, col: numbe
   const DEFAULT_ORDER = ['name', 'article', 'quantity', 'unit', 'plate', 'urgent', 'base', 'clientNumber'];
   const at: Record<string, number> = {};
   if (hasHeader) {
-    positions.forEach((f, i) => { if (f !== null && (at[f] === undefined || /\(факт\)/i.test(first[i]!))) at[f] = i; });
+    positions.forEach((f, i) => { if (f !== null && (at[f] === undefined || /\(\s*факт\s*\)| (клиента|заказчика)$/i.test(first[i]!))) at[f] = i; });
   } else {
     DEFAULT_ORDER.forEach((f, i) => { at[f] = i; });
   }

@@ -1,3 +1,4 @@
+import { partIdentity } from './domain/part-identity.ts';
 import { pickingDocs } from './picking.ts';
 import { checkAccess } from './domain/access.ts';
 import { pool } from './db.ts';
@@ -46,14 +47,14 @@ export async function documentPrintPage(kind: string, id: string, role:string) {
   if (!Object.hasOwn(forms, kind)) return null;
   const form = forms[kind as keyof typeof forms];
   const { rows: [doc] } = await pool.query(
-    `select d.number, to_char(d.date, 'DD.MM.YYYY') as date, d.total, d.operation,
+    `select d.number, to_char(d.date, 'DD.MM.YYYY') as date, d.total, d.operation, ${kind==='returns'?'d.kind':'null'} as return_kind,
             c.name as counterparty, o.name as organization
        from ${form.table} d left join counterparty c on c.id=d.counterparty_id
        left join organization o on o.id=d.organization_id
       where d.id=$1 and d.deleted_at is null`, [id]);
   if (!doc) return null;
   const { rows } = await pool.query(
-    `select coalesce(n.name,f.fact_name) as name, coalesce(n.article,f.fact_article) as article,
+    `select n.name as nomenclature,n.article as "nomenclatureArticle",f.fact_name as "factName",f.fact_article as "factArticle",
             coalesce(u.name,f.fact_unit) as unit, l.quantity, l.sale_price, l.cost_price
        from line l left join nomenclature n on n.id=l.nomenclature_id
        left join unit u on u.id=n.unit_id left join line_fact f on f.id=l.id
@@ -62,11 +63,13 @@ export async function documentPrintPage(kind: string, id: string, role:string) {
         where child.parent_line_id=l.id and child.supplier_order_id=$1 and child.operation='purchase' and not child.deleted)` : ''}
       order by l.order_date,l.id`, [id]);
   const title = form.title + ' № ' + (doc.number ?? '—');
-  const purchase = kind === 'supplier-orders' || doc.operation === 'purchase';
+  const purchase = kind === 'supplier-orders' || doc.operation === 'purchase' || doc.return_kind==='supplier';
+  const client = !purchase && (kind==='shipments' || doc.return_kind==='client');
   const prices = !purchase || !checkAccess(role,'purchase.create');
   const cells = rows.map(r => {
+    const part=partIdentity(r,client);
     const price = purchase ? r.cost_price : r.sale_price;
-    return `<tr><td>${esc(r.article ?? '—')}</td><td>${esc(r.name ?? '—')}</td><td>${esc(r.unit ?? '—')}</td>
+    return `<tr><td>${esc(part.article ?? '—')}</td><td>${esc(part.name ?? '—')}</td><td>${esc(r.unit ?? '—')}</td>
       <td class="n">${r.quantity == null ? '—' : qty(r.quantity)}</td>${prices ? `<td class="n">${price == null ? '—' : money(Number(price))}</td>
       <td class="n">${price == null || r.quantity == null ? '—' : money(Number(price)*Number(r.quantity))}</td>` : ''}</tr>`;
   });

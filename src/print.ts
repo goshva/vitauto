@@ -17,14 +17,14 @@ export const print = new Hono();
 /** Строки для формы: отбор по статусам вида печати. */
 async function loadRows(kinds: string[], orderId?: string): Promise<PrintRow[]> {
   const params: unknown[] = [kinds];
-  let where = 'where status = any($1)';
+  let where = "where operation='sale' and status = any($1)";
   if (orderId) {
     params.push(orderId);
     where += ` and customer_order_id = $${params.length}`;
   }
 
   const r = await pool.query<PrintRow>(
-    `select "stockCell", "nomenclatureArticle", "nomenclature", "factName", "batch",
+    `select "stockCell", "nomenclatureArticle", "nomenclature", "factName", "factArticle", "batch",
             "nomenclatureUnit", "quantity", "salePrice", "saleSum", "customer",
             "internalOrderNumber"
        from line_view ${where}

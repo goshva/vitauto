@@ -3,6 +3,7 @@ import { isAllowed } from './domain/access.ts';
 import { pickingDocs } from './picking.ts';
 import { supplierDetail } from './supplier-order-detail.ts';
 import { supplierPage } from './views/supplier-detail.ts';
+import { partIdentity } from './domain/part-identity.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { layout, esc } from './views/html.ts';
@@ -141,14 +142,17 @@ documentsUi.get('/documents/picking',async c=>{
   return c.html(page(pickingKind,rows,role));
 });
 
-function partsTable(parts:Record<string,string>[]) {
+function partsTable(parts:Record<string,string>[],client=false) {
   if (!parts.length) return '<p>Нет связанных строк.</p>';
   return `<div class="po-scroll"><table class="docs"><thead><tr>
     <th>Заказ</th><th>Заказ клиента</th><th>Заказчик</th><th>Артикул</th><th>Наименование</th>
     <th>Количество</th><th>Ед.</th><th>Ячейка</th><th>Партия</th></tr></thead><tbody>
-    ${parts.map(p=>'<tr>'+[p.internalOrderNumber,p.clientOrderNumber,p.customer,p.nomenclatureArticle || p.factArticle,
-      p.nomenclature || p.factName,p.quantity,p.nomenclatureUnit,p.stockCell,p.batch]
-      .map(value=>'<td>'+esc(String(value ?? '—'))+'</td>').join('')+'</tr>').join('')}
+    ${parts.map(p=>{
+      const part=partIdentity(p,client);
+      return '<tr>'+[p.internalOrderNumber,p.clientOrderNumber,p.customer,part.article,
+      part.name,p.quantity,p.nomenclatureUnit,p.stockCell,p.batch]
+      .map(value=>'<td>'+esc(String(value ?? '—'))+'</td>').join('')+'</tr>';
+    }).join('')}
     </tbody></table></div>`;
 }
 
@@ -173,12 +177,14 @@ documentsUi.get('/documents/:kind/:id',async c=>{
   if (!fk) return c.notFound();
   const [doc] = await loadDocs(kind,id.data);
   if (!doc) return c.notFound();
+  const client=kind.key==='shipments' || (kind.key==='returns' && !!(await pool.query(
+    "select 1 from return_order where id=$1 and kind='client' and operation is distinct from 'purchase'",[id.data])).rowCount);
   const {rows} = await pool.query(`select v."internalOrderNumber",v."clientOrderNumber",v.customer,
     v."stockCell",v.batch,v."nomenclatureArticle",v.nomenclature,v."factName",v."factArticle",v."nomenclatureUnit",v.quantity
     from line l join line_view v on v.id=l.id where l.${fk}=$1 and not l.deleted order by v."order"`,[id.data]);
   return c.html(layout({role:roleOf(c),active:'documents',testId:'document-detail',title:kind.title+' · '+(doc.number ?? 'Без номера'),
     body:`<a href="/documents/${kind.key}">← ${kind.title}</a> ${documentPrintLink(kind.key,id.data,doc.number)}
-      <p>${esc(doc.date)} · <strong>${esc(doc.statusTitle)}</strong></p>${partsTable(rows)}`}));
+      <p>${esc(doc.date)} · <strong>${esc(doc.statusTitle)}</strong></p>${partsTable(rows,client)}`}));
 });
 documentsUi.get('/documents/:kind/:id/print', async c => {
   const role = roleOf(c);

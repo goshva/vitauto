@@ -159,7 +159,7 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
       <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>
       <button type="button" class="dialog-close" data-card-close aria-label="Закрыть" title="Закрыть">×</button></header>
       <ul id="card-parts" aria-label="Детали заказа" hidden></ul>
-      <p role="status" class="card-message"></p><section class="card-process" aria-label="Движение по процессу" hidden></section><div class="card-fields"></div></dialog>`,
+      <p role="status" class="card-message"></p><section class="card-comparison" aria-label="Сопоставление детали" hidden></section><section class="card-process" aria-label="Движение по процессу" hidden></section><div class="card-fields"></div></dialog>`,
   });
 }
 
