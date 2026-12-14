@@ -1,0 +1,92 @@
+/* Общие поля АРМ и формы входа. Размеры задаёт контейнер, обработчики остаются нативными. */
+:root {
+  --field-height: 36px;
+  --field-font: 14px;
+  --field-edge: color-mix(in srgb, var(--fg-2) 24%, var(--line));
+  --field-hover: color-mix(in srgb, var(--fg-2) 54%, var(--line));
+  --field-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+:where(input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=color],[type=button],[type=reset],[type=submit],[type=image]), select, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--field-height);
+  padding: 6px 11px;
+  font: 400 var(--field-font)/1.4 var(--font);
+  color: var(--fg);
+  caret-color: var(--accent);
+  background-color: var(--surface);
+  border: 1px solid var(--field-edge);
+  border-radius: 9px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+:where(input,textarea)::placeholder { color:var(--fg-2); opacity:.92; }
+:where(input[type=number],input[type=date],input[type=time],input[type=datetime-local]) {
+  font-variant-numeric: tabular-nums;
+  padding-right: 7px;
+}
+:where(input[type=date],input[type=time],input[type=datetime-local])::-webkit-calendar-picker-indicator {
+  cursor:pointer;
+  opacity:.75;
+}
+textarea { padding-block: 9px; resize: vertical; }
+select:not([multiple],[size]) {
+  appearance:none;
+  padding-right: 31px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2374849c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") right 9px center / 16px no-repeat;
+  cursor:pointer;
+}
+input[type=search] {
+  padding-left: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2374849c' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='5.75'/%3E%3Cpath d='M13 13l4 4'/%3E%3C/svg%3E");
+  background-position: left 10px center;
+  background-repeat:no-repeat;
+  background-size:16px;
+}
+input[type=search]::-webkit-search-cancel-button { cursor:pointer; }
+input:is([type=checkbox],[type=radio]) {
+  width:16px; height:16px; flex:none; margin:0;
+  vertical-align:middle; accent-color:var(--accent); cursor:pointer;
+}
+input[type=file] {
+  padding:4px;
+  color:var(--fg-2);
+  font-size:13px;
+  cursor:pointer;
+}
+input[type=file]::file-selector-button {
+  margin-right:10px; padding:6px 11px;
+  font:inherit; font-weight:600; color:var(--accent);
+  border:0; border-radius:6px; background:var(--accent-2); cursor:pointer;
+}
+:where(input,textarea)[readonly] { background-color:var(--surface-2); box-shadow:none; }
+:is(input,select,textarea):disabled {
+  color:var(--fg-2); cursor:not-allowed;
+  background-color:var(--surface-2); border-color:var(--line); box-shadow:none;
+}
+@media (hover:hover) {
+  :is(input,textarea,select):enabled:not([readonly]):hover { border-color:var(--field-hover); }
+}
+:is(input,textarea,select):is(:user-invalid,[aria-invalid=true]) {
+  border-color:var(--err);
+  --field-ring:color-mix(in srgb, var(--err) 16%, transparent);
+}
+:is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select):focus {
+  outline:2px solid transparent;
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--field-ring);
+}
+:is(input,textarea,select):focus:is(:user-invalid,[aria-invalid=true]) { border-color:var(--err); }
+@media (prefers-reduced-motion:no-preference) {
+  :where(input,select,textarea) { transition:border-color .15s, box-shadow .15s, background-color .15s; }
+}
+@media (pointer:coarse) {
+  :root { --field-height:42px; --field-font:16px; }
+  input:is([type=checkbox],[type=radio]) { width:18px; height:18px; }
+}
+@media (forced-colors:active) {
+  select:not([multiple],[size]) { appearance:auto; background-image:none; padding-right:4px; }
+  input[type=search] { background-image:none; padding-left:8px; }
+  :is(input,textarea,select):focus { outline-color:Highlight !important; }
+}

@@ -21,3 +21,5 @@ export * from './ref-auto.ts';
 export * from './fleet.ts';
 export * from './stock.ts';
 export * from './idempotency.ts';
+export * from './mechanic-plan.ts';
+export * from './line-service.ts';

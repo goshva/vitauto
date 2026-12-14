@@ -91,6 +91,17 @@ function renderLineProcess(panel, card, send) {
   panel.replaceChildren();
   panel.hidden = false;
   panel.dataset.level = 'idle';
+  if (card.work?.tasks) {
+    const tasks=document.createElement('p');
+    tasks.textContent='Мои работы · '+card.work.tasks;
+    panel.append(tasks);
+  }
+  if (card.work?.available) {
+    const plan=document.createElement('a');
+    plan.href='/mechanic-services?line='+encodeURIComponent(card.id);
+    plan.textContent='Запланировать работу по детали';
+    panel.append(plan);
+  }
   if (card.receipt) {
     const doc=document.createElement(card.receipt.file?'a':'strong');
     doc.textContent='УПД № '+card.receipt.number+' от '+card.receipt.date+(card.receipt.file?' · Скачать':' · Проведён');

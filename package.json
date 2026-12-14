@@ -49,6 +49,7 @@
     "e2e:ui": "bunx playwright test --ui"
   },
   "dependencies": {
+    "@e965/xlsx": "^0.20.3",
     "@hono/zod-openapi": "^1.6.3",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.18",

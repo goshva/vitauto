@@ -36,6 +36,7 @@ export function taskExpression(role:string, params:unknown[]) {
   const identify = admin || role === 'storekeeper';
   return `case
     when l.deleted or l.status in ('closed','cancelled','refused') then null
+    ${role==='mechanic' ? "when exists(select 1 from mechanic_task mt where mt.line_id=l.id) then 'Запланировать работы'" : ''}
     when exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)
       then ${role==='storekeeper' ? `(select case when t.seen_at is null then 'Перемещение · Просмотреть' else 'Перемещение · Выполнить' end
         from zone_task t where t.line_id=l.id and t.done_at is null)` : 'null'}

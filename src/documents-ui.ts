@@ -1,3 +1,5 @@
+import { canOpenDocument, firstDocument } from './domain/sections.ts';
+import { isAllowed } from './domain/access.ts';
 import { pickingDocs } from './picking.ts';
 import { supplierDetail } from './supplier-order-detail.ts';
 import { supplierPage } from './views/supplier-detail.ts';
@@ -90,7 +92,7 @@ async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow
 }
 
 function page(kind: Pick<DocKind,"key"|"title">, rows: DocumentRow[], role: string): string {
-  const tabs = (canPick(role) ? [...KINDS,pickingKind] : KINDS).map(
+  const tabs = [...KINDS,pickingKind].filter(k => canOpenDocument(role,k.key)).map(
     (k) => `<a href="/documents/${k.key}" data-testid="tab-${k.key}"
       class="${k.key === kind.key ? 'tab-active' : ''}">${k.title}</a>`,
   ).join('\n      ');
@@ -113,11 +115,12 @@ function page(kind: Pick<DocKind,"key"|"title">, rows: DocumentRow[], role: stri
       : ''}
     ${rows.length === 0
       ? `<p data-testid="documents-empty">Документов «${kind.title}» пока нет</p>`
-      : documentsTable(kind.key, rows)}`,
+      : documentsTable(kind.key, kind.key === 'work-orders' && !isAllowed(role,'work.execute')
+        ? rows.map(row => ({ ...row, next: [] })) : rows)}`,
   });
 }
 
-documentsUi.get('/documents', c => c.redirect('/documents/returns'));
+documentsUi.get('/documents', c => c.redirect(firstDocument(roleOf(c))));
 documentsUi.get('/documents/supplier-orders/:id', async c => {
   const id = uuid.safeParse(c.req.param('id'));
   if (!id.success) return c.notFound();
@@ -125,9 +128,9 @@ documentsUi.get('/documents/supplier-orders/:id', async c => {
   if (!data) return c.notFound();
   return c.html(supplierPage(data,roleOf(c)));
 });
-const canPick = (role:string) => ['manager','admin','storekeeper'].includes(role);
+const canPick = (role:string) => canOpenDocument(role, 'picking');
 const pickingKind = {key:'picking',title:'Задания на комплектацию'};
-documentsUi.get('/documents/', c => c.redirect('/documents/returns'));
+documentsUi.get('/documents/', c => c.redirect(firstDocument(roleOf(c))));
 documentsUi.get('/documents/picking',async c=>{
   const role = roleOf(c);
   if (!canPick(role)) return c.notFound();

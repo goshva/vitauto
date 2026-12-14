@@ -309,6 +309,41 @@
       "when": 1796504800000,
       "tag": "0043_zone_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796591200000,
+      "tag": "0044_mechanic_services",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796677600000,
+      "tag": "0045_line_services",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796764000000,
+      "tag": "0046_line_service_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796850400000,
+      "tag": "0047_catalog_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796936800000,
+      "tag": "0048_catalog_cyrillic",
+      "breakpoints": true
     }
   ]
 }

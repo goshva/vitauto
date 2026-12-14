@@ -34,7 +34,8 @@ describe('R1/E1 канон-отметка', () => {
     expect(unmarkedPos).toBeGreaterThan(-1);
     expect(html.slice(markedPos - 300, markedPos + 120), 'marked-строка без row-marked').toContain('row-marked');
     expect(html.slice(unmarkedPos - 300, unmarkedPos + 120), 'unmarked-строка подсвечена (не должно)').not.toContain('row-marked');
-    const checkedCount = (html.match(/ checked/g) ?? []).length;
+    const body = html.slice(html.indexOf('<tbody'), html.indexOf('</tbody>'));
+    const checkedCount = (body.match(/ checked/g) ?? []).length;
     expect(checkedCount, `ожидался ровно один « checked» (у отмеченной), найдено ${checkedCount}`).toBe(1);
   });
 

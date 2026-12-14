@@ -15,7 +15,7 @@ export interface PasteDone {
 
 function issues(errors: string[]) {
   return errors.length ? `<div class="sheet-issues" role="alert" data-testid="paste-errors">
-    <strong>Проверьте данные</strong><ul>${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '';
+    <strong>Исправьте ошибки перед загрузкой заказа</strong><ul>${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '';
 }
 
 function grid(rows: ReturnType<typeof parsePasted>['rows']) {
@@ -25,8 +25,7 @@ function grid(rows: ReturnType<typeof parsePasted>['rows']) {
       .map(value => `<td>${esc(value ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-export function pastePreview(text: string) {
-  const { rows, errors } = parsePasted(text);
+export function pastePreview({ rows, errors }: ReturnType<typeof parsePasted>) {
   return issues(errors) + (rows.length ? `<strong>Позиций к загрузке · ${rows.length}</strong>${grid(rows)}` : '');
 }
 
@@ -47,6 +46,7 @@ export function importPanel(
     hx-on::before-swap="if (event.detail.xhr.status === 400 &amp;&amp; event.detail.xhr.getResponseHeader('Content-Type')?.includes('text/html')) event.detail.shouldSwap = true">
   ${doneBlock}
   <div class="sheet-heading"><h2>Заявка из Excel</h2>
+    <a class="sheet-download" href="/ui/lines/template?format=xlsx" data-testid="excel-template" download>Скачать шаблон Excel</a>
     <a class="sheet-download" href="/ui/lines/template" data-testid="paste-template-link" download>Скачать шаблон CSV</a></div>
   <details class="sheet-example" data-testid="paste-example">
     <summary>Образец заполнения</summary>
@@ -54,8 +54,14 @@ export function importPanel(
   </details>
 
   <form hx-post="/ui/lines/paste" hx-target="#paste-panel" hx-swap="outerHTML"
-        data-testid="paste-form">
-    <label class="paste-field"><strong>Данные из Excel</strong>
+        data-testid="paste-form" hx-encoding="multipart/form-data" hx-sync="this:drop" hx-disabled-elt="find [type=submit]">
+    <input type="hidden" name="matching" value="manual">
+    <label class="paste-field"><strong>Файл Excel или CSV</strong>
+      <input type="file" name="workbook" accept=".xlsx,.xls,.csv" data-testid="paste-file"
+        hx-on:change="document.getElementById('paste-preview').replaceChildren()">
+      <small>Артикулы с ведущими нулями храните в текстовом формате. Первый лист · до 5 МБ · до 500 деталей. Один файл создаёт один заказ. Подбор номенклатуры — в строках заказа на M2.</small>
+    </label>
+    <label class="paste-field"><strong>Или вставьте данные из Excel</strong>
       <span>Скопируйте заполненные строки вместе с заголовками и вставьте сюда.</span>
       <textarea name="pasted" rows="5" data-testid="paste-input" placeholder="Вставьте ячейки из Excel (Ctrl+V)"
         hx-on:input="document.getElementById('paste-preview').replaceChildren()">${esc(draft)}</textarea>
@@ -64,7 +70,7 @@ export function importPanel(
     <div id="paste-preview" aria-live="polite">${issues(errors)}</div>
     <input type="hidden" name="customerId" value="66666666-6666-6666-6666-666666666601">
     <div class="sheet-buttons"><button type="button" hx-post="/ui/lines/paste-preview" hx-target="#paste-preview"
-      hx-include="closest form" hx-swap="innerHTML">Проверить строки</button>
+      hx-include="closest form" hx-encoding="multipart/form-data" hx-swap="innerHTML">Проверить строки</button>
     <button type="submit" class="sheet-primary" data-testid="paste-submit">Загрузить заявку</button></div>
   </form>
 </div>`;

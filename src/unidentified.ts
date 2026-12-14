@@ -53,6 +53,7 @@ unidentified.openapi(createRoute({
        from line l
        left join line_fact f on f.id = l.id
       where not l.deleted and l.nomenclature_id is null
+        and (l.operation='sale' and l.process_id='happy' and l.process_step=3) is not true
       order by l.order_date, l.id`,
   );
   return c.json({ items: r.rows as never[], total: r.rowCount ?? 0 }, 200);
@@ -82,8 +83,8 @@ unidentified.openapi(createRoute({
   const { id } = c.req.valid('param');
   const { comment } = c.req.valid('json');
 
-  const line = await pool.query<{ nomenclature_id: string | null }>(
-    `select nomenclature_id from line where id = $1 and not deleted`, [id],
+  const line = await pool.query<{ nomenclature_id: string | null; picking: boolean }>(
+    `select nomenclature_id, (operation='sale' and process_id='happy' and process_step=3) as picking from line where id = $1 and not deleted`, [id],
   );
   if (line.rowCount === 0) {
     return problemResponse(c, new Problem(404, 'not_found', `Строка ${id} не найдена`));
@@ -150,8 +151,8 @@ unidentified.openapi(createRoute({
       `Номенклатура ${nomenclatureId} не найдена`, 'nomenclatureId'));
   }
 
-  const line = await pool.query<{ nomenclature_id: string | null }>(
-    `select nomenclature_id from line where id = $1 and not deleted`, [id],
+  const line = await pool.query<{ nomenclature_id: string | null; picking: boolean }>(
+    `select nomenclature_id, (operation='sale' and process_id='happy' and process_step=3) as picking from line where id = $1 and not deleted`, [id],
   );
   if (line.rowCount === 0) {
     return problemResponse(c, new Problem(404, 'not_found', `Строка ${id} не найдена`));
@@ -159,6 +160,10 @@ unidentified.openapi(createRoute({
   if (line.rows[0]!.nomenclature_id) {
     return problemResponse(c, new Problem(409, 'already_identified',
       'Позиция уже сопоставлена: повторное сопоставление переписало бы историю.'));
+  }
+
+  if (line.rows[0]!.picking) {
+    return problemResponse(c, new Problem(403,'forbidden','На M2 подбор выполняет менеджер или администратор в строке заказа.'));
   }
 
   // После опознания позиция обычно уезжает на склад (K2), но это отдельное решение

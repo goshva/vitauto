@@ -242,8 +242,9 @@ describe('B. Запчасти: наличие и закупка', () => {
   });
 
   test('B7 ✅ вернуть ошибочную запчасть поставщику', async () => {
-    const lineId = String((await pool.query<{ id: string }>(
-      `select id from line where not deleted limit 1`)).rows[0]!.id);
+    // Для возврата нужна отгруженная строка с фактическим расходом.
+    await seedProcess('return');
+    const lineId = 'b0000000-0000-0000-0000-000000000008';
     await post(`/lines/${lineId}/mark`, { marked: true });
 
     const created = await post('/returns', { kind: 'supplier' });
@@ -255,8 +256,9 @@ describe('B. Запчасти: наличие и закупка', () => {
   });
 
   test('B8 ✅ опознать неопознанную позицию', async () => {
-    const lineId = String((await pool.query<{ id: string }>(
-      `select id from line where nomenclature_id is null and not deleted limit 1`)).rows[0]!.id);
+    // В happy номенклатура уже подобрана. Подготовим неопознанную деталь.
+    const lineId = 'b0000000-0000-0000-0000-000000000001';
+    await pool.query('update line set nomenclature_id=null where id=$1',[lineId]);
 
     expect((await post(`/lines/${lineId}/unidentified`, {})).status).toBe(200);
     expect((await post(`/lines/${lineId}/bind`, { nomenclatureId: NOM })).status).toBe(200);

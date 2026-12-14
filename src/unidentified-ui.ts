@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { layout } from './views/html.ts';
 import { unidentifiedSummary, unidentifiedTable, type Option, type UnidentifiedRow } from './views/unidentified.ts';
-import { matchingPanelBody } from './matching-routes.ts';
+import { esc } from './views/html.ts';
 import { sessionHeaders } from './internal-call.ts';
 
 // Экран неопознанных: список и привязка номенклатуры (2 маршрута).
@@ -28,6 +28,7 @@ export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
        from line l
        left join line_fact f on f.id = l.id
       where not l.deleted and l.nomenclature_id is null
+        and (l.operation='sale' and l.process_id='happy' and l.process_step=3) is not true
       order by l.order_date, l.id`,
   );
 
@@ -40,7 +41,7 @@ export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
 
 unidentifiedUi.get('/ui/unidentified/parts', async c => {
   const query = (c.req.query('q') ?? '').trim();
-  return c.json(query && query.length <= 200 ? await searchParts(query) : []);
+  return c.json(query.length >= 3 && query.length <= 200 ? await searchParts(query) : []);
 });
 
 /** Зоны, куда можно положить опознанную позицию. */
@@ -56,16 +57,19 @@ async function loadZones(): Promise<Option[]> {
   return r.rows;
 }
 
-async function panel(message?: string): Promise<string> {
-  const [rows, zones, matches] = await Promise.all([
-      loadUnidentified(), loadZones(), matchingPanelBody(),
-  ]);
+export async function unidentifiedPanel(message?: string, messageId = 'unidentified-message'): Promise<string> {
+  const [rows, zones] = await Promise.all([loadUnidentified(), loadZones()]);
+  const matches = rows.length ? `<div id="matches-panel" data-testid="matches-panel"
+      hx-get="/ui/unidentified/matches" hx-trigger="load, retry" hx-swap="outerHTML" hx-sync="this:drop">
+    <p class="hint" role="status">Ищем совпадения в каталоге. Можно выбрать деталь вручную.</p>
+    <button type="button" hidden>Повторить поиск совпадений</button>
+  </div>` : '';
 
   return `<div id="unidentified-panel" data-testid="unidentified-panel">
-    ${message ? `<p class="hint-partial" data-testid="unidentified-message">${message}</p>` : ''}
+    ${message ? `<p class="hint-partial" data-testid="${esc(messageId)}">${esc(message)}</p>` : ''}
     ${unidentifiedSummary(rows)}
-      ${matches}
     ${unidentifiedTable(rows, zones)}
+    ${matches}
   </div>`;
 }
 
@@ -78,7 +82,7 @@ export async function unidentifiedPage(): Promise<string> {
     body: `<p class="hint">Сюда попадают строки БЕЗ номенклатуры: пришло не то,
       что заказывали, или артикул не читается. Пока позиция не опознана, её нельзя
       ни зарезервировать, ни отгрузить.</p>
-      ${await panel()}`,
+      ${await unidentifiedPanel()}`,
   });
 }
 
@@ -101,9 +105,9 @@ unidentifiedUi.post('/ui/unidentified/bind', async (c) => {
 
   if (!res.ok) {
     const problem = (await res.json()) as { message?: string };
-    return c.html(await panel(problem.message ?? 'Опознать не удалось'), res.status as 400);
+    return c.html(await unidentifiedPanel(problem.message ?? 'Опознать не удалось'), res.status as 400);
   }
 
   const body = (await res.json()) as { nomenclature: string };
-  return c.html(await panel(`Позиция опознана: ${body.nomenclature}.`));
+  return c.html(await unidentifiedPanel(`Позиция опознана: ${body.nomenclature}.`));
 });

@@ -1,3 +1,5 @@
+import { inlineCatalog } from './inline-catalog.ts';
+import { createHash } from 'node:crypto';
 import { displayValue } from './cell-value.ts';
 import { statusTitle } from '../domain/status.ts';
 import { daysLabel, type SupplyOffer } from './lines.ts';
@@ -40,6 +42,30 @@ const markCellHtml = (lineId: string, marked: boolean): string => {
   </td>`;
 };
 
+// Один цвет на заказ. Целые RGB-каналы исключают совпадения после округления браузером.
+function orderStripes() {
+  const colors = new Map<string, string>();
+  const used = new Set<string>();
+  return (key: string, size: number) => {
+    if (!key || !(Number(size) > 1)) return '';
+    let color = colors.get(key);
+    if (!color) {
+      for (let attempt = 0; ; attempt++) {
+        const bytes = createHash('sha256').update(key + ':' + attempt).digest();
+        const channels = [16 + bytes[0]! % 48, 160 + bytes[1]! % 60, 65 + bytes[2]! % 95];
+        // Перемешиваем тёмный, светлый и средний каналы для контраста на фоне таблицы.
+        const first = channels.splice(bytes[3]! % 3, 1)[0]!;
+        if (bytes[4]! % 2) channels.reverse();
+        color = [first, ...channels].join(',');
+        if (!used.has(color)) break;
+      }
+      used.add(color);
+      colors.set(key, color);
+    }
+    return ` data-order-color="${color}" style="--order-color:rgb(${color})"`;
+  };
+}
+
 export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   // групповой заголовок (H.2/H.4): канон-группы, sticky-шапка, закреплённые первые колонки классом
   const titles: Record<string, string> = {
@@ -71,14 +97,16 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     hx-vals='${esc(JSON.stringify({ ids: rows.map(row => row.id).join(','), selected: String(!allSelected) }))}'
     hx-disabled-elt=".row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">`;
   const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id === 'cell_select' ? `<th scope="col">${opts.tasks ? 'Задача' : 'Карточка'}</th>` : ''}`).join('\n      ');
+  const stripeFor = orderStripes();
   const tbody = rows.map((r) => {
+    const stripe = stripeFor(r.orderGroup, r.orderSize);
     const line = projectCanonLine(r, opts.role);
     const markedCell = line.cells.find((c) => c.id === 'cell_select');
     const isMarked = markedCell ? markedCell.value === true : false;
     const tds = line.cells.map((cell) => {
       if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked) + (opts.tasks ?
-        `<td><button type="button" class="open-line-card task-label" data-line="${esc(line.id)}" aria-haspopup="dialog">${esc(r.taskLabel)}</button></td>` :
-        `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button></td>`);
+        `<td><button type="button" class="open-line-card task-label" data-line="${esc(line.id)}" aria-haspopup="dialog">${esc(r.taskLabel)}</button>${inlineCatalog(r,opts.role)}</td>` :
+        `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button>${inlineCatalog(r,opts.role)}</td>`);
       if (opts.role === 'admin' && r.operation === 'sale' && cell.state === 'NULL_VALUE' &&
           (cell.id === 'shipment_date' || cell.id === 'shipment_number')) {
         return `<td data-column-id="${cell.id}"><button type="button" class="open-line-card fill-shipment"
@@ -116,7 +144,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
       return `<td class="c-${cell.id} ${stateClass[cell.state] ?? ''}" data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}"${dataVal} title="${field?'Редактировать':esc(policyTitle(pol.state, cell.policyHint))}">${editor}</td>`;
     }).join('\n      ');
     // E1: визуальное выделение отмеченной строки классом row-marked (без дополнительной канон-колонки)
-    return `<tr class="line-row${isMarked ? ' row-marked' : ''}" data-row-id="${esc(line.id)}" data-testid="row-${esc(line.id)}">\n      ${tds}\n    </tr>`;
+    return `<tr class="line-row${isMarked ? ' row-marked' : ''}" data-row-id="${esc(line.id)}" data-testid="row-${esc(line.id)}"${stripe}>\n      ${tds}\n    </tr>`;
   }).join('\n    ');
   return `<section class="order-grid" aria-label="Реестр строк">
   <div class="grid-tools"><strong>Строк в списке · ${rows.length}</strong>

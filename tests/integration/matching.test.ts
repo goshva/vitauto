@@ -224,7 +224,12 @@ describe('п. 2 · пакетный разбор', () => {
 describe('п. 2 · экран', () => {
   test('подсказки видны на экране неопознанных', async () => {
     await unidentified('Фильтр масляный');
-    const { status, body } = await html('/unidentified');
+    const page = await html('/unidentified');
+    expect(page.status).toBe(200);
+    expect(page.body).toContain('hx-get="/ui/unidentified/matches"');
+    expect(page.body).toContain('data-testid="unidentified-table"');
+    expect(page.body).not.toContain('match-band');
+    const { status, body } = await html('/ui/unidentified/matches');
 
     expect(status).toBe(200);
     expect(body, 'панели сопоставления нет на экране').toContain('data-testid="matches-panel"');
@@ -233,7 +238,7 @@ describe('п. 2 · экран', () => {
 
   test('под каждой строкой видно, ПОЧЕМУ предложено', async () => {
     const id = await unidentified('Фильтр масляный');
-    const { body } = await html('/unidentified');
+    const { body } = await html('/ui/unidentified/matches');
 
     expect(body).toContain(`data-testid="match-${id}"`);
     expect(body, 'нет объяснения совпадения').toContain('совпало:');
@@ -241,21 +246,21 @@ describe('п. 2 · экран', () => {
 
   test('для позиции без пары предложено завести её', async () => {
     const id = await unidentified('Диск сцепления');
-    const { body } = await html('/unidentified');
+    const { body } = await html('/ui/unidentified/matches');
 
     expect(body, 'нет ответа «в справочнике нет»').toContain(`data-testid="match-none-${id}"`);
   });
 
   test('кнопка пакета показывает, СКОЛЬКО будет привязано', async () => {
     await unidentified('Фильтр масляный');
-    const { body } = await html('/unidentified');
+    const { body } = await html('/ui/unidentified/matches');
     expect(body).toContain('data-testid="auto-match-run"');
     expect(body, 'не сказано, сколько останется вручную').toContain('останутся вам');
   });
 
   test('предложения не показываются для уже опознанных', async () => {
     // Опознанные строки в выборку неопознанных не попадают вовсе.
-    const { body } = await html('/unidentified');
+    const { body } = await html('/ui/unidentified/matches');
     expect(body).toContain('data-testid="matches-panel"');
     expect(body).toContain('data-total=');
   });

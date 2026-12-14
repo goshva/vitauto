@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, numeric, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Автомобили, формы оплаты и виды услуг. Вынесено из `ref.ts`.
 
@@ -69,6 +69,11 @@ export const paymentForm = pgTable('payment_form', {
 });
 
 export const serviceKind = pgTable('service_kind', {
+  kind: text('kind').notNull().default('general'),
+  active: boolean('active').notNull().default(true),
+  normHours: numeric('norm_hours',{precision:7,scale:2}),
+  hourlyRate: numeric('hourly_rate',{precision:12,scale:2}),
+  customerPrice: numeric('customer_price',{precision:12,scale:2}),
   id: uuid('id').primaryKey().defaultRandom(),
   code: text('code'),
   name: text('name').notNull(),

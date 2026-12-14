@@ -1,3 +1,5 @@
+@import url("./fields.css");
+
 /* АРМ — дизайн-система прототипа.
  *
  * Перенесено из legacy (`pwa/src/style.css`): токены, оболочка «боковая панель +
@@ -294,7 +296,7 @@ td.c-status {
   padding: 8px 12px; box-shadow: var(--shadow-1);
 }
 .chain-label { font-weight: 700; font-size: 13px; color: var(--fg-2); }
-.chain-cell { display: flex; gap: 6px; align-items: center; }
+.chain-cell { display:flex; gap:6px; align-items:center; max-width:100%; flex-wrap:wrap; }
 
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 12px; padding: 3px; border-radius: 12px;
   background: var(--surface-2); border: 1px solid var(--line); width: fit-content; }
@@ -536,21 +538,6 @@ dialog button.dialog-close {
 dialog button.dialog-close:hover { background: var(--surface-2); color: var(--fg); }
 dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 
-/* ---------- демонстрационный вход ----------
- * Кнопки по ролям: прототип показывают заказчику и проверяющему, и каждый раз набирать
- * логин с паролем руками — потеря времени и повод ошибиться.
- *
- * Логин и пароль НАПИСАНЫ НА САМОЙ КНОПКЕ, а не спрятаны: смысл кнопки в том, чтобы было
- * видно, под кем входишь. Мелким шрифтом — чтобы не спорить с названием роли.
- */
-.demo-logins { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
-.demo-login { margin: 0; }
-.demo-login button {
-  width: 100%; display: flex; justify-content: space-between; align-items: baseline;
-  gap: 12px; text-align: left;
-}
-.demo-creds { font-size: 11px; font-weight: 400; color: var(--fg-2); font-family: ui-monospace, monospace; }
-
 /* ---------- бланк: возврат и печать ----------
  * Кнопки стоят НАД бланком и слева: так они читаются как «служебное», а не как часть формы.
  * `no-print` обязателен — на бумаге они бессмысленны, а место занимают.
@@ -570,38 +557,6 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 }
 .print-back button[data-testid="print-go"]:hover { color: #fff; opacity: 0.9; }
 
-/* ---------- выпадающие списки — ОДИН вид на всей странице ----------
- * Раньше их было два вида: в панели отбора поля оформлены, а в строке списка список
- * варианта поставки оставался почти системным. Разница видна на одном экране, и выглядит
- * это как недоделка.
- *
- * СТРЕЛКА РИСУЕТСЯ СВОЯ (`appearance: none` + фоновая картинка). Системная стрелка в
- * разных браузерах разной высоты и цвета, и подогнать её под оформление нельзя — она
- * часть системы, а не страницы.
- */
-select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding: 5px 26px 5px 8px;
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-s);
-  background-color: var(--surface);
-  color: var(--fg);
-  /* Стрелка — своим значком, а не картинкой из сети: страница работает без интернета. */
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: right 13px center, right 8px center;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
-  cursor: pointer;
-}
-select:hover { border-color: var(--fg-2); }
-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* Отключённый список виден как отключённый, а не как обычный: иначе по нему кликают. */
-select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor: default; }
-
 /* ---------- вариант поставки в строке (ФТ v2 п. 12) ----------
  * Поле узкое и без лишней рамки: строка списка и без него плотная, а вариант — не
  * главное в ней. Цена и срок стоят В САМОЙ ПОДПИСИ варианта: «выбрал АвтооптТорг»
@@ -610,10 +565,7 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 /* Вариант поставки: предел 210px снят по той же причине — на широком экране он резал
  * подпись «АвтооптТорг · 395.00 ₽ · 21 дн.» на три строки. */
 .c-offer { min-width: 180px; }
-.c-offer select {
-  max-width: 100%; padding: 3px 22px 3px 5px; font-size: 12px;
-  background-position: right 11px center, right 6px center;
-}
+.c-offer select { padding-left:6px; font-size:12px; --field-height:30px; }
 .offer-one { font-size: 12px; color: var(--fg-2); }
 
 /* ---------- панель отбора (ФТ v2 п. 14) ----------
@@ -628,17 +580,17 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 }
 .filters-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
 .filters .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--fg-2); }
-.filters .f.wide { flex: 1 1 200px; }
-.filters input, .filters select {
-  padding: 5px 7px; font-size: 13px; min-width: 96px;
-  border: 1px solid var(--line); border-radius: var(--r-s);
-  background: var(--surface); color: var(--fg);
+.filters { --field-font:13px; }
+.filters .f { min-width:0; max-width:100%; }
+.filters .f :is(input,select) { width:100%; }
+.order-filters .filters-row {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr));
+  gap:10px 12px;
 }
-/* У списка справа оставлено место ПОД СТРЕЛКУ: иначе текст заезжает под неё, и последние
- * буквы выбранного состояния не видны. */
-.filters select { padding-right: 26px; min-width: 130px; }
-.filters .f.wide input { width: 100%; min-width: 0; }
-.filters-actions { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.order-filters .f span, .stock-filters label, .sheet-entry label, .bill-form label {
+  font-weight:550; color:var(--fg-2);
+}
+.filters-actions { display:flex; flex-wrap:wrap; align-items: center; gap: 12px; font-size: 13px; }
 
 /* ---------- вставка заявки (ФТ v2 п. 8) ----------
  * Поле вставки большое и моноширинное: в него вставляют ТАБЛИЦУ, и в пропорциональном
@@ -650,9 +602,7 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 .paste-field textarea {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 12.5px; line-height: 1.5; white-space: pre;
-  width: 100%; padding: 8px 10px;
-  border: 1px solid var(--line); border-radius: var(--r-s);
-  background: var(--surface); color: var(--fg); resize: vertical;
+  width: 100%;
 }
 .paste-hint pre {
   margin: 6px 0; padding: 8px 10px; overflow-x: auto;
@@ -738,16 +688,38 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 }
 /* Прочерк в ячейке не должен наследовать отступы сообщения о пустом списке. */
 .grid-scroll td .empty { padding: 0; }
-.grid-scroll td input[type=checkbox] { vertical-align: middle; margin: 0; }
+.grid-scroll :is(td,th) input[type=checkbox] { width:15px; height:15px; }
+.grid-scroll { --field-font:13px; }
+.grid-scroll :is(input,select,textarea):focus { outline:2px solid var(--accent); outline-offset:-2px; box-shadow:none; }
 .grid-scroll td :is(button, select, textarea, input:not([type=checkbox])) {
   box-sizing: border-box; height: 23px; min-height: 0; padding-block: 0;
   vertical-align: middle; line-height: 18px; border-radius: 4px;
+}
+.grid-scroll :is(.c-cell-select, .c-cell_select) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.grid-scroll tr:not(:hover):not(.row-marked) td.c-cell-select { background: var(--surface); }
+.grid-scroll [data-order-color] .c-cell-select::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto -1px 0;
+  width: 1px;
+  background: var(--order-color);
+  pointer-events: none;
 }
 .grid-scroll .row-marked td { background: var(--accent-2); }
 .grid-scroll .unavailable { font-size: 12px; color: var(--fg-2); }
 .order-filters summary { cursor: pointer; font-weight: 650; color: var(--fg); padding: 5px 0; }
 .order-filters[open] summary { margin-bottom: 12px; }
-.order-filters .filters-actions { margin-top: 12px; }
+.order-filters .filters-actions {
+  position:sticky; bottom:-14px; margin:12px -14px -14px; padding:10px 14px;
+  background:var(--surface); border-top:1px solid var(--line);
+}
+.sheet-toolbar .order-filters .filter-popup {
+  width:min(50rem,100%); max-height:65dvh; scroll-padding-block:8px 64px;
+}
 .sheet-view-filters .filter label:has(input:checked) { background: var(--accent-2); color: var(--accent); font-weight: 700; }
 .sheet-view-filters .filter label { cursor: pointer; padding: 7px 8px; border-radius: 8px; white-space: nowrap; }
 .grid-scroll:focus-visible, .order-filters summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -765,7 +737,6 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 }
 .command-list > [data-testid="chain-panel"] { display: grid; gap: 8px; border: 0; padding: 0; box-shadow: none; }
 .command-list .chain-label { flex-basis: 100%; }
-.command-list .chain-cell { flex-wrap: wrap; }
 .sheet-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; position: relative; }
 .sheet-view-filters { display: flex; align-items: center; gap: 4px; }
 .sheet-view-filters > .filter { margin: 0; gap: 2px; flex-wrap: nowrap; }
@@ -813,7 +784,6 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 }
 .shipment-editor .shipment-options { grid-column: 1 / -1; }
 .shipment-editor :is(input, select) { display: block; width: 100%; min-width: 0; margin-top: 5px; }
-.shipment-editor input { padding: 6px; background: var(--surface); color: inherit; border: 1px solid var(--line); border-radius: 6px; }
 .shipment-editor small { color: var(--fg-2); align-self: center; }
 .shipment-editor button { justify-self: end; }
 .client-sheet { display: grid; gap: 14px; max-width: 1050px; min-width: 0; }
@@ -831,7 +801,7 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 .sheet-scroll td { border-right: 1px solid var(--line); }
 .sheet-scroll tr:nth-child(even) td { background: var(--surface-2); }
 .client-sheet .paste-field { gap: 6px; }
-.client-sheet textarea { background: var(--surface-2); }
+.client-sheet textarea:not(:focus) { background-color:var(--surface-2); }
 .sheet-buttons { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .sheet-buttons .sheet-primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .sheet-issues { border-left: 3px solid var(--warn); background: var(--surface-2); padding: 10px 12px; }
@@ -879,7 +849,7 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 .card-process[data-level="warning"] { border-left-color: #c78819; }
 .card-process[data-level="safe"] { border-left-color: #198263; }
 .card-process p { margin: 5px 0; line-height: 1.4; }
-.card-process select, .card-process input { display: block; max-width: 100%; margin-top: 6px; }
+.card-process select, .card-process input:not([type=checkbox],[type=radio],[type=hidden]) { display: block; max-width: 100%; margin-top: 6px; }
 .card-process button { margin-top: 8px; white-space: normal; }
 .card-process small { display: block; color: var(--fg-2); margin: 4px 0; }
 
@@ -958,7 +928,7 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 .doc-print:hover,.doc-print:focus-visible {background:rgba(70,130,200,.18); text-decoration:underline}
 
 .m2-catalog { margin: 10px 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
-.m2-catalog input[type=search] { width: 100%; padding: 7px; }
+.m2-catalog input[type=search] { width:100%; }
 .m2-results { max-height: 165px; overflow: auto; }
 .m2-results label { display: flex; align-items: flex-start; gap: 8px; padding: 7px; border-radius: 5px; cursor: pointer; }
 .m2-results label:hover, .m2-results label:has(:checked) { background: rgba(57,133,213,.14); }
@@ -970,7 +940,7 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 .bill-add summary { cursor:pointer; font-weight:600; color:var(--accent); }
 .bill-form { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:8px; background:var(--bg); display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end; }
 .bill-form label { display:grid; gap:5px; min-width:0; }
-.bill-form input { width:100%; min-width:0; padding:7px; }
+.bill-form input { width:100%; }
 .bill-file { grid-column:1 / -1; }
 #billing button { white-space: normal; }
 
@@ -978,12 +948,11 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
   display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 14px;
 }
 .stock-filters label { display: grid; gap: 5px; font-size: 13px; flex: 1 1 135px; min-width: 0; }
-.stock-filters label:first-child, .stock-filters label:nth-child(4), .stock-filters label:nth-child(5) { flex-basis: 185px; }
+.stock-filters label:has(input[type=search], [name=zone], [name=cell]) { flex-basis: 185px; }
 .stock-filters label:last-of-type { flex: 0 1 100px; }
-.stock-filters input, .stock-filters select {
-  min-width: 0; width: 100%; height: 36px; border: 1px solid var(--line); border-radius: 8px;
-  color: var(--fg); background-color: var(--surface); padding-left: 10px;
-}
+.stock-filters { --field-font:13px; }
+.stock-filters :is(input,select) { width:100%; }
+.stock-filters label:has(input[type=date]) { min-width:min(146px,100%); }
 .stock-pages { align-items: center; gap: 4px; font-size: 13px; }
 .stock-pages span { color: var(--fg-2); margin-right: 8px; }
 .stock-pages a, .stock-pages strong { padding: 7px 10px; border-radius: 7px; }
@@ -1000,5 +969,59 @@ select:disabled { background-color: var(--surface-2); color: var(--fg-2); cursor
 
 .invoice-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr)); }
 .invoice-filters input[type=date] { padding-right:8px; }
-.invoice-filters button,.invoice-filters a { justify-content:center; min-height:36px; }
+@media (min-width:1160px) {
+  .invoice-filters { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .invoice-filters label:has([name=size]) { grid-column:3; }
+}
+.stock-filters :is(button,.btn) { justify-content:center; min-height:var(--field-height); }
 .invoices th,.invoices td.c-code { white-space:nowrap; }
+
+.ms-page { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); }
+.ms-page section,.ms-page dialog { background:var(--surface); color:var(--fg); border:1px solid var(--line); border-radius:14px; padding:18px; min-width:0; }
+.ms-page h2 { margin:0; font-size:18px; }
+.ms-page p { color:var(--fg-2); }
+.ms-head,.ms-search { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.ms-search input { flex:1; min-width:180px; }
+.ms-table { overflow:auto; margin-top:14px; }
+.ms-table th,.ms-table td { text-align:left; padding:10px; white-space:normal; }
+.ms-table td:first-child { overflow-wrap:anywhere; }
+.ms-active { color:var(--accent); font-weight:600; }
+.ms-page dialog { width:min(440px,94vw); }
+.ms-page dialog::backdrop { background:#09172b77; }
+#ms-edit,#ms-plan { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr); }
+#ms-plan { margin-top:16px; }
+.ms-page label { font-weight:500; min-width:0; }
+.ms-page label input:not([type=checkbox]),.ms-page select { display:block; width:100%; min-width:0; margin-top:5px; }
+.ms-page [role=alert] { color:#c54734; }
+.ms-page [role=alert]:empty { display:none; }
+
+.navbar a[hidden] { display:none !important; }
+.ms-page #ms-filter { width:min(100%,360px); }
+.ms-page .ms-head input[type=date] { min-width:155px; }
+
+.zone-task label:has(input:not([type=checkbox])) { display:grid; gap:4px; min-width:0; font-size:13px; color:var(--fg-2); }
+.zone-task label input:not([type=checkbox]) { width:100%; margin-top:0; }
+@media (max-width:600px) {
+  .card-line { grid-template-columns:minmax(0,1fr); gap:5px; }
+  .card-line form input:not([type=checkbox]) { flex-basis:140px; }
+  .filters, .stock-filters { --field-font:16px; }
+  #stock-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #stock-filters label:has(input[type=search]), #stock-filters label:has([name=warehouse]),
+  .invoice-filters label:has([name=comment]) { grid-column:1/-1; }
+  .stock-filters label:has(input[type=date]) { min-width:0; }
+  .invoice-filters { grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr)); }
+}
+
+.card-line .line-services { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-width:0; }
+.line-services > div > div { margin-bottom:5px; }
+.line-services small:not([hidden]) { display:block; color:var(--fg-2); }
+.line-services summary { color:var(--accent); cursor:pointer; font-weight:600; }
+.line-services input[type=search] { width:100%; margin-top:8px; }
+.line-services button { justify-self:start; }
+.service-options { max-height:190px; overflow:auto; margin:6px 0; }
+.service-options label:not([hidden]) { display:flex; align-items:center; gap:9px; cursor:pointer; padding:7px; border-radius:6px; }
+.service-options label:hover, .service-options label:has(:checked) { background:var(--accent-2); }
+.ms-queue article, .ms-queue form { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ms-queue article { justify-content:space-between; padding:12px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.ms-queue article div div { font-size:13px; color:var(--fg-2); margin-top:4px; }
+.ms-queue form [role=alert] { flex-basis:100%; }

@@ -1,3 +1,5 @@
+import { tryGetContext } from 'hono/context-storage';
+import { roleOf } from '../auth.ts';
 import { icon } from './icons.ts';
 import { UI_SCRIPT } from './ui-script.ts';
 import { navItems } from './nav.ts';
@@ -76,26 +78,11 @@ const ROLE_TITLES: Record<string, string> = {
 // ещё не загрузился, и это надёжнее обработчика на клиенте. Закрывается повторным нажатием
 // и переходом по ссылке внутри.
 export function layout({ title, body, testId, active, role }: LayoutProps): string {
-  // РОЛЬ БЕРЁТСЯ ИЗ СЕССИИ, А НЕ ИЗ ПАРАМЕТРА СТРАНИЦЫ.
-  //
-  // Раньше здесь стояло "role ?? 'admin'" — и это была ЛОЖЬ НА ЭКРАНЕ. Параметр "role"
-  // передают не все страницы: из 23 вызовов "layout" его не передавал НИ ОДИН, и меню
-  // показывало «Администратор» независимо от того, кто вошёл. Нашлось это тестом на смену
-  // роли: вошли менеджером, а в меню остался администратор.
-  //
-  // ПРОБЛЕМА БЫЛА В ИСТОЧНИКЕ, А НЕ В ЗНАЧЕНИИ. Роль лежит в сессии, и сервер её знает, —
-  // но "layout" чистый и запроса не видит. Протянуть её через 23 вызова значило бы
-  // повторить одно и то же в 23 местах и однажды снова забыть.
-  //
-  // Поэтому роль ПОДСТАВЛЯЕТСЯ ОДНИМ МЕСТОМ: разметка отдаёт пустое поле с пометкой, а
-  // скрипт страницы спрашивает "/api/whoami" и заполняет его. Одно место — один ответ.
-  //
-  // БЕЗ СКРИПТА МЕНЮ НЕ ВРЁТ: вместо чужой роли там стоит «…» — видно, что значение ещё не
-  // получено, а не что вошёл администратор.
-  const who = role ?? null;
+  const context = tryGetContext();
+  const who = context ? roleOf(context) : role;
   const whoTitle = who ? (ROLE_TITLES[who] ?? who) : '…';
 
-  const items = navItems(active);
+  const items = navItems(active, who);
 
   return `<!doctype html>
 <html lang="ru">
@@ -113,7 +100,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <script src="/static/htmx.min.js" defer></script>
   ${active === 'unidentified' ? '<script src="/static/part-search.js" defer></script>' : ''}
   ${active === 'supply' ? '<script src="/static/supply.js" defer></script>' : ''}
-  ${active === 'lines' ? '<script src="/static/line-confirm.js" defer></script><script src="/static/order-grid.js" defer></script><script src="/static/line-catalog.js" defer></script><script src="/static/line-process.js" defer></script><script src="/static/line-card.js" defer></script>' : ''}
+  ${active === 'lines' ? '<script src="/static/line-confirm.js" defer></script><script src="/static/order-grid.js" defer></script><script src="/static/line-catalog.js" defer></script><link rel="stylesheet" href="/static/inline-catalog.css"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js" defer></script>' : ''}
 </head>
 <body data-testid="${esc(testId)}">
 <div class="app">

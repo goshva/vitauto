@@ -1,5 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
+import { folded } from './sql-search.ts';
 import { pool } from './db.ts';
 
 // Справочники: 6 операций чтения (задание §7, группа «Справочники»).
@@ -123,10 +124,11 @@ function addRef(spec: RefSpec): void {
     const p = (col: string): string => (spec.alias ? `${spec.alias}.${col}` : col);
     let where = `where ${p('deleted_at')} is null`;
 
+    if (spec.table==='service_kind') where += " and kind='general'";
     if (query.q && spec.search.length > 0) {
-      params.push(likeArg(query.q));
+      params.push(likeArg(query.q.toLowerCase()));
       const n = params.length;
-      where += ` and (${spec.search.map((col) => `${p(col)} ilike $${n}`).join(' or ')})`;
+      where += ` and (${spec.search.map((col) => `${folded(p(col))} like $${n}`).join(' or ')})`;
     }
 
     params.push(query.limit ?? 100);

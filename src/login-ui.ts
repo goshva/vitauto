@@ -2,7 +2,7 @@ import { loginReturnPath } from './login-return.ts';
 import { Hono } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { pool } from './db.ts';
-import { layout, esc } from './views/html.ts';
+import { esc } from './views/html.ts';
 import { actorOf } from './auth.ts';
 import { encodeSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from './session.ts';
 
@@ -56,32 +56,49 @@ function loginPage(error?: string, target?:string|null): string {
       </button>
     </form>`).join('\n      ');
 
-  return layout({
-    title: 'Вход в АРМ',
-    testId: 'page-login',
-    body: `<div class="login-card">
-      <h2>Вход в АРМ</h2>
-      ${error ? `<p class="hint-partial" data-testid="login-error">${esc(error)}</p>` : ''}
-      <form method="post" action="/login" data-testid="login-form">
-        ${destination}
-        <label>Логин
-          <input name="login" data-testid="login-name" autocomplete="username" required>
-        </label>
-        <label>Пароль
-          <input name="password" type="password" data-testid="login-password"
-                 autocomplete="current-password" required>
-        </label>
-        <button type="submit" data-testid="login-submit">Войти</button>
-      </form>
-
-      ${demoEnabled() ? `<div class="demo-logins" data-testid="demo-logins">
-        <p class="hint">Демонстрационный вход — одним нажатием:</p>
-        ${buttons}
-        <p class="hint" data-testid="demo-note">Кнопки отправляют те же логин и пароль, что
-          и форма: проверка пароля остаётся. В рабочем контуре их нет.</p>
-      </div>` : ''}
-    </div>`,
-  });
+  return `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход в АРМ · Vitauto</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/login.css">
+  <script defer src="/static/login-return.js"></script>
+  <script defer src="/static/login.js"></script>
+</head>
+<body data-testid="page-login">
+  <dialog class="login-card" open closedby="none" aria-labelledby="login-title" data-testid="login-modal">
+    <header><img src="/static/icon.svg" width="36" height="36" alt="">Vitauto</header>
+    <h1 id="login-title">Вход в АРМ</h1>
+    ${error ? `<p role="alert" data-testid="login-error">${esc(error)}</p>` : ''}
+    <form method="post" action="/login" data-testid="login-form" class="login-form">
+      ${destination}
+      <label>Логин
+        <input name="login" data-testid="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      </label>
+      <div>
+        <label for="password">Пароль</label>
+        <div class="password">
+          <input id="password" name="password" type="password" data-testid="login-password" autocomplete="current-password" required>
+          <button type="button" hidden aria-label="Показать пароль" aria-controls="password">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+              <path class="slash" d="M3 3L21 21"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <button type="submit" data-testid="login-submit">Войти</button>
+    </form>
+    ${demoEnabled() ? `<section class="demo-logins" data-testid="demo-logins">
+      <h2>Демо-вход по роли</h2>
+      <div class="roles">${buttons}</div>
+      <p data-testid="demo-note">Вход в один клик · проверка пароля включена</p>
+    </section>` : ''}
+  </dialog>
+</body>
+</html>`;
 }
 
 // --- GET /login ----------------------------------------------------------------------

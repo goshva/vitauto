@@ -22,6 +22,7 @@ export interface ParsedRow {
   clientNumber: string | null;
   plate: string | null;
   urgent: boolean;
+  urgencyText: string | null;
   base: string | null;
 }
 
@@ -54,16 +55,16 @@ const ALIASES: Record<string, string[]> = {
   name: ['наименование', 'номенклатура', 'позиция', 'товар', 'деталь', 'как написал клиент'],
   article: ['артикул', 'код', 'артикул поставщика'],
   quantity: ['кол-во', 'количество', 'колво', 'qty'],
-  unit: ['ед.', 'ед', 'единица', 'единица измерения'],
-  plate: ['гос. номер', 'гос номер', 'госномер', 'номер авто', 'номер тс'],
+  unit: ['ед.', 'ед', 'единица', 'единица измерения', 'ед. изм.', 'ед. изм', 'ед изм'],
+  plate: ['гос. номер', 'гос номер', 'госномер', 'номер авто', 'номер тс', 'машина грз', 'грз'],
   urgent: ['срочно', 'срочность'],
   base: ['база', 'склад', 'территория'],
-  clientNumber: ['№ заказа', 'номер заказа', 'заказ клиента', '№ заказа клиента'],
+  clientNumber: ['№ заказа', 'номер заказа', 'заказ клиента', '№ заказа клиента', '№ заказ клиент'],
 };
 
 /** Позиция колонки по её названию в шапке. */
 const fieldOf = (header: string): string | null => {
-  const h = header.trim().toLowerCase();
+  const h = header.trim().toLowerCase().replace(/\s*\(факт\).*$/, '').trim();
   for (const [field, names] of Object.entries(ALIASES)) {
     if (names.includes(h)) return field;
   }
@@ -80,7 +81,6 @@ const fieldOf = (header: string): string | null => {
  * именам, и порядок может быть любым. Без шапки работает порядок шаблона.
  */
 export function parsePasted(text: string): ParseResult {
-  const errors: string[] = [];
   const rows: ParsedRow[] = [];
 
   const raw = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
@@ -96,17 +96,24 @@ export function parsePasted(text: string): ParseResult {
 
   const cut = (l: string): string[] => l.split(sample).map((c) => c.trim().replace(/^"|"$/g, ''));
 
+  return parseCells(lines.map(cut));
+}
+
+export function parseCells(lines: string[][], numeric?: (row: number, col: number) => number | undefined): ParseResult {
+  const errors: string[] = [];
+  const rows: ParsedRow[] = [];
+  if (!lines.length) return {rows, errors:['Лист пуст.']};
   // Шапка или данные в первой строке? Узнаём по названиям колонок.
-  const first = cut(lines[0]!);
+  const first = lines[0]!;
   const positions = first.map(fieldOf);
-  const hasHeader = positions.some((f) => f !== null);
+  const hasHeader = positions.includes('quantity') || (positions.includes('name') && !parseQuantity(first[2] ?? ''));
   const start = hasHeader ? 1 : 0;
 
   // Карта «поле → индекс». Без шапки — порядок шаблона.
   const DEFAULT_ORDER = ['name', 'article', 'quantity', 'unit', 'plate', 'urgent', 'base', 'clientNumber'];
   const at: Record<string, number> = {};
   if (hasHeader) {
-    positions.forEach((f, i) => { if (f !== null && at[f] === undefined) at[f] = i; });
+    positions.forEach((f, i) => { if (f !== null && (at[f] === undefined || /\(факт\)/i.test(first[i]!))) at[f] = i; });
   } else {
     DEFAULT_ORDER.forEach((f, i) => { at[f] = i; });
   }
@@ -121,17 +128,19 @@ export function parsePasted(text: string): ParseResult {
   for (let i = start; i < lines.length; i++) {
     // Номер строки — как в исходном тексте, чтобы человек нашёл её в Excel.
     const lineNo = i + 1;
-    const cells = cut(lines[i]!);
+    const cells = lines[i]!;
+    if (!cells.some(Boolean)) continue;
 
     const name = cell(cells, 'name');
     if (name === '') {
-      errors.push(`Строка ${lineNo}: пустое наименование — строку пропустил.`);
+      errors.push(`Строка ${lineNo}: заполните наименование.`);
       continue;
     }
 
-    const quantity = parseQuantity(cell(cells, 'quantity'));
-    if (quantity === null) {
-      errors.push(`Строка ${lineNo}: количество «${cell(cells, 'quantity')}» не разобрано — строку пропустил.`);
+    const rawNumber = at.quantity === undefined ? undefined : numeric?.(i, at.quantity);
+    const quantity = rawNumber === undefined ? parseQuantity(cell(cells, 'quantity')) : String(rawNumber);
+    if (!quantity || !/^\d{1,8}(\.\d{1,2})?$/.test(quantity) || Number(quantity) <= 0) {
+      errors.push(`Строка ${lineNo}: количество «${cell(cells, 'quantity')}» не разобрано. Укажите положительное число до 8 цифр и до 2 знаков после запятой.`);
       continue;
     }
 
@@ -145,6 +154,7 @@ export function parsePasted(text: string): ParseResult {
       unit: cell(cells, 'unit') || null,
       plate: cell(cells, 'plate') || null,
       urgent: parseUrgent(cell(cells, 'urgent')),
+      urgencyText: cell(cells,'urgent') || null,
       base: cell(cells, 'base') || null,
       clientNumber: cell(cells, 'clientNumber') || null,
     });

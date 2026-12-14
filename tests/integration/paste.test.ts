@@ -70,7 +70,7 @@ describe('№8 · шаблон, который можно заполнить', (
 
   test('форма открывается со списка строк', async () => {
     const { body } = await text('/lines');
-    expect(body, 'входа в вставку нет в списке').toContain('data-testid="paste-open"');
+    expect(body, 'нет ссылки на загрузку листа клиента').toContain('href="/ui/lines/paste-form" data-testid="nav-client-import"');
   });
 });
 

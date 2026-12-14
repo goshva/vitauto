@@ -24,10 +24,27 @@ const DEMO = [
 test.describe('вход в АРМ', () => {
   test('форма входа открывается и просит логин с паролем', async ({ page }) => {
     await page.goto('/login');
+    await expect(page.locator('dialog.login-card:modal')).toBeVisible();
+    await expect(page.locator('.navbar, .appbar, [data-testid="user-menu"]')).toHaveCount(0);
     await expect(page.getByTestId('login-form'), 'нет формы входа').toBeVisible();
     await expect(page.getByTestId('login-name')).toBeVisible();
     await expect(page.getByTestId('login-password')).toBeVisible();
     await expect(page.getByTestId('login-password')).toHaveAttribute('type', 'password');
+  });
+
+  test('На телефоне окно остаётся доступным, пароль можно показать и скрыть', async ({page})=>{
+    await page.setViewportSize({width:375,height:600});
+    await page.goto('/login');
+    await page.keyboard.press('Escape');
+    const modal=page.getByTestId('login-modal');
+    await expect(modal).toBeVisible();
+    expect(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
+    await page.getByRole('button',{name:'Показать пароль'}).click();
+    await expect(page.getByTestId('login-password')).toHaveAttribute('type','text');
+    await page.getByRole('button',{name:'Скрыть пароль'}).click();
+    await expect(page.getByTestId('login-password')).toHaveAttribute('type','password');
+    await page.getByTestId('demo-admin').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('demo-admin')).toBeInViewport();
   });
 
   test('неверный пароль — отказ С ПРИЧИНОЙ, а не пустая страница', async ({ page }) => {
@@ -36,6 +53,8 @@ test.describe('вход в АРМ', () => {
     await page.getByTestId('login-password').fill('неверный-пароль');
     await page.getByTestId('login-submit').click();
     await expect(page.getByTestId('login-error'), 'отказ без объяснения').toBeVisible();
+    await expect(page.locator('dialog:modal [data-testid="login-error"]')).toBeVisible();
+    await expect(page.locator('.navbar')).toHaveCount(0);
     expect(await whoami(page), 'вошли с неверным паролем').not.toBe('manager');
   });
 

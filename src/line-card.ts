@@ -1,3 +1,5 @@
+import { serviceChoices,setLineServices } from './line-services.ts';
+import { planForLine } from './mechanic-services.ts';
 import { receiveLine,receiptCard } from './line-receipt.ts';
 import { transferAction } from './zone-task-action.ts';
 import { transferCard } from './zone-tasks.ts';
@@ -21,6 +23,7 @@ import { statusTitle } from './domain/status.ts';
 import { saveLineShipment, shipmentChoices } from './line-shipment.ts';
 
 export const lineCard = new Hono();
+lineCard.post('/ui/lines/:id/services',setLineServices);
 lineCard.post('/ui/lines/:id/receive',receiveLine);
 lineCard.post('/ui/lines/:id/transfer',transferAction);
 lineCard.post('/ui/lines/:id/catalog', bindCatalogPart);
@@ -84,7 +87,9 @@ lineCard.get('/ui/lines/:id/card', async c => {
     ? (await pool.query(`select so.id,so.number from line l join supplier_order so on so.id=l.supplier_order_id
         where l.id=$1 and so.deleted_at is null`,[id.data])).rows[0] : null;
   const transfer = await transferCard(id.data,actor,role);
-  return c.json({id:id.data,transfer,receipt:receipt?.posted ? receipt : null,
+  const work = role==='mechanic' && actor && row.operation==='sale' ? await planForLine(id.data,actor) : null;
+  const services=await serviceChoices(id.data,role);
+  return c.json({id:id.data,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing:step?.nodes.find((n:string)=>n==='P1'||n==='M7'),catalog,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,parts});
 });

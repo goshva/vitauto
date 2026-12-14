@@ -34,6 +34,21 @@ export async function matchesForUnidentified(
   if (!lines.length) return [];
   const result = await pool.query<{ name: string }>('select name from brand where deleted_at is null');
   const brands = result.rows.map(row => row.name);
+  // Точные названия из прайса получаем одним запросом по обычному индексу.
+  // При совпадении оценка и так максимальна, все одноимённые артикулы остаются на выбор.
+  const names = [...new Set(lines.map(l => l.factName?.trim()).filter((n): n is string => !!n))];
+  type Part = { id: string; name: string; article: string | null };
+  const exact = new Map<string, Part[]>();
+  if (names.length) {
+    const { rows } = await pool.query<Part>(
+      'select id, name, article from nomenclature where deleted_at is null and name = any($1::text[]) order by id',
+      [names]);
+    for (const part of rows) {
+      const group = exact.get(part.name) ?? [];
+      group.push(part);
+      exact.set(part.name, group);
+    }
+  }
   const items: LineMatches[] = [];
   const cache = new Map<string, Suggestion[]>();
   for (const l of lines) {
@@ -43,7 +58,10 @@ export async function matchesForUnidentified(
     const key = JSON.stringify([written, l.factArticle]);
     let suggestions = cache.get(key);
     if (!suggestions) {
-      const candidates = written ? await matchCandidates(written, l.factArticle, brands) : [];
+      const same = exact.get(written);
+      const candidates = same ? [...same].sort((a,b) =>
+        Number(b.article === l.factArticle) - Number(a.article === l.factArticle))
+        : written ? await matchCandidates(written, l.factArticle, brands) : [];
       suggestions = suggest(written, candidates, { brands, limit: 5 });
       cache.set(key, suggestions);
     }

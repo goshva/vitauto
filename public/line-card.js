@@ -75,6 +75,10 @@
       event.preventDefault();
       event.stopPropagation();
       if (saving) return;
+      if (fields.querySelector('.line-services[data-changed]')) {
+        message.textContent='Сначала сохраните выбранные услуги.';
+        return;
+      }
       const doc = selected();
       const data = {number:number.value.trim(),date:date.value,shipmentId:doc?.id,shipmentVersion:doc?.version,confirmed:true};
       if (!data.number) { number.focus(); return; }
@@ -103,9 +107,9 @@
     if (id !== currentId || !dialog.open) return;
     version = card.version;
     showParts(card.parts);
-    renderLineProcess(dialog.querySelector('.card-process'), card, async (path, body, file) => {
+    const send = async (path, body, file) => {
       if (saving || card.id !== currentId || version !== card.version) return;
-      if (fields.querySelector('[data-changed]')) {
+      if (fields.querySelector(body.serviceIds?'[data-changed]:not(.line-services)':'[data-changed]')) {
         message.textContent = 'Сначала сохраните изменения полей или заново откройте карточку.';
         return;
       }
@@ -118,11 +122,12 @@
         const order = body.cardVersion ? await response.json() : null;
         dirty = true;
         await load(currentId);
-        message.textContent = path.endsWith('/receive') ? 'Приёмка проведена. Создано задание на размещение K2.' : body.taskId ? (body.action==='seen' ? 'Просмотр подтверждён. После перемещения подтвердите выполнение.' : 'Товар перемещён. Остатки и резервы обновлены.') : body.nomenclatureId ? 'Номенклатура привязана. Проверьте количество и завершите подбор.' : order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
+        message.textContent = body.serviceIds ? (body.serviceIds.length?'Услуги сохранены. После поступления или резерва детали задания появятся у механика.':'Деталь сохранена без услуги.') : path.endsWith('/receive') ? 'Приёмка проведена. Создано задание на размещение K2.' : body.taskId ? (body.action==='seen' ? 'Просмотр подтверждён. После перемещения подтвердите выполнение.' : 'Товар перемещён. Остатки и резервы обновлены.') : body.nomenclatureId ? 'Номенклатура привязана. Проверьте количество и завершите подбор.' : order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
           ? 'Заявка зарегистрирована в Vitauto и передана на подбор номенклатуры (M2).' : 'Переход записан в журнал.';
       } catch (error) { message.textContent = error.message; }
       finally { saving = false; }
-    });
+    };
+    renderLineProcess(dialog.querySelector('.card-process'),card,send);
     title.textContent = card.number || 'Строка заказа';
     fields.replaceChildren();
     for (const cell of card.cells) {
@@ -136,7 +141,9 @@
       const label = document.createElement(cell.field ? 'label' : 'span');
       label.textContent = cell.title;
       row.append(label);
-      if (cell.field) {
+      if (cell.id==='service_type' && card.services) {
+        row.append(renderLineServices(card,send));
+      } else if (cell.field) {
         const form = document.createElement('form');
         form.dataset.field = cell.field;
         form.dataset.title = cell.title;
@@ -193,6 +200,10 @@
     event.preventDefault();
     if (saving) return;
     const form = event.target;
+    if (fields.querySelector('.line-services[data-changed]')) {
+      message.textContent='Сначала сохраните выбранные услуги.';
+      return;
+    }
     const input = form.elements.value;
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
     if (!await confirmLineEdit(form.querySelector('button'), form.dataset.field, form.dataset.title,

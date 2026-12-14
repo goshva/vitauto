@@ -1,0 +1,18 @@
+.grid-scroll .catalog-picker, .catalog-linked {
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+  display: inline-block; white-space: nowrap; color: var(--accent);
+}
+.catalog-dropdown {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box;
+  width: min(460px, 95vw); max-height: 85vh; overflow: auto;
+  background: var(--surface); color: var(--fg); padding: 14px;
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 38px #0002;
+}
+.catalog-dropdown input { display: block; width: 100%; margin: 10px 0; }
+.catalog-dropdown small { color: var(--fg-2); }
+.catalog-options { max-height: 34vh; overflow: auto; margin-top: 6px; }
+.catalog-options button {
+  display:block; text-align:left; width:100%; white-space: normal; color:inherit;
+  background:transparent; border:0; border-radius:6px; padding:8px;
+}
+.catalog-options button:is(:hover,:focus-visible) { background:var(--accent-2); }

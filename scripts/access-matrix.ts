@@ -1,3 +1,5 @@
+import { NAV } from '../src/views/nav.ts';
+import { firstDocument } from '../src/domain/sections.ts';
 import { app } from '../src/server.ts';
 import { pool } from '../src/db.ts';
 import { encodeSession } from '../src/session.ts';
@@ -21,7 +23,8 @@ const ROLES: string[] = Object.keys(ROLE_SPECS);
 const ACTIONS = [
   'dashboard.view', 'request.create', 'request.view', 'work.execute', 'stock.issue',
   'fleet.edit', 'invoice.manage', 'data.delete', 'purchase.create', 'return.create',
-  'audit.read', 'job.run', 'report.cost',
+  'audit.read', 'job.run', 'report.cost', 'work.create', 'line.transition', 'receipt.create',
+  'shipment.create', 'process.assign', 'work_order.history',
 ] as const;
 
 // МАТРИЦА ДОСТУПА: ПО КОДУ И ПО ФАКТУ.
@@ -43,17 +46,7 @@ const ACTIONS = [
 // отвечает независимо от того, как это устроено внутри.
 
 /** Вкладки боковой панели: подпись и адрес — из разметки навигации. */
-const TABS = [
-  { title: 'Сводка', url: '/', testId: 'nav-dashboard' },
-  { title: 'Строки', url: '/lines', testId: 'nav-lines' },
-  { title: 'Снабжение', url: '/supply', testId: 'nav-supply' },
-  { title: 'Документы', url: '/documents/returns', testId: 'nav-documents' },
-  { title: 'Автопарк', url: '/fleet', testId: 'nav-fleet' },
-  { title: 'Склад', url: '/stock', testId: 'nav-stock' },
-  { title: 'Неопознанные', url: '/unidentified', testId: 'nav-unidentified' },
-  { title: 'Счета', url: '/invoices', testId: 'nav-invoices' },
-  { title: 'Карта процессов', url: '/processes', testId: 'nav-process' },
-];
+const TABS = NAV.map(tab => ({ ...tab, url: tab.key === 'documents' ? '/documents' : tab.href }));
 
 /** Учётные записи: логин совпадает с ролью, кроме кладовщика. */
 const LOGIN: Record<string, string> = {
@@ -77,7 +70,7 @@ async function openFor(role: string, url: string): Promise<number> {
 const rows: { role: string; url: string; title: string; status: number }[] = [];
 for (const role of ROLES) {
   for (const tab of TABS) {
-    rows.push({ role, url: tab.url, title: tab.title, status: await openFor(role, tab.url) });
+    rows.push({ role, url: tab.url, title: tab.title, status: await openFor(role, tab.key === 'documents' && tab.roles.includes(role) ? firstDocument(role) : tab.url) });
   }
 }
 // ПУЛ ЗАКРЫВАЕТСЯ В КОНЦЕ, А НЕ ЗДЕСЬ.
@@ -95,7 +88,7 @@ out.push('# Матрица доступа: по коду и по факту\n');
 out.push('Сгенерировано `scripts/access-matrix.ts`. Править руками бесполезно — перезапишется.\n');
 
 out.push('## 1. Вкладки: что происходит НА САМОМ ДЕЛЕ\n');
-out.push('Каждая роль запрашивает каждую вкладку; записан код ответа.\n');
+out.push('Проверены прямые ссылки для каждой роли. В разделе «Документы» механик открывает заказ-наряды, остальные сотрудники открывают возвраты.\n');
 out.push('| Вкладка | ' + [...ROLES].join(' | ') + ' |');
 out.push('|---|' + ROLES.map(() => '---').join('|') + '|');
 for (const tab of TABS) {

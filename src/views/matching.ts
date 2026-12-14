@@ -71,9 +71,9 @@ function lineBlock(m: LineMatches): string {
   const top = m.suggestions[0]!;
   const auto = m.band === 'auto'
     ? `<p class="hint" data-testid="match-auto-${esc(m.lineId)}">
-         Подставлено автоматически: <b>${esc(top.name)}</b>
+         Предложено для привязки: <b>${esc(top.name)}</b>
          (оценка ${top.score.toFixed(2)}, порог ${MATCH_BANDS.auto}).
-         Если это не та деталь — выберите другую ниже.
+         Проверьте деталь перед привязкой.
        </p>`
     : '';
 

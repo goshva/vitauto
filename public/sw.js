@@ -2,8 +2,8 @@
 // Устанавливается и активируется без гонок (skipWaiting/clients.claim), перехват fetch — кэш-первый
 // для предзагруженной оболочки (app.css/htmx + навигация '/'), сеть как fallback. Обновление версии
 // кэша — сменой CACHE (инвалидация §7.3 «cache invalidation»).
-const CACHE = 'vitauto-arm-shell-v1';
-const PRECACHE = ['/static/app.css', '/static/htmx.min.js', '/'];
+const CACHE = 'vitauto-arm-shell-v3';
+const PRECACHE = ['/static/app.css', '/static/fields.css', '/static/htmx.min.js', '/'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

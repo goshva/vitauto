@@ -10,8 +10,38 @@ import type { FilterValues } from './views/filters.ts';
 // (контракт, общий с API), здесь — КАКИЕ колонки рисовать (дело экрана). Вынесено
 // ещё и по размеру: `lines-ui.ts` перешёл предел 200 строк из §12 задания.
 
-const listSql = (task = 'null::text') => `
-  select v.*,
+// Нумерацию и размер заказа считаем по узким строкам до фильтрации.
+// Склад, услуги и предложения присоединяем только к видимой части списка.
+const listSql = (task = 'null::text', extended = false) => `
+  with grouped as materialized (
+    select l.id, l.operation, l.status, l.internal_order_number as "internalOrderNumber",
+           f.client_order_number as "clientOrderNumber", l.version, l.author_id as "authorId",
+           l.process_id as "processId", l.process_step as "processStep",
+           row_number() over(order by l.order_date,l.id) as "order",
+           grp.key as "orderGroup", count(*) over (partition by l.operation,grp.key) as "orderSize",
+           ${task} as "taskLabel"
+    from line l left join line_fact f on f.id=l.id
+    cross join lateral (values (coalesce(
+      l.customer_order_id::text,
+      case when nullif(trim(l.internal_order_number), '') is not null
+        then concat('internal:', l.customer_id, ':', trim(l.internal_order_number)) end,
+      case when nullif(trim(f.client_order_number), '') is not null
+        then concat('client:', l.customer_id, ':', trim(f.client_order_number)) end,
+      concat('line:', l.id)
+    ))) grp(key)
+    where not l.deleted
+  ), page as materialized (
+    select v.id,v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
+           ${task==='null::text' ? 'false' : `bool_or(v."taskLabel" like 'Перемещение · %') over (partition by v."orderGroup")`} as priority,
+           min(v."order") over (partition by v."orderGroup") as first_row
+    from ${extended ? `(select base.*,g."orderGroup",g."orderSize",g.version,g."authorId",g."processId",g."processStep",g."taskLabel"
+      from grouped g join line_view base on base.id=g.id)` : 'grouped'} v
+    %WHERE%
+    order by priority desc,first_row,v."order"
+    limit %LIMIT%
+  )
+  select base.*, v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
+         demo.examples as "demoExamples", part.analog_code as "analogCode",
          -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
          -- бизнес-отметка (line_mark.marked — семантику не трогаем). Два сеанса не смешиваются.
          -- EXISTS (а не coalesce(line_id, false)): подзапрос возвращает uuid, и COALESCE
@@ -34,16 +64,11 @@ const listSql = (task = 'null::text') => `
               and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
           (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
             where l.id = v."id" and not l.deleted) as "chosenOffer"
-     from (select base.*, l.version, l.author_id as "authorId", l.process_id as "processId",
-                  l.process_step as "processStep", ${task} as "taskLabel", demo.examples as "demoExamples", part.analog_code as "analogCode"
-             from line_view base join line l on l.id=base.id
-             left join nomenclature part on part.id=l.nomenclature_id
-             left join demo_line_examples demo on demo.line_id=base.id) v
-    %WHERE%
-    -- Порядок задаётся номером строки, а НЕ срочностью: срочность — только метка
-    -- (ФТ v2 п. 9). Иначе «срочные» обгоняли бы уже оплаченные.
-    order by ${task==='null::text' ? '' : `(v."taskLabel" like 'Перемещение · %') desc,`} v."order"
-    limit %LIMIT%`;
+     from page v join line_view base on base.id=v.id
+     join line l on l.id=v.id
+     left join nomenclature part on part.id=l.nomenclature_id
+     left join demo_line_examples demo on demo.line_id=v.id
+     order by v.priority desc,v.first_row,base."order"`;
 export const LIST_SQL = listSql();
 
 /**
@@ -74,7 +99,8 @@ export function composeListQuery(operation: string, filters: FilterValues = {}, 
   const limitSlot = params.length + 1;
   const dollar = '$';
   const actorSql = actorId != null ? `${dollar}${limitSlot + 1}` : 'null';
-  const sql = listSql(task)
+  const extended = Object.keys(filters).some(key => !['view','tasks','number','clientNumber','status'].includes(key));
+  const sql = listSql(task, extended)
     .replace('%WHERE%', task ? where + ' and v."taskLabel" is not null' : where)
     .replace('%LIMIT%', `$${limitSlot}`)
     .replace('$ACTOR', actorSql);

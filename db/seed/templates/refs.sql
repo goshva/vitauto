@@ -265,3 +265,12 @@ insert into car_attribute (id, car_id, attr_kind, value_type, value_value) value
   ('12121212-1212-1212-1212-121212121212', 'cccccccc-cccc-cccc-cccc-cccccccccc04', 'brand',     'string', 'LADA'),
   ('12121212-1212-1212-1212-121212121213', 'cccccccc-cccc-cccc-cccc-cccccccccc04', 'plate',     'string', 'Е321ОР777')
 on conflict (id) do update set value_value = excluded.value_value, attr_kind = excluded.attr_kind;
+
+-- Демонстрационные расценки. Повторный запуск сохраняет правки администратора.
+insert into service_kind(id,kind,name,norm_hours,customer_price,hourly_rate,active) values
+ ('ed000000-0000-0000-0000-000000000001','repair-labor','Замена масла и масляного фильтра',0.60,1500,850,true),
+ ('ed000000-0000-0000-0000-000000000002','repair-labor','Замена передних тормозных колодок',1.20,3200,950,true),
+ ('ed000000-0000-0000-0000-000000000003','repair-labor','Замена воздушного фильтра',0.30,700,850,true),
+ ('ed000000-0000-0000-0000-000000000004','repair-labor','Замена аккумулятора',0.50,1100,850,true),
+ ('ed000000-0000-0000-0000-000000000005','repair-labor','Замена радиатора',2.50,5800,950,false)
+on conflict (id) do nothing;

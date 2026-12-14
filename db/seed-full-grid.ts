@@ -159,6 +159,7 @@ try {
   await seedMultiOrders(db);
   await seedPicking(db);
   await seedOrderMix(db);
+  await db.query(await Bun.file(new URL('./seed/line-services.sql',import.meta.url)).text());
   await db.query('commit');
   console.log(`Проверочные строки ПОЛН-: ${count}. Процессы: ${PROCESSES.length}.`);
 } catch (error) {

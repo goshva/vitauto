@@ -1,3 +1,5 @@
+import { unidentifiedPanel } from './unidentified-ui.ts';
+import { esc } from './views/html.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { guard } from './auth.ts';
@@ -28,23 +30,12 @@ async function unidentifiedMatches() {
     `select l.id, f.fact_name as "factName", f.fact_article as "factArticle"
        from line l left join line_fact f on f.id = l.id
       where not l.deleted and l.nomenclature_id is null
+        and (l.operation='sale' and l.process_id='happy' and l.process_step=3) is not true
       order by l.order_date, l.id`,
   );
   return { items: await matchesForUnidentified(lines.rows) };
 }
 
-/**
- * Панель сопоставления: сводка и предложения по каждой неопознанной строке.
- *
- * Экспортируется, потому что нужна и ЭКРАНУ (`unidentified-ui.ts`), и обработчикам
- * пакетного разбора здесь же. Держать две копии значило бы однажды показать на экране
- * не то, что подставляет пакет.
- */
-export async function matchingPanelBody(message?: string): Promise<string> {
-  const { items } = await unidentifiedMatches();
-  const counts = bandCounts(items);
-  return (message ? message : '') + matchesPanel(items, counts, { canAuto: true });
-}
 
 // --- GET /lines/{id}/matches — предложения по одной строке ---------------------------
 matchingRoutes.get('/lines/:id/matches', async (c) => {
@@ -97,7 +88,10 @@ matchingRoutes.get('/lines/matches/summary', async (c) => {
 });
 
 // --- POST /ui/unidentified/matches — обновить подсказки ------------------------------
-matchingRoutes.get('/ui/unidentified/matches', async (c) => c.html(await matchingPanelBody()));
+matchingRoutes.get('/ui/unidentified/matches', async c => {
+  const { items } = await unidentifiedMatches();
+  return c.html(matchesPanel(items, bandCounts(items), { canAuto: !guard(c, 'request.create') }));
+});
 
 /**
  * ПРОГОН-ПРИМЕРКА: показать, что изменится, и НЕ менять ничего.
@@ -110,17 +104,13 @@ matchingRoutes.post('/ui/unidentified/auto-match', async (c) => {
   const ready = items.filter((m) => m.band === 'auto');
 
   if (ready.length === 0) {
-    return c.html(await matchingPanelBody(
-      `<p class="hint" data-testid="auto-match-nothing">
-         Подставлять нечего: ни одна позиция не набрала ${MATCH_BANDS.auto} и выше.
-         Остальные нужно разобрать вручную — так и задумано, порог выбран по данным.
-       </p>`));
+    return c.html(await unidentifiedPanel('Подставлять нечего. Выберите детали вручную.', 'auto-match-nothing'));
   }
 
   const rows = ready.map((m) => {
     const s = m.suggestions[0]!;
     return `<li data-testid="auto-row-${m.lineId}">
-      «${s.common.length > 0 ? m.written : m.written}» → <b>${s.name}</b>
+      «${esc(m.written)}» → <b>${esc(s.name)}</b>
       <span class="hint">оценка ${s.score.toFixed(2)}</span>
     </li>`;
   }).join('');
@@ -169,9 +159,5 @@ matchingRoutes.post('/ui/unidentified/auto-match-apply', async (c) => {
     bound++;
   }
 
-  return c.html(await matchingPanelBody(
-    `<p class="hint" data-testid="auto-match-done">
-       Привязано автоматически: <b>${bound}</b>.
-         Остальные нужно разобрать вручную — так и задумано, порог выбран по данным.
-     </p>`));
+  return c.html(await unidentifiedPanel(`Привязано автоматически: ${bound}.`, 'auto-match-done'));
 });

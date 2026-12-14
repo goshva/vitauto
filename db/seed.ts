@@ -141,6 +141,7 @@ export async function seedRefs(): Promise<void> {
 
 async function seedShowcase(): Promise<void> {
   await runSqlFile('showcase.sql');
+  await runSqlFile('line-services.sql');
 }
 
 if (import.meta.main) {
@@ -160,8 +161,10 @@ if (import.meta.main) {
     }
     await updateDemoDocuments();
     await applyOrderMix();
+    await runSqlFile('line-services.sql');
   } else if (arg === '--nodes') {
     await seedNodes();
+    await runSqlFile('line-services.sql');
     console.log('сид проверки: строка на каждый узел каждого процесса');
   } else if (arg === '--sales') {
     await seedSales();

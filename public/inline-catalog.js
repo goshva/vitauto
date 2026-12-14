@@ -1,0 +1,107 @@
+// Один выпадающий список для всей таблицы. Строки заменяются HTMX.
+document.addEventListener('click', event => {
+  const button = event.target.closest('.catalog-picker');
+  if (!button) return;
+  document.querySelectorAll('.catalog-dropdown:popover-open').forEach(el => el.hidePopover());
+  const panel = document.createElement('section');
+  panel.popover = 'manual';
+  panel.className = 'catalog-dropdown';
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-label','Подбор номенклатуры');
+  panel.innerHTML = '<strong></strong><input type="search" maxlength="200" autocomplete="off" aria-label="Артикул или название" placeholder="Артикул или название · от 3 символов"><small role="status"></small><div class="catalog-options"></div>';
+  const input = panel.querySelector('input');
+  const status = panel.querySelector('small');
+  const results = panel.querySelector('div');
+  const {fact,query,id,version,order} = button.dataset;
+  panel.querySelector('strong').textContent = fact || 'Подбор номенклатуры';
+  let timer, controller;
+  function place() {
+    const rect = button.getBoundingClientRect();
+    panel.style.left = Math.max(8,Math.min(rect.left,innerWidth-panel.offsetWidth-8))+'px';
+    panel.style.top = Math.max(8,Math.min(rect.bottom+3,innerHeight-panel.offsetHeight-8))+'px';
+  }
+  function search() {
+    clearTimeout(timer);
+    controller?.abort();
+    results.replaceChildren();
+    const q = input.value.trim();
+    status.textContent = q.length < 3 ? 'Введите не менее трёх символов.' : 'Идёт поиск…';
+    if (q.length < 3) return;
+    const {signal} = controller = new AbortController();
+    timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/ui/unidentified/parts?'+new URLSearchParams({q}),{signal});
+        if (!res.ok) throw Error();
+        const items = await res.json();
+        if (signal.aborted) return;
+        status.textContent = items.length ? 'Выберите позицию для привязки' : 'Совпадений нет. Измените запрос.';
+        for (const item of items) {
+          const option = document.createElement('button');
+          option.type = 'button';
+          const title = [item.article,item.name].filter(Boolean).join(' · ');
+          option.textContent = title;
+          option.dataset.warningKey = 'catalog.bind';
+          option.onclick = async () => {
+            if (!await lineWarnings.ask(option,'Привязать номенклатуру?',fact,title,
+              'Данные клиента сохранятся. Строка останется на шаге M2.',order)) return;
+            if (!button.isConnected || signal.aborted) return;
+            input.disabled = true;
+            results.replaceChildren();
+            status.textContent = 'Сохраняем…';
+            try {
+              const response = await fetch('/ui/lines/'+id+'/catalog',{method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({nomenclatureId:item.id,version:Number(version),confirmed:true})});
+              if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить привязку.');
+              location.reload();
+            } catch (error) {
+              input.disabled = false;
+              status.textContent = error.message;
+            }
+          };
+          results.append(option);
+        }
+        place();
+      } catch {
+        if (!signal.aborted) status.textContent = 'Поиск недоступен. Повторите ввод.';
+      }
+    },250);
+  }
+  input.oninput = search;
+  input.onkeydown = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); results.firstElementChild?.focus(); }
+  };
+  // Подтверждение открывается поверх выбора, не сбрасывая выбранную позицию.
+  const closeOutside = e => {
+    if (!e.target.closest('#line-warning') && !panel.contains(e.target)) panel.hidePopover();
+  };
+  const escape = e => {
+    if (e.key === 'Escape' && !document.querySelector('#line-warning[open]')) {
+      panel.hidePopover();
+      button.focus();
+    }
+  };
+  document.addEventListener('pointerdown', closeOutside);
+  document.addEventListener('keydown', escape);
+  const beforeSwap = () => panel.hidePopover();
+  panel.ontoggle = e => {
+    if (e.newState === 'closed') {
+      clearTimeout(timer);
+      controller?.abort();
+      button.setAttribute('aria-expanded','false');
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', escape);
+      document.removeEventListener('htmx:beforeSwap', beforeSwap);
+      panel.remove();
+    }
+  };
+  document.body.append(panel);
+  panel.showPopover();
+  document.addEventListener('htmx:beforeSwap', beforeSwap, {once:true});
+  button.setAttribute('aria-expanded','true');
+  place();
+  input.value = query.slice(0,200);
+  input.focus();
+  input.select();
+  search();
+});

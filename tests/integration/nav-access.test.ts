@@ -5,21 +5,6 @@ import { encodeSession } from '../../src/session.ts';
 import { ROLES as ROLE_SPECS } from '../../src/domain/roles.ts';
 import { NAV } from '../../src/views/nav.ts';
 
-// ДОСТУП К ВКЛАДКАМ: ЧТО ЗАЯВЛЕНО И ЧТО ПРОИСХОДИТ.
-//
-// ДВЕ ЧАСТИ, И ОБЕ НУЖНЫ.
-//
-// «ЗАЯВЛЕНО» — список разделов в разметке: у кого есть пометка `data-role-only`, тот
-// ограничен. Это НАМЕРЕНИЕ.
-//
-// «ПРОИСХОДИТ» — каждая роль ЗАПРАШИВАЕТ каждую вкладку, и записывается код ответа. Это
-// ДЕЙСТВИТЕЛЬНОСТЬ. Расхождение и есть дефект: заявленное право не работает или, что хуже,
-// работает без заявления.
-//
-// ПОЧЕМУ ЗАПРОСОМ, А НЕ ЧТЕНИЕМ ОХРАН. Читая код, я повторяю ту же ошибку, что и в нём:
-// вижу проверку там, где её нет, и не вижу там, где она спрятана. Запрос отвечает
-// независимо от того, как это устроено внутри.
-
 const LOGIN: Record<string, string> = {
   admin: '11111111-aaaa-1111-1111-111111111101',
   manager: '11111111-aaaa-1111-1111-111111111102',
@@ -42,28 +27,52 @@ async function openFor(role: string, url: string): Promise<number> {
 
 await seedRefs();
 
+const expected: Record<string,string[]> = {
+  admin: ['dashboard','lines','client-import','supply','documents','mechanic-services','fleet','stock','unidentified','invoices','processes'],
+  manager: ['lines','client-import','supply','documents','fleet','stock','unidentified','invoices','processes'],
+  storekeeper: ['lines','documents','stock','unidentified','processes'],
+  mechanic: ['lines','documents','mechanic-services','processes'],
+  municipality: ['lines','client-import'],
+};
+const docs: Record<string,string[]> = {
+  admin: ['returns','shipments','supplier-orders','work-orders','picking'],
+  manager: ['returns','shipments','supplier-orders','work-orders','picking'],
+  storekeeper: ['returns','shipments','picking'],
+  mechanic: ['work-orders'],
+  municipality: [],
+};
+
+for (const role of ROLES) {
+  test(role + ' — меню, прямые ссылки и вкладки документов', async () => {
+    const headers = { accept:'text/html', cookie:'arm_session='+encodeSession({userId:LOGIN[role]!,role}) };
+    const allowed = expected[role]!;
+    for (const tab of NAV) {
+      const url = tab.key === 'documents' && role === 'mechanic' ? '/documents/work-orders' : tab.href;
+      const response = await app.request(url,{ headers });
+      expect(response.status, role+' '+url).toBe(allowed.includes(tab.key) ? 200 : 403);
+      if (response.status !== 200) continue;
+      const html = await response.text();
+      const items: string[] = NAV.filter(item => html.includes('data-testid="'+item.testId+'"')).map(item => item.key);
+      expect(items, role+' '+url).toEqual(allowed);
+      if (allowed.includes('documents')) expect(html).toContain('href="/documents/'+docs[role]![0]+'" data-testid="nav-documents"');
+      if (tab.key === 'documents') {
+        for (const kind of docs.admin!) expect(html.includes('data-testid="tab-'+kind+'"')).toBe(docs[role]!.includes(kind));
+      }
+    }
+    for (const kind of docs.admin!) {
+      const path = '/documents/'+kind;
+      const allowedKind = docs[role]!.includes(kind);
+      expect(await openFor(role,path),role+' '+path).toBe(allowedKind ? 200 : 403);
+      if (!allowedKind) expect(await openFor(role,path+'/123/print')).toBe(403);
+    }
+  },30000);
+}
+
+
+
 describe('вкладки: заявлено в разметке', () => {
-  test('в панели девять разделов', () => {
-    expect(NAV.length, 'разделов не девять').toBe(9);
-  });
-
-  test('ОГРАНИЧЕН ОДИН — «Сводка», и только администратору', () => {
-    // Это НАМЕРЕНИЕ, и оно должно быть видно списком, а не флагом: по списку понятно, кому
-    // пункт положен.
-    const limited = NAV.filter((n) => n.roles);
-    expect(limited.length, 'ограниченных разделов не один').toBe(1);
-    expect(limited[0]!.key).toBe('dashboard');
-    expect([...limited[0]!.roles!]).toEqual(['admin']);
-  });
-
-  test('остальные восемь открыты всем — и это открытый вопрос, а не решение', () => {
-    // Правила доступа к ЭКРАНАМ в эталоне нет вовсе: там про права на колонки. Поэтому
-    // список описывает то, что есть. Тест держит факт на виду: если кто-то ограничит
-    // раздел, это заметят.
-    const open = NAV.filter((n) => !n.roles).map((n) => n.key);
-    expect(open.length, 'открытых разделов не восемь').toBe(8);
-    expect(open).toContain('lines');
-    expect(open).toContain('stock');
+  test('в панели 11 разделов', () => {
+    expect(NAV).toHaveLength(11);
   });
 
   test('у каждого раздела есть адрес, подпись и идентификатор для проверки', () => {
@@ -83,16 +92,9 @@ describe('вкладки: что происходит на самом деле',
     }
   });
 
-  test('остальные восемь вкладок открыты ВСЕМ ролям — факт зафиксирован', async () => {
-    // Это не «правильно», это «так есть». Тест нужен, чтобы факт не разошёлся с матрицей
-    // `docs/access-matrix.md`: если раздел закроют, тест об этом скажет, и матрицу
-    // перегенерируют.
-    const tabs = NAV.filter((n) => !n.roles);
-    for (const tab of tabs) {
-      for (const role of ROLES) {
-        expect(await openFor(role, tab.href), `${role}: ${tab.title} не открылась`).toBe(200);
-      }
-    }
+  test('планирование открыто механику и администратору',async()=>{
+    for (const role of ROLES)
+      expect(await openFor(role,'/mechanic-services')).toBe(['admin','mechanic'].includes(role)?200:403);
   });
 
   test('БЕЗ ВХОДА вкладки ВЕДУТ НА ВХОД — дыра закрыта 20.11.2026', async () => {
@@ -121,31 +123,20 @@ describe('вкладки: что происходит на самом деле',
   });
 });
 
-describe('закрытые колонки: что есть в реестре на самом деле', () => {
-  test('в реестре НЕТ колонок себестоимости — прятать нечего', async () => {
-    // ЭТО НАЙДЕНО ПРОВЕРКОЙ, И ЭТО ВАЖНО ПОНИМАТЬ ПРАВИЛЬНО.
-    //
-    // Я считал, что колонки «Цена» и «Сумма» в реестре — это себестоимость, и закрывал их
-    // для кладовщика. Проверка показала: они показывают ЦЕНУ ПРОДАЖИ, а её ФТ v2 п. 5
-    // кладовщику не запрещает — там сказано «цены закупки и себестоимость». Колонок
-    // себестоимости в реестре нет вовсе, и закрывать в нём нечего.
-    //
-    // Закрытые поля живут в API: `costPrice`, `costSum`, `total`, `price`. Это проверяется
-    // отдельно — в `tests/unit/roles-reference.test.ts`.
-    const r = await app.request('/lines', {
-      headers: {
-        accept: 'text/html',
-        cookie: `arm_session=${encodeSession({
-          userId: LOGIN.storekeeper!, role: 'storekeeper' })}`,
-      },
-    });
-    const html = await r.text();
-    const head = /<thead>[\s\S]*?<\/thead>/.exec(html)?.[0] ?? '';
-
-    // ЦЕНА ПРОДАЖИ видна — так решено, и это записано как решение, а не как недосмотр.
-    expect(head, 'колонка «Цена» пропала').toContain('>Цена<');
-    // А СЕБЕСТОИМОСТИ в шапке нет ни у кого: колонки такой не существует.
-    expect(head, 'в реестре появилась колонка себестоимости').not.toContain('Себестоимость');
+describe('Права на значения колонок', () => {
+  test('Кладовщику и механику виден заголовок, но скрыта себестоимость', async () => {
+    for (const role of ['storekeeper','mechanic']) {
+      const r=await app.request('/lines?tasks=all&view=sales',{headers:{
+        accept:'text/html',cookie:'arm_session='+encodeSession({userId:LOGIN[role]!,role})}});
+      const html=await r.text();
+      expect(html).toContain('>Цена (себес.)<');
+      const prices=html.match(/<td[^>]*data-column-id="price"[^>]*>.*?<\/td>/g) ?? [];
+      for(const td of prices) {
+        expect(td).toContain('data-source-state="RESTRICTED_VALUE"');
+        expect(td).toContain('>закрыто<');
+        expect(td).not.toContain('data-value=');
+      }
+    }
   });
 
   test('ЦЕНА ПРОДАЖИ видна всем ролям — это решение, а не недосмотр', async () => {
@@ -160,7 +151,7 @@ describe('закрытые колонки: что есть в реестре н�
         },
       });
       const head = /<thead>[\s\S]*?<\/thead>/.exec(await r.text())?.[0] ?? '';
-      expect(head, `${role}: колонка «Цена» пропала`).toContain('>Цена<');
+      expect(head, `${role}: колонка «Цена» пропала`).toContain('>Цена продажи<');
     }
   });
 
@@ -181,7 +172,7 @@ describe('закрытые колонки: что есть в реестре н�
       const html = await r.text();
       const head = /<thead>[\s\S]*?<\/thead>/.exec(html)?.[0] ?? '';
       const body = /<tbody id="lines-body"[\s\S]*?<\/tbody>/.exec(html)?.[0] ?? '';
-      const headCols = (head.match(/<th[ >]/g) ?? []).length;
+      const headCols = (head.split('<tr>').at(-1)!.match(/<th[ >]/g) ?? []).length;
       const firstRow = /<tr class="line-row"[\s\S]*?<\/tr>/.exec(body)?.[0] ?? '';
       if (firstRow === '') continue;   // строк нет — сверять нечего
       const rowCols = (firstRow.match(/<td/g) ?? []).length;

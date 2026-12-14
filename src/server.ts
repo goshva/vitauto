@@ -1,3 +1,5 @@
+import { contextStorage } from 'hono/context-storage';
+import { sectionAllowed } from './domain/sections.ts';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { serveStatic } from 'hono/bun';
 import { join } from 'node:path';
@@ -32,6 +34,15 @@ app.use('*', requestId);
 // ВХОД ОБЯЗАТЕЛЕН: без сессии — на вход (страница) или 401 (данные). Исключения
 // перечислены в `session-guard.ts` и обоснованы там же.
 app.use('*', requireSession);
+app.use('*', contextStorage());
+app.use('*', async (c, next) => {
+  const path = c.req.path;
+  if (!sectionAllowed(roleOf(c), path)) {
+    const message = path.startsWith('/ui/supply/') ? 'Нет права на закупку (purchase.create).' : 'Раздел недоступен для вашей роли.';
+    return problemResponse(c, new Problem(403, 'forbidden', message));
+  }
+  return next();
+});
 // Межсайтовые формы: чужой сайт не должен отправлять запросы от имени вошедшего.
 app.use('*', csrfGuard);
 // Ограничение частоты входа — только на отправку формы входа.
@@ -139,6 +150,11 @@ if (import.meta.main) {
     hostname: '127.0.0.1',
     fetch(req, server) {
       const url = new URL(req.url);
+      // Дать поиску вернуть ошибку БД (statement_timeout 30 с) до закрытия сокета.
+      if (url.pathname === '/lines' || url.pathname.startsWith('/ui/lines/') ||
+          url.pathname === '/unidentified' || url.pathname.startsWith('/ui/unidentified/')) {
+        server.timeout(req, 35);
+      }
       if (url.pathname === '/ws') {
       const wsRole = wsRoleFromCookie(req.headers.get('cookie'));
       if (!wsRole) return new Response('ws: вход обязателен', { status: 401 });

@@ -42,8 +42,8 @@ function renderLineCatalog(panel, card, send) {
     button.disabled = true;
     results.replaceChildren();
     const q = input.value.trim();
-    if (!q) {
-      hint.textContent = 'Введите артикул или часть названия детали.';
+    if (q.length < 3) {
+      hint.textContent = 'Введите от трёх символов артикула или названия.';
       return;
     }
     hint.textContent = 'Поиск…';
