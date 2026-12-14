@@ -20,6 +20,7 @@ const stamp = () => ({
 export const car = pgTable(
   'car',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     code: text('code'),
     name: text('name').notNull(),
@@ -62,6 +63,7 @@ export const carAttribute = pgTable(
 );
 
 export const paymentForm = pgTable('payment_form', {
+  inactive: boolean('inactive').notNull().default(false),
   id: uuid('id').primaryKey().defaultRandom(),
   code: text('code'),
   name: text('name').notNull(),

@@ -97,7 +97,7 @@ unidentified.openapi(createRoute({
 
   const cell = await pool.query<{ id: string; code: string | null }>(
     `select id, code from storage_cell
-      where zone_id = $1 and not blocked and deleted_at is null order by code limit 1`,
+      where zone_id = $1 and not blocked and not inactive and deleted_at is null order by code limit 1`,
     [ZONE_UNIDENTIFIED],
   );
 
@@ -144,7 +144,7 @@ unidentified.openapi(createRoute({
   const { nomenclatureId, zoneId } = c.req.valid('json');
 
   const nom = await pool.query<{ name: string }>(
-    `select name from nomenclature where id = $1 and deleted_at is null`, [nomenclatureId],
+    `select name from nomenclature where id = $1 and deleted_at is null and not inactive`, [nomenclatureId],
   );
   if (nom.rowCount === 0) {
     return problemResponse(c, new Problem(400, 'bad_request',
@@ -171,7 +171,7 @@ unidentified.openapi(createRoute({
   let cell: string | null = null;
   if (zoneId) {
     const zc = await pool.query<{ id: string }>(
-      `select id from storage_cell where zone_id = $1 and not blocked and deleted_at is null
+      `select id from storage_cell where zone_id = $1 and not blocked and not inactive and deleted_at is null
         order by code limit 1`,
       [zoneId],
     );

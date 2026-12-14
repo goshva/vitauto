@@ -99,10 +99,10 @@ linesUiActions.post('/ui/lines/import', async (c) => {
   }
 
   const customer = await pool.query<{ id: string }>(
-    `select id from counterparty where is_customer and deleted_at is null order by code limit 1`,
+    `select id from counterparty where is_customer and not inactive and deleted_at is null order by code limit 1`,
   );
   const contract = await pool.query<{ id: string }>(
-    `select id from contract where deleted_at is null order by code limit 1`,
+    `select id from contract where not inactive and deleted_at is null order by code limit 1`,
   );
 
   const order = await pool.query<{ id: string }>(

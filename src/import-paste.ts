@@ -106,7 +106,7 @@ importPaste.post('/ui/lines/paste', async (c) => {
                            customer_id, author_id, process_id, process_step, contract_id)
          values ($1, 'sale', 'new', $2, current_date,
                  case when $8 then null else (select id from nomenclature
-                   where deleted_at is null and (article = $3 or name = $4) limit 1) end,
+                   where deleted_at is null and not inactive and (article = $3 or name = $4) limit 1) end,
                  null, $5, $6, $7, $9, $10, case when $8 then 'happy' end, case when $8 then 3 end, $11)
          returning id`,
         [orderId, row.quantity, row.article, row.name,

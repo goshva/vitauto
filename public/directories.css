@@ -11,6 +11,11 @@
 .dir-tools input { width:min(240px,65vw); }
 .dir-tools button, #directory-add button { white-space:nowrap; }
 .dir-scroll { overflow:auto; max-height:65vh; border:1px solid var(--line); border-radius:10px; }
+.dir-controls,.dir-controls footer { display:flex; align-items:center; gap:12px; }
+.dir-controls dialog { width:min(440px,92vw); white-space:normal; overflow-wrap:anywhere; padding:24px; }
+.dir-controls h2 { font-size:18px; }
+.dir-controls footer { justify-content:flex-end; }
+.dir-links + .ms-page { margin-top:16px; }
 .dir-scroll table { margin:0; border:0; overflow:visible; width:100%; }
 .dir-scroll :is(th,td) { white-space:nowrap; padding:8px 12px; }
 .dir-scroll td:first-child { font-weight:550; }

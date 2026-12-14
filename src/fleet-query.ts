@@ -26,7 +26,7 @@ export const LIST_SQL = `
       -- и список ТО оказывался пустым.
       select mileage_interval, day_interval
         from maintenance_rule r2
-       where r2.deleted_at is null
+       where r2.deleted_at is null and not r2.inactive
          and (r2.car_model_id = c.model_id or r2.car_model_id is null)
        order by (r2.car_model_id is not null) desc,
                 ((r2.mileage_interval is not null) or (r2.day_interval is not null)) desc,
@@ -64,7 +64,7 @@ export const REASON_TITLES: Record<string, string> = {
 
 /** Фильтры списка ТС. */
 export function whereOf(query: { departmentId?: string; status?: string }): { sql: string; params: unknown[] } {
-  const parts: string[] = [];
+  const parts: string[] = ['not c.inactive'];
   const params: unknown[] = [];
   if (query.departmentId) { params.push(query.departmentId); parts.push(`c.department_id = $${params.length}`); }
   if (query.status) { params.push(query.status); parts.push(`c.status = $${params.length}`); }

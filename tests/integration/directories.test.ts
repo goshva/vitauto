@@ -23,29 +23,55 @@ test('Справочники доступны по ролям и не перес
 test('Записи всех справочников, привязка договора и поиск клиента',async()=>{
   await seedRefs();
   const ids: Record<string,string> = {};
-  const name = 'Заказчик '+crypto.randomUUID().slice(0,8);
-  const fields: Record<string,Record<string,string>> = {
-    employees:{full_name:'Иван Иванов',role:'manager'},
-    fleet:{plate:'А001АА77',mileage:'44',year:'2021'},nomenclature:{kind:'good',article:'TEST'},
-    contracts:{contract_no:'КП-1',contract_date:'2026-12-01'},maintenance:{day_interval:'100'},
-  };
-  for (const d of [...catalogs].sort((a,b)=>Number(a.fields.some(f=>f.ref&&f.required))-Number(b.fields.some(f=>f.ref&&f.required)))) {
-    const role=d.admin?'admin':'manager';
-    const values:Record<string,string> = {name,code:crypto.randomUUID().slice(0,8),...fields[d.key]};
-    for (const f of d.fields) if (f.ref && f.required) values[f.key]=ids[f.ref]!;
-    const created=await add(d.key,values,role);
-    expect(created.status,d.key).toBe(303);
-    const url = created.headers.get('location')!;
-    ids[d.key]=new URL(url,'http://localhost').searchParams.get('added')!;
-    const result=await request(url,{},role);
-    expect(result.status,d.key).toBe(200);
-    expect(await result.text(),d.key).toContain('Запись добавлена');
+  try {
+    const name = 'Заказчик '+crypto.randomUUID().slice(0,8);
+    const fields: Record<string,Record<string,string>> = {
+      employees:{full_name:'Иван Иванов',role:'manager'},
+      fleet:{plate:'А001АА77',mileage:'44',year:'2021'},nomenclature:{kind:'good',article:'TEST'},
+      contracts:{contract_no:'КП-1',contract_date:'2026-12-01'},maintenance:{day_interval:'100'},
+    };
+    for (const d of [...catalogs].sort((a,b)=>Number(a.fields.some(f=>f.ref&&f.required))-Number(b.fields.some(f=>f.ref&&f.required)))) {
+      const role=d.admin?'admin':'manager';
+      const values:Record<string,string> = {name,code:crypto.randomUUID().slice(0,8),...fields[d.key]};
+      for (const f of d.fields) if (f.ref && f.required) values[f.key]=ids[f.ref]!;
+      const created=await add(d.key,values,role);
+      expect(created.status,d.key).toBe(303);
+      const url = created.headers.get('location')!;
+      ids[d.key]=new URL(url,'http://localhost').searchParams.get('added')!;
+      const result=await request(url,{},role);
+      expect(result.status,d.key).toBe(200);
+      expect(await result.text(),d.key).toContain('Запись добавлена');
+    }
+    const found=await get('customers&q='+encodeURIComponent(name.toUpperCase()),'manager');
+    expect(await found.text()).toContain(name);
+    const order=await request('/ui/lines/paste-form',{},'manager');
+    const html=await order.text();
+    expect(html).toContain(ids.customers!);
+    expect(html).toContain(ids.contracts!);
+    expect((await pool.query('select * from audit_log where entity_id=$1',[ids.customers])).rowCount).toBe(1);
+    for (const d of catalogs) {
+      const id=ids[d.key]!;
+      const kind=d.key+'&edit='+id;
+      const field=d.fields[0]!.key;
+      const value=crypto.randomUUID().slice(0,8);
+      expect((await get(kind)).status,d.key).toBe(200);
+      expect((await add(kind,{version:'1',[field]:value},'manager')).status,d.key).toBe(403);
+      expect((await add(kind,{version:'1',[field]:value,...(d.key==='fleet'?{plate:'Б222ББ77'}:{})})).status,d.key).toBe(303);
+      expect((await add(kind,{version:'1',enabled:'false'})).status,d.key).toBe(409);
+      expect((await add(kind,{version:'2',enabled:'false'})).status,d.key).toBe(303);
+      if (!d.admin) expect(await (await get(d.key+'&q='+value,'manager')).text()).toContain('По вашему запросу ничего не найдено');
+      expect((await add(kind,{version:'3',enabled:'true'})).status,d.key).toBe(303);
+      const logs=await pool.query("select details from audit_log where entity_id=$1 and action='update'",[id]);
+      expect(logs.rowCount,d.key).toBe(3);
+      expect(logs.rows.some(l=>l.details.after[field]===value)).toBe(true);
+      if (d.key==='fleet') expect(logs.rows[0].details.after.plate).toBe('Б222ББ77');
+    }
+  } finally {
+    // Отдельные тесты рассчитывают число машин и выбирают первую норму ТО.
+    for (const key of Object.keys(ids).reverse()) {
+      const table=catalogs.find(d=>d.key===key)!.table;
+      if (key==='fleet') await pool.query('delete from car_attribute where car_id=$1',[ids[key]]);
+      await pool.query('delete from '+table+' where id=$1',[ids[key]]);
+    }
   }
-  const found=await get('customers&q='+encodeURIComponent(name.toUpperCase()),'manager');
-  expect(await found.text()).toContain(name);
-  const order=await request('/ui/lines/paste-form',{},'manager');
-  const html=await order.text();
-  expect(html).toContain(ids.customers!);
-  expect(html).toContain(ids.contracts!);
-  expect((await pool.query('select * from audit_log where entity_id=$1',[ids.customers])).rowCount).toBe(1);
 },60000);

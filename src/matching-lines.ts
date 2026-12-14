@@ -32,7 +32,7 @@ export async function matchesForUnidentified(
   lines: { id: string; factName: string | null; factArticle: string | null }[],
 ): Promise<LineMatches[]> {
   if (!lines.length) return [];
-  const result = await pool.query<{ name: string }>('select name from brand where deleted_at is null');
+  const result = await pool.query<{ name: string }>('select name from brand where deleted_at is null and not inactive');
   const brands = result.rows.map(row => row.name);
   // Точные названия из прайса получаем одним запросом по обычному индексу.
   // При совпадении оценка и так максимальна, все одноимённые артикулы остаются на выбор.
@@ -41,7 +41,7 @@ export async function matchesForUnidentified(
   const exact = new Map<string, Part[]>();
   if (names.length) {
     const { rows } = await pool.query<Part>(
-      'select id, name, article from nomenclature where deleted_at is null and name = any($1::text[]) order by id',
+      'select id, name, article from nomenclature where deleted_at is null and not inactive and name = any($1::text[]) order by id',
       [names]);
     for (const part of rows) {
       const group = exact.get(part.name) ?? [];

@@ -34,7 +34,7 @@ linesUiWarehouse.post('/ui/lines/zone', async (c) => {
   const zoneId = String(form.zoneId ?? '');
 
   const zone = await pool.query<{ code: string; name: string }>(
-    `select code, name from warehouse_zone where id = $1 and deleted_at is null`, [zoneId],
+    `select code, name from warehouse_zone where id = $1 and deleted_at is null and not inactive`, [zoneId],
   );
   if (zone.rowCount === 0) {
     return c.html(
@@ -48,7 +48,7 @@ linesUiWarehouse.post('/ui/lines/zone', async (c) => {
   // Ячейка подбирается сервером: первая свободная в целевой зоне. Оператор
   // выбирает ПОМЕЩЕНИЕ, а не ячейку — ячейка это уже деталь раскладки.
   const free = await pool.query<{ id: string }>(
-    `select id from storage_cell where zone_id = $1 and not blocked and deleted_at is null
+    `select id from storage_cell where zone_id = $1 and not blocked and not inactive and deleted_at is null
       order by code limit 1`,
     [zoneId],
   );
@@ -71,7 +71,7 @@ linesUiWarehouse.post('/ui/lines/cell', async (c) => {
   const cellId = String(form.cellId ?? '');
 
   const cell = await pool.query<{ code: string; blocked: boolean }>(
-    `select code, blocked from storage_cell where id = $1 and deleted_at is null`,
+    `select code, blocked from storage_cell where id = $1 and deleted_at is null and not inactive`,
     [cellId],
   );
 

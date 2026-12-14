@@ -42,7 +42,7 @@ zones.openapi(createRoute({
 }), async (c) => {
   const { predefined } = c.req.valid('query');
   const params: unknown[] = [];
-  let where = 'where z.deleted_at is null';
+  let where = 'where z.deleted_at is null and not z.inactive';
   if (predefined) { params.push(predefined === 'true'); where += ` and z.predefined = $${params.length}`; }
 
   const r = await pool.query<{
@@ -56,7 +56,7 @@ zones.openapi(createRoute({
                      order by c.code) filter (where c.id is not null), '[]') as cells,
             (select count(*) from line l where l.zone_id = z.id and not l.deleted) as lines
        from warehouse_zone z
-       left join storage_cell c on c.zone_id = z.id and c.deleted_at is null
+       left join storage_cell c on c.zone_id = z.id and c.deleted_at is null and not c.inactive
        ${where}
       group by z.id order by z.sort`,
     params,
@@ -95,7 +95,7 @@ zones.openapi(createRoute({
   const { zoneId, cellId } = c.req.valid('json');
 
   const zone = await pool.query<{ code: string | null; name: string }>(
-    `select code, name from warehouse_zone where id = $1 and deleted_at is null`, [zoneId],
+    `select code, name from warehouse_zone where id = $1 and deleted_at is null and not inactive`, [zoneId],
   );
   if (zone.rowCount === 0) {
     return problemResponse(c, new Problem(400, 'bad_request', `Зона ${zoneId} не найдена`, 'zoneId'));
@@ -107,7 +107,7 @@ zones.openapi(createRoute({
   if (cell) {
     const check = await pool.query<{ blocked: boolean; code: string | null }>(
       `select blocked, code from storage_cell
-        where id = $1 and zone_id = $2 and deleted_at is null`,
+        where id = $1 and zone_id = $2 and not inactive and deleted_at is null`,
       [cell, zoneId],
     );
     if (check.rowCount === 0) {
@@ -121,7 +121,7 @@ zones.openapi(createRoute({
   } else {
     const free = await pool.query<{ id: string }>(
       `select id from storage_cell
-        where zone_id = $1 and not blocked and deleted_at is null
+        where zone_id = $1 and not blocked and not inactive and deleted_at is null
         order by code limit 1`,
       [zoneId],
     );

@@ -36,7 +36,8 @@ export async function planForLine(id:string,actor:string) {
 const denied=(c:Context)=>problemResponse(c,new Problem(403,'forbidden','Действие недоступно для вашей роли.'));
 const money=',customer_price,hourly_rate,round(norm_hours*hourly_rate,2) as cost';
 
-services.get(path,async c=>{
+services.get(path,showServices);
+export async function showServices(c:Context) {
   const role=roleOf(c),actor=userIdOf(c),admin=role==='admin';
   if (!actor || (!admin && role!=='mechanic')) return denied(c);
   c.header('Cache-Control','private, no-store');
@@ -61,7 +62,7 @@ services.get(path,async c=>{
     order by l.updated_at desc,l.id limit 61`,[line??null,q.toLowerCase()])).rows;
   return c.html(servicePage({admin,parts,pending:pending.rows,q,line,catalog:catalog.rows,plans:plans.rows,
     today:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date())}));
-});
+}
 
 services.post(path,async c=>{
   const actor=userIdOf(c),role=roleOf(c);
@@ -73,6 +74,8 @@ services.post(path,async c=>{
   try {
     await db.query('begin');
     if (a.action==='save') {
+      const before=a.id?(await db.query(`select name,norm_hours,customer_price,hourly_rate,active from service_kind
+        where id=$1 and kind='repair-labor' for update`,[a.id])).rows[0]:null;
       const args=[a.name,a.hours,a.price,a.rate,a.active];
       const result=a.id ? await db.query(`update service_kind set name=$1,norm_hours=$2,customer_price=$3,
         hourly_rate=$4,active=$5,version=version+1,updated_at=now()
@@ -81,7 +84,8 @@ services.post(path,async c=>{
           values($1,$2,$3,$4,$5,'repair-labor') returning id`,args);
       if (!result.rowCount) throw new Problem(409,'changed','Услуга изменилась. Обновите список.');
       await record(c,{entity:'service_kind',entityId:result.rows[0].id,action:a.id?'update':'create',
-        newValue:a.name,details:{active:a.active,hours:a.hours}},db,{strict:true});
+        oldValue:before?.name,newValue:a.name,details:{directory:'mechanic-services',before,
+          after:{name:a.name,norm_hours:a.hours,customer_price:a.price,hourly_rate:a.rate,active:a.active}}},db,{strict:true});
     } else if (a.action==='plan') {
       const found=await db.query('select l.id '+eligible+' and l.id=$1 for update of l',[a.line]);
       if (!found.rowCount) throw new Problem(409,'unavailable','Деталь ещё не поступила или уже выбыла.');

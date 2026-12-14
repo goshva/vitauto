@@ -9,7 +9,6 @@ export const NAV = ([
   { key: 'supply', href: '/supply', title: 'Снабжение', icon: 'supply', testId: 'nav-supply' },
   { key: 'documents', href: '/documents/returns', title: 'Документы', icon: 'documents',
     testId: 'nav-documents' },
-  { key: 'mechanic-services', href: '/mechanic-services', title: 'Услуги механика', icon: 'documents', testId: 'nav-mechanic-services' },
   { key: 'directories', href: '/directories', title: 'Справочники', icon: 'directories', testId: 'nav-directories' },
   { key: 'stock', href: '/stock', title: 'Склад', icon: 'stock', testId: 'nav-stock' },
   { key: 'unidentified', href: '/unidentified', title: 'Неопознанные', icon: 'unidentified',

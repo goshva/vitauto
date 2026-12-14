@@ -34,7 +34,7 @@ operations.openapi(cellRoute, async (c) => {
   const { cellId } = c.req.valid('json');
 
   const cell = await pool.query<{ code: string; blocked: boolean }>(
-    `select code, blocked from storage_cell where id = $1 and deleted_at is null`,
+    `select code, blocked from storage_cell where id = $1 and deleted_at is null and not inactive`,
     [cellId],
   );
   if (cell.rowCount === 0) return problemResponse(c, CELL_MISSING);

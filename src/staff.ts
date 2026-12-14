@@ -61,7 +61,7 @@ staff.openapi(createRoute({
             e.position, e.phone, e.email, e.can_sign
        from employee e
        left join department d on d.id = e.department_id and d.deleted_at is null
-      where e.deleted_at is null
+      where e.deleted_at is null and not e.inactive
         ${parts.length ? `and ${parts.join(' and ')}` : ''}
       order by e.full_name`,
     params,

@@ -22,6 +22,7 @@ const stamp = () => ({
 export const department = pgTable(
   'department',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     code: text('code'),
     name: text('name').notNull(),
@@ -41,6 +42,7 @@ export const department = pgTable(
 export const employee = pgTable(
   'employee',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     fullName: text('full_name').notNull(),
     /** Роль сотрудника: admin | municipality | manager | mechanic | storekeeper. */
@@ -67,6 +69,7 @@ export const employee = pgTable(
 export const maintenanceRule = pgTable(
   'maintenance_rule',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     code: text('code'),
     name: text('name').notNull(),

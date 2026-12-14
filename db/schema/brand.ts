@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Бренды номенклатуры (ФТ v2 п. 19). В legacy — `ref.brand` (миграция 0013:
 // «Бренды номенклатуры (ТЗ 2.2)», с полем «Страна»).
@@ -21,6 +21,7 @@ const stamp = () => ({
 export const brand = pgTable(
   'brand',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     code: text('code'),
     name: text('name').notNull(),

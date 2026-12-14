@@ -135,7 +135,7 @@ workOrders.openapi(createRoute({
 }), async (c) => {
   const { carId, counterpartyId, serviceTypeId, comment } = c.req.valid('json');
 
-  const car = await pool.query(`select 1 from car where id = $1 and deleted_at is null`, [carId]);
+  const car = await pool.query(`select 1 from car where id = $1 and deleted_at is null and not inactive`, [carId]);
   if (car.rowCount === 0) {
     return problemResponse(c, new Problem(400, 'bad_request',
       `Автомобиль ${carId} не найден в справочнике`, 'carId'));

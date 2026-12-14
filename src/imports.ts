@@ -65,7 +65,7 @@ imports.openapi(route, async (c) => {
 
   const body = c.req.valid('json');
 
-  const customer = await pool.query(`select 1 from counterparty where id = $1 and deleted_at is null`, [body.customerId]);
+  const customer = await pool.query(`select 1 from counterparty where id = $1 and deleted_at is null and not inactive`, [body.customerId]);
   if (customer.rowCount === 0) {
     return problemResponse(c, new Problem(400, 'bad_request',
       `Заказчик ${body.customerId} не найден в справочнике`, 'customerId'));

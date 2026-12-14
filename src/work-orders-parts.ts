@@ -56,7 +56,7 @@ workOrdersParts.openapi(createRoute({
   }
 
   const nom = await pool.query<{ name: string }>(
-    `select name from nomenclature where id = $1 and deleted_at is null`, [body.nomenclatureId],
+    `select name from nomenclature where id = $1 and deleted_at is null and not inactive`, [body.nomenclatureId],
   );
   if (nom.rowCount === 0) {
     return problemResponse(c, new Problem(400, 'bad_request',

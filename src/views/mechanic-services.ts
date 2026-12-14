@@ -1,3 +1,4 @@
+import { directoryLinks } from './directories.ts';
 import { esc, layout } from './html.ts';
 
 type Service={id:string;name:string;norm_hours:string;version:number;active:boolean;customer_price:string;hourly_rate:string;cost:string};
@@ -72,8 +73,8 @@ export function servicePage(page:Page) {
   const rows=plans.map(p=>`<tr><td>${esc(p.day)}</td><td>${esc(p.part)}</td><td>${esc(p.service_name)}</td>
     <td>${hours(p.norm_hours)}</td>${admin?`<td>${esc(p.full_name)}</td><td>${money(p.cost)}</td><td>${money(p.customer_price)}</td>`
     :`<td><button data-cancel="${p.id}">Снять с плана</button></td>`}</tr>`).join('');
-  return layout({title:'Услуги механика',testId:'mechanic-services',active:'mechanic-services',role:admin?'admin':'mechanic',
-    body:`<div class="ms-page">${admin?editor(page.catalog)+queue(page):queue(page)+planner(page)}
+  return layout({title:'Услуги механика',testId:'mechanic-services',active:'directories',role:admin?'admin':'mechanic',
+    body:`${directoryLinks(admin)}<div class="ms-page">${admin?editor(page.catalog)+queue(page):queue(page)+planner(page)}
       <section><h2>${admin?'План работ':'Мои работы'} · ${plans.length}</h2>
         ${rows?`<div class="ms-table"><table><thead><tr><th>Дата</th><th>Заказ и деталь</th><th>Услуга</th><th>Нормо-часы</th>
           ${admin?'<th>Механик</th><th>Себестоимость</th><th>Цена для заказчика</th>':'<th></th>'}</tr></thead>

@@ -123,7 +123,8 @@ function addRef(spec: RefSpec): void {
     const p = (col: string): string => (spec.alias ? `${spec.alias}.${col}` : col);
     let where = `where ${p('deleted_at')} is null`;
 
-    if (spec.table==='service_kind') where += " and kind='general'";
+    if (spec.table==='service_kind') where += " and kind='general' and active";
+    else where += ` and not ${p('inactive')}`;
     if (query.q && spec.search.length > 0) {
       params.push(likeArg(query.q.toLowerCase()));
       const n = params.length;

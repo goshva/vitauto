@@ -32,14 +32,14 @@ const date = (key:string,label:string):Field => ({key,label,type:'date'});
 
 export const catalogs: Directory[] = [
   {key:'customers',title:'Заказчики',singular:'заказчика',table:'counterparty',
-    filter:'is_customer and not inactive',fixed:{is_customer:true},fields:details},
+    filter:'is_customer',fixed:{is_customer:true},fields:details},
   {key:'contracts',title:'Договоры заказчиков',singular:'договор',table:'contract',
-    filter:"(kind='customer' or kind is null) and not inactive",fixed:{kind:'customer'},
+    filter:"(kind='customer' or kind is null)",fixed:{kind:'customer'},
     fields:[name,ref('counterparty_id','Заказчик','customers',true),text('contract_no','Номер договора'),date('contract_date','Дата договора'),org,code]},
   {key:'suppliers',title:'Поставщики',singular:'поставщика',table:'counterparty',
-    filter:'is_supplier and not inactive',fixed:{is_supplier:true},fields:details},
+    filter:'is_supplier',fixed:{is_supplier:true},fields:details},
   {key:'supplier-contracts',title:'Договоры поставщиков',singular:'договор',table:'contract',
-    filter:"kind='supplier' and not inactive",fixed:{kind:'supplier'},
+    filter:"kind='supplier'",fixed:{kind:'supplier'},
     fields:[name,ref('counterparty_id','Поставщик','suppliers',true),text('contract_no','Номер договора'),date('contract_date','Дата договора'),org,code]},
   {key:'fleet',title:'Автопарк',singular:'автомобиль',table:'car',
     fields:[name,{key:'plate',label:'Госномер',type:'plate'},text('vin','VIN'),integer('year','Год выпуска'),
@@ -52,9 +52,9 @@ export const catalogs: Directory[] = [
     fields:[name,full,text('intl_code','Международный код'),code]},
   {key:'brands',title:'Бренды',singular:'бренд',table:'brand',fields:[name,text('country','Страна'),code]},
   {key:'payments',title:'Формы оплаты',singular:'форму оплаты',table:'payment_form',fields:[name,code]},
-  {key:'services',title:'Виды услуг',singular:'вид услуги',table:'service_kind',filter:"kind='general' and active",
+  {key:'services',title:'Виды услуг',singular:'вид услуги',table:'service_kind',filter:"kind='general'",
     fixed:{kind:'general'},fields:[name,code]},
-  {key:'batches',title:'Партии',singular:'партию',table:'batch',filter:'not inactive',
+  {key:'batches',title:'Партии',singular:'партию',table:'batch',
     fields:[name,text('batch_no','Номер партии'),ref('supplier_id','Поставщик','suppliers'),date('expires_at','Годен до'),code]},
   {key:'warehouses',title:'Склады',singular:'склад',table:'warehouse',admin:true,fields:[name,org,code]},
   {key:'zones',title:'Складские зоны',singular:'зону',table:'warehouse_zone',admin:true,
@@ -74,4 +74,6 @@ export const catalogs: Directory[] = [
 ];
 
 export const byKey = (key: string) => catalogs.find(d => d.key === key);
-export const condition = (d:Directory) => 'deleted_at is null' + (d.filter ? ' and '+d.filter : '');
+export const activity = (d:Directory) => d.table==='service_kind' ? 'active' : 'not inactive';
+export const condition = (d:Directory,all=false) => 'deleted_at is null' + (d.filter ? ' and '+d.filter : '')
+  + (all ? '' : ' and '+activity(d));

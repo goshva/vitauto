@@ -28,10 +28,10 @@ async function openFor(role: string, url: string): Promise<number> {
 await seedRefs();
 
 const expected: Record<string,string[]> = {
-  admin: ['dashboard','lines','client-import','supply','documents','mechanic-services','directories','stock','unidentified','invoices','processes'],
+  admin: ['dashboard','lines','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
   manager: ['lines','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
   storekeeper: ['lines','documents','stock','unidentified','processes'],
-  mechanic: ['lines','documents','mechanic-services','processes'],
+  mechanic: ['lines','documents','directories','processes'],
   municipality: ['lines','client-import'],
 };
 const docs: Record<string,string[]> = {
@@ -71,8 +71,8 @@ for (const role of ROLES) {
 
 
 describe('вкладки: заявлено в разметке', () => {
-  test('в панели 11 разделов', () => {
-    expect(NAV).toHaveLength(11);
+  test('в панели 10 разделов', () => {
+    expect(NAV).toHaveLength(10);
   });
 
   test('у каждого раздела есть адрес, подпись и идентификатор для проверки', () => {

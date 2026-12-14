@@ -97,7 +97,7 @@ purchase.openapi(createRoute({
             coalesce((select sum(sb.on_hand) from stock_balance sb
                        where sb.nomenclature_id = n.id), 0)::text as on_hand
        from nomenclature n
-      where n.deleted_at is null and n.id <> $1
+      where n.deleted_at is null and not n.inactive and n.id <> $1
         and (n.analog_id = $1
              or n.id = (select analog_id from nomenclature where id = $1))
       order by n.name
@@ -158,7 +158,7 @@ purchase.openapi(createRoute({
             (select count(*) from line l
               where l.supplier_id = cp.id and not l.deleted)::text as purchases
        from counterparty cp
-      where cp.deleted_at is null and cp.is_supplier
+      where cp.deleted_at is null and cp.is_supplier and not cp.inactive
       order by cp.name`,
   );
   return c.json({

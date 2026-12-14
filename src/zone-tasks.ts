@@ -67,7 +67,7 @@ export async function createTransfer(db:PoolClient,id:string,route:string,step:n
   if (source.zone===zone) return;
   const {rows:[target]}=await db.query(`select c.id,c.zone_id,c.code,z.name from storage_cell c
     join warehouse_zone z on z.id=c.zone_id where z.code=$1 and c.warehouse_id=$2
-      and not c.blocked and c.deleted_at is null and z.deleted_at is null order by c.code,c.id limit 1`,
+      and not c.inactive and not z.inactive and not c.blocked and c.deleted_at is null and z.deleted_at is null order by c.code,c.id limit 1`,
     [zone,source.warehouse_id]);
   if (!target) throw new Problem(409,'missing_cell','Нет доступной ячейки в зоне '+zone+'.');
   const {rows:[task]}=await db.query(`insert into zone_task

@@ -45,7 +45,7 @@ const cellsRoute = createRoute({
 refCells.openapi(cellsRoute, async (c) => {
   const { warehouseId, zoneId } = c.req.valid('query');
   const params: unknown[] = [];
-  let where = 'where sc.deleted_at is null';
+  let where = 'where sc.deleted_at is null and not sc.inactive and z.inactive is not true and w.inactive is not true';
 
   if (warehouseId) { params.push(warehouseId); where += ` and sc.warehouse_id = $${params.length}`; }
   if (zoneId) { params.push(zoneId); where += ` and sc.zone_id = $${params.length}`; }
@@ -110,7 +110,7 @@ refCells.openapi(optionsRoute, async (c) => {
   const label = spec.table === 'storage_cell' ? 'code' : `coalesce(code, '') || ' · ' || name`;
   const r = await pool.query(
     `select id as value, ${label} as label from ${spec.table}
-      where deleted_at is null order by label limit 500`,
+      where deleted_at is null and not inactive order by label limit 500`,
   );
   return c.json({ kind, items: r.rows as never[] }, 200);
 });

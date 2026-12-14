@@ -20,7 +20,7 @@ export const sectionRoles = {
   supply: rolesFor('purchase.create'),
   documents: Object.keys(ROLES).filter(role => Object.values(documentRoles).some(rs => rs.includes(role))),
   'mechanic-services': rolesFor('work.execute'),
-  directories: rolesFor('fleet.edit'),
+  directories: rolesFor('fleet.edit','work.execute'),
   fleet: rolesFor('fleet.edit'),
   stock: warehouse,
   unidentified: warehouse,

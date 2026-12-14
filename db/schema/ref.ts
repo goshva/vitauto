@@ -21,6 +21,7 @@ const stamp = () => ({
 export const nomenclature = pgTable(
   'nomenclature',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     code: text('code'),
     name: text('name').notNull(),
@@ -87,6 +88,7 @@ import { brand } from './brand.ts';
  */
 
 export const unit = pgTable('unit', {
+  inactive: boolean('inactive').notNull().default(false),
   id: uuid('id').primaryKey().defaultRandom(),
   code: text('code'),
   name: text('name').notNull(),
@@ -134,6 +136,7 @@ export const contract = pgTable(
 );
 
 export const organization = pgTable('organization', {
+  inactive: boolean('inactive').notNull().default(false),
   id: uuid('id').primaryKey().defaultRandom(),
   code: text('code'),
   name: text('name').notNull(),

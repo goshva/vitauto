@@ -60,7 +60,7 @@ export async function receiveLine(c:Context) {
       throw new Problem(409,'duplicate_receipt','По строке уже есть приход. Сверьте складские движения.');
     const {rows:[cell]}=await db.query(`select c.id,c.zone_id,c.warehouse_id from storage_cell c
       join warehouse_zone z on z.id=c.zone_id join warehouse w on w.id=c.warehouse_id
-      where z.code='REC' and not c.blocked and c.deleted_at is null and z.deleted_at is null and w.deleted_at is null
+      where z.code='REC' and not c.inactive and not w.inactive and not z.inactive and not c.blocked and c.deleted_at is null and z.deleted_at is null and w.deleted_at is null
         and ($1::uuid is null or c.warehouse_id=$1)
       order by (c.id=$2) desc,c.warehouse_id,c.code,c.id limit 1 for share of c,z,w`,[l.warehouse_id,l.cell_id]);
     if (!cell) throw new Problem(409,'missing_cell','На складе нет доступной ячейки приёмки.');

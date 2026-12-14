@@ -130,7 +130,7 @@ supplierOrders.openapi(createRoute({
         throw new Problem(409,'version_conflict','Строка изменилась. Откройте карточку заново.');
       const valid = await client.query(`select 1 from counterparty cp,nomenclature n
         where cp.id=$1 and cp.is_supplier and not cp.inactive and cp.deleted_at is null
-          and n.id=$2 and n.deleted_at is null for share of cp,n`,[supplierId,row.nomenclature_id]);
+          and n.id=$2 and not n.inactive and n.deleted_at is null for share of cp,n`,[supplierId,row.nomenclature_id]);
       if (!valid.rowCount) throw new Problem(409,'invalid_purchase','Проверьте поставщика и номенклатуру.');
     }
     if (offerId) {

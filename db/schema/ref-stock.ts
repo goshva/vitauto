@@ -10,6 +10,7 @@ const stamp = () => ({
 });
 
 export const warehouse = pgTable('warehouse', {
+  inactive: boolean('inactive').notNull().default(false),
   id: uuid('id').primaryKey().defaultRandom(),
   code: text('code'),
   name: text('name').notNull(),
@@ -30,6 +31,7 @@ export const warehouse = pgTable('warehouse', {
 export const warehouseZone = pgTable(
   'warehouse_zone',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     code: text('code'),
     name: text('name').notNull(),
@@ -49,6 +51,7 @@ export const warehouseZone = pgTable(
 export const storageCell = pgTable(
   'storage_cell',
   {
+    inactive: boolean('inactive').notNull().default(false),
     id: uuid('id').primaryKey().defaultRandom(),
     warehouseId: uuid('warehouse_id'),
     zoneId: uuid('zone_id'),

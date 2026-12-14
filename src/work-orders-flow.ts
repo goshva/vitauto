@@ -90,7 +90,7 @@ workOrdersFlow.openapi(createRoute({
   // Исполнитель проверяется ДО транзакции: незачем открывать её ради отказа.
   if (body.executorId) {
     const ex = await pool.query<{ full_name: string; role: string }>(
-      `select full_name, role from employee where id = $1 and deleted_at is null`,
+      `select full_name, role from employee where id = $1 and deleted_at is null and not inactive`,
       [body.executorId],
     );
     if (ex.rowCount === 0) {

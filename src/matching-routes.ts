@@ -145,7 +145,8 @@ matchingRoutes.post('/ui/unidentified/auto-match-apply', async (c) => {
     const s = m.suggestions[0]!;
     const done = await pool.query(
       `update line set nomenclature_id = $2, version = version + 1, updated_at = now()
-        where id = $1 and nomenclature_id is null and not deleted`,
+        where id = $1 and nomenclature_id is null and not deleted
+          and exists(select 1 from nomenclature where id=$2 and not inactive and deleted_at is null)`,
       [m.lineId, s.id],
     );
     if (done.rowCount === 0) continue;
