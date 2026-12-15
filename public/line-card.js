@@ -147,8 +147,21 @@
     }
     const send = async (path, body, file) => {
       if (saving || card.id !== currentId || version !== card.version) return;
+      const showError = text => {
+        if (card.id !== currentId) return;
+        if (path !== '/lines/step') { message.textContent = text; return; }
+        message.textContent = '';
+        const panel = dialog.querySelector('.card-process');
+        const alert = document.createElement('p');
+        alert.setAttribute('role','alert');
+        alert.className = 'step-error';
+        alert.textContent = text;
+        panel.append(alert);
+        alert.scrollIntoView({block:'nearest'});
+      };
+      dialog.querySelector('.step-error')?.remove();
       if (fields.querySelector(body.serviceIds?'[data-changed]:not(.line-services)':'[data-changed]')) {
-        message.textContent = 'Сначала сохраните изменения полей или заново откройте карточку.';
+        showError('Сначала сохраните изменения полей или заново откройте карточку.');
         return;
       }
       saving = true;
@@ -163,7 +176,7 @@
         await load(currentId);
         message.textContent = body.serviceIds ? (body.serviceIds.length?'Услуги сохранены. После поступления или резерва детали задания появятся у механика.':'Деталь сохранена без услуги.') : path.endsWith('/receive') ? 'Приёмка проведена. Создано задание на размещение K2.' : body.taskId ? (body.action==='seen' ? 'Просмотр подтверждён. После перемещения подтвердите выполнение.' : 'Товар перемещён. Остатки и резервы обновлены.') : body.nomenclatureId ? 'Номенклатура привязана. Проверьте количество и завершите подбор.' : order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
           ? 'Заявка зарегистрирована в Vitauto и передана на подбор номенклатуры (M2).' : 'Переход записан в журнал.';
-      } catch (error) { message.textContent = error.message; }
+      } catch (error) { showError(error.message); }
       finally { saving = false; }
     };
     renderLineProcess(dialog.querySelector('.card-process'),card,send);
@@ -231,7 +244,7 @@
     const open = event.target.closest('.open-line-card');
     if (!open) return;
     currentId = open.dataset.line;
-    dirty = false;
+    if (!dialog.open) dirty = false;
     dialog.querySelector('.card-process').hidden = true;
     dialog.querySelector('.card-comparison').hidden = true;
     partsToggle.hidden = true;

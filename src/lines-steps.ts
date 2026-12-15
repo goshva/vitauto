@@ -185,7 +185,8 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     if (single && owner && !confirmed)
       throw new Problem(409,'review_required','Подтвердите переход по маршруту.');
     if (single && !owner && role !== 'admin' && !accepting && !picking && !assembly) {
-      if (role !== 'manager' || !purchasePoint(first.operation,process,step.n))
+      const point = purchasePoint(first.operation,process,step.n);
+      if (role !== 'manager' || !point || point==='M13')
         throw new Problem(403,'single_scope','Этот переход недоступен менеджеру из карточки.');
       if (!confirmed || attachment || reserve)
         throw new Problem(409,'review_required','Подтвердите переход по закупке.');

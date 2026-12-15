@@ -137,9 +137,10 @@ function renderLineProcess(panel, card, send) {
     link.textContent = 'Открыть задание на комплектацию';
     panel.append(link);
   }
-  if (card.supplierOrder) {
+  const orderUrl = card.supplierOrder && '/documents/supplier-orders/'+card.supplierOrder.id;
+  if (orderUrl) {
     const link = document.createElement('a');
-    link.href = '/documents/supplier-orders/'+card.supplierOrder.id+(card.billing?'#billing':'');
+    link.href = orderUrl+(card.billing?'#billing':'');
     link.textContent = (card.billing ? 'Счета и оплата · ' : 'Заказ поставщику · ')+(card.supplierOrder.number || 'Открыть');
     panel.append(link);
   }
@@ -151,6 +152,12 @@ function renderLineProcess(panel, card, send) {
       note.textContent = card.billing==='P1' ? 'В заказе поставщику подтвердите заказ, добавьте счёт и передайте его на оплату.'
         : 'Откройте заказ поставщику, чтобы проверить оплату и перейти на следующий шаг.';
       panel.append(note);
+      if (card.billing==='P1') {
+        const order = document.createElement('a');
+        order.href = orderUrl;
+        order.textContent = 'Открыть заказ поставщику' + (card.supplierOrder.number ? ' · '+card.supplierOrder.number : '');
+        panel.append(order);
+      }
     }
     if (card.catalog) renderLineCatalog(panel,card,send);
     if (card.intake) {
@@ -218,14 +225,29 @@ function renderLineProcess(panel, card, send) {
   }
 
   if (card.catalog) renderLineCatalog(panel,card,send);
+  if (card.serviceReserve) {
+    add('strong','Резерв для услуги не требуется');
+    for (const text of r.blocks) add('p',text);
+    if (card.serviceReserve.work) {
+      add('a','Открыть заказ-наряд').href='/documents/work-orders/'+card.serviceReserve.work;
+      for (const part of card.parts.filter(part=>part.workPartId)) {
+        const open=add('button','Открыть деталь · '+[part.name,part.article,part.quantity,part.unit].filter(Boolean).join(' '));
+        open.type='button';
+        open.className='open-line-card';
+        open.dataset.line=part.workPartId;
+      }
+    }
+    return;
+  }
   if (card.purchase) {
     const p = card.purchase;
+    const virtual = r.current.nodes.includes('M13');
     if (p.error) { add('p',p.error); return; }
     if (p.suppliers) {
       const part = [p.name,p.article,'Количество '+Number(p.quantity)].filter(Boolean).join(' · ');
-      add('strong','Новая закупка');
       add('p',part);
       if (!p.suppliers.length) { add('p','Нет действующих поставщиков.'); return; }
+      const start = virtual ? add('a','Новая закупка') : add('strong','Новая закупка');
       const label = add('label','Поставщик');
       const select = document.createElement('select');
       select.name = 'supplierId';
@@ -234,6 +256,22 @@ function renderLineProcess(panel, card, send) {
       for (const supplier of p.suppliers) select.add(new Option(supplier.name,supplier.id));
       select.value = p.selected || '';
       const button = add('button','Создать закупку');
+      if (virtual) {
+        const form = add('div','');
+        form.id = 'purchase-'+card.id;
+        form.hidden = true;
+        form.append(label,button);
+        start.href = '#'+form.id;
+        start.setAttribute('aria-controls',form.id);
+        start.setAttribute('aria-expanded','false');
+        start.onclick = event => {
+          event.preventDefault();
+          form.hidden = false;
+          start.setAttribute('aria-expanded','true');
+          select.focus();
+        };
+        add('small','Выберите поставщика и нажмите «Создать закупку». Чек подтверждает администратор на A3.');
+      }
       lineWarnings.label(button,'purchase.create','Создать закупку');
       const refresh = () => { button.disabled = !select.value; };
       select.onchange = refresh;
@@ -241,7 +279,8 @@ function renderLineProcess(panel, card, send) {
       button.onclick = async () => {
         const supplierId = select.value;
         if (!supplierId || !await lineWarnings.ask(button,'Создать закупку?',part,select.selectedOptions[0].text,
-          'Будет создан заказ поставщику только для этой строки. Переход на P1 выполняется отдельно.',context)) return;
+          'Будет создан заказ поставщику только для этой строки. '+
+          (virtual ? 'Чек подтверждает администратор на A3.' : 'Переход на P1 выполняется отдельно.'),context)) return;
         button.disabled = true;
         try { await send('/supplier-orders',{lineId:card.id,supplierId,cardVersion:card.version,confirmed:true}); }
         finally { refresh(); }
@@ -253,6 +292,10 @@ function renderLineProcess(panel, card, send) {
       return;
     }
     if (!card.supplierOrder) add('strong','Заказ поставщику · '+p.number);
+    if (card.requiresAdmin) {
+      add('p','Заказ поставщику создан. Обратитесь к администратору для подтверждения чека на A3.');
+      return;
+    }
   }
   const level = {blocked:'Требуется связанная операция',warning:'Требуется подтверждение',safe:'Без изменения статуса и остатков'};
   add('strong',level[r.level]);
@@ -277,7 +320,7 @@ function renderLineProcess(panel, card, send) {
   }
   const action = photo ? 'Подтвердить комплектацию' : r.current.nodes.includes('M9') ? 'Сформировать задание → K3'
     : r.current.nodes.includes('M2') && r.next.nodes.includes('M4') ? 'Завершить подбор → M4'
-    : card.purchase ? 'Перейти на P1' : r.reserve ? 'Зарезервировать и перейти на M3' : 'Перейти на следующий шаг';
+    : card.purchase ? 'Перейти на '+r.next.nodes.join(' + ') : r.reserve ? 'Зарезервировать и перейти на M3' : 'Перейти на следующий шаг';
   const button = add('button',action);
   if (upload && !photo) {
     button.disabled = true;

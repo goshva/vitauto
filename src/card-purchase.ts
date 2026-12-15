@@ -6,8 +6,13 @@ export function purchasePoint(operation:string, process:string|null, n:number|nu
   if (operation !== 'sale' || !process || !n) return null;
   const current = stepAt(process,n);
   if (current?.nodes.includes('M4')) return 'M4';
+  if (current?.nodes.includes('M13')) return 'M13';
   if (current?.nodes.includes('M2') && stepAt(process,n+1)?.nodes.includes('M4')) return 'M2';
   return null;
+}
+
+export function canOrderAt(point:ReturnType<typeof purchasePoint>) {
+  return point === 'M4' || point === 'M13';
 }
 
 export async function cardPurchase(facts:Record<string,string|null>, status:string) {

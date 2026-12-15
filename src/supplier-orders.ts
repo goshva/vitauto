@@ -1,4 +1,4 @@
-import { purchasePoint } from './card-purchase.ts';
+import { canOrderAt, purchasePoint } from './card-purchase.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -126,7 +126,7 @@ supplierOrders.openapi(createRoute({
     if (cardVersion !== undefined) {
       const row = locked.rows[0];
       if (row.version !== cardVersion || row.status !== 'ordered' || !(Number(row.quantity)>0)
-          || purchasePoint(row.operation,row.process_id,row.process_step) !== 'M4')
+          || !canOrderAt(purchasePoint(row.operation,row.process_id,row.process_step)))
         throw new Problem(409,'version_conflict','Строка изменилась. Откройте карточку заново.');
       const valid = await client.query(`select 1 from counterparty cp,nomenclature n
         where cp.id=$1 and cp.is_supplier and not cp.inactive and cp.deleted_at is null

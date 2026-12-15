@@ -15,6 +15,23 @@ beforeEach(async()=>{
   await pool.query('update line set process_step=3 where id=$1',[id]);
 });
 
+test('M13 — явная закупка по одной строке без подтверждения чека менеджером',async()=>{
+  await pool.query("update line set process_id='virtual_buy',process_step=4,status='ordered' where id=$1",[id]);
+  const c=await card();
+  expect(c.nodes).toEqual(['M13']);
+  expect(c.purchase.suppliers.length).toBeGreaterThan(0);
+  expect((await card('admin')).purchase.suppliers.length).toBeGreaterThan(0);
+  expect((await card('storekeeper')).purchase).toBeNull();
+  const data={lineId:id,supplierId:c.purchase.selected,cardVersion:c.version,confirmed:true};
+  expect((await post('/supplier-orders',data)).status).toBe(201);
+  const created=await card();
+  expect(created.step).toBe(4);
+  expect(created.supplierOrder.number).toMatch(/^ЗП-/);
+  expect(created.purchase.suppliers).toBeUndefined();
+  expect((await post('/supplier-orders',data)).status).toBe(409);
+  expect((await move(created)).status).toBe(403);
+});
+
 for (const role of ['manager','admin']) test('Закупка из карточки без отметок — '+role,async()=>{
   const a=await card(role);
   expect(a.route.next.nodes).toEqual(['M4']);

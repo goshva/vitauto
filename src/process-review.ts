@@ -63,7 +63,10 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
     if (f.return_kind && id?.startsWith('return') && id !== returnRoute(f.return_kind))
       blocks.push('Вид связанного возврата не соответствует маршруту.');
     if (to('M3')) {
-      if (!f.part || !(Number(f.qty)>0)) blocks.push('Сопоставьте номенклатуру и укажите количество для резерва.');
+      if (f.item_kind==='service') {
+        result = status;
+        blocks.push('Это услуга. На складе резервируют только детали. Нормо-часы учитываются в заказ-наряде.');
+      } else if (!f.part || !(Number(f.qty)>0)) blocks.push('Сопоставьте номенклатуру и укажите количество для резерва.');
       else if (Number(f.held) === 0 && status === 'new') {
         reserve = true;
         warnings.push('Будет создан складской резерв на ' + f.qty + ' ед. Свободный остаток уменьшится.');
@@ -105,7 +108,7 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
         blocks.push('Подтвердите подписанный оригинал и закройте отгрузку.');
       }
     }
-    if (!from('P1') && status === result && next.status !== current.status && !warnings.length)
+    if (!blocks.length && !from('P1') && status === result && next.status !== current.status && !warnings.length)
       warnings.push('Документ уже изменил статус. Будет обновлён только шаг процесса.');
     if (status !== result) warnings.unshift('Статус изменится с «'+statusTitle(status)+'» на «'+statusTitle(result)+'».');
     if (docs.some(d => !d.linked) && !blocks.length) warnings.push('Подтверждающий файл сохранится в истории шага.');

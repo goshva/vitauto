@@ -6,7 +6,7 @@ import { transferCard } from './zone-tasks.ts';
 import { bindCatalogPart } from './line-catalog.ts';
 import { pickingDocs } from './picking.ts';
 import { processById } from './domain/process-map.ts';
-import { purchasePoint, cardPurchase } from './card-purchase.ts';
+import { purchasePoint, cardPurchase, canOrderAt } from './card-purchase.ts';
 import { incomingRequest } from './line-tasks.ts';
 import { processTimeline, reviewProcess, warehouseCardStep } from './process-review.ts';
 import { stepFacts } from './step-evidence.ts';
@@ -33,7 +33,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const actor = userIdOf(c), role = roleOf(c);
   // Карточке не нужны группировка всего списка и предложения поставщиков.
   const sql = `select v.*, l.version,l.process_id as "processId",l.process_step as "processStep",
-    demo.examples as "demoExamples",n.analog_code as "analogCode",
+    demo.examples as "demoExamples",n.analog_code as "analogCode",n.kind as "itemKind",
     exists(select 1 from line_selection where line_id=l.id and actor_id=$2) as "actorMarked"
     from line l join line_view v on v.id=l.id
     left join nomenclature n on n.id=l.nomenclature_id
@@ -44,7 +44,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
   if (!row) return c.json({message:'Строка не найдена или удалена.'},404);
   c.header('Cache-Control','private, no-store');
   const { rows: parts } = await pool.query(
-    `select coalesce(n.name, f.fact_name) as name, coalesce(n.article, f.fact_article) as article,
+    `select case when l.work_order_id=current_line.work_order_id and n.kind='good' then l.id end as "workPartId",
+            coalesce(n.name, f.fact_name) as name, coalesce(n.article, f.fact_article) as article,
             coalesce(l.quantity::text, f.fact_qty) as quantity, coalesce(u.name, f.fact_unit) as unit
        from line current_line
        join line l on l.operation = current_line.operation and not l.deleted
@@ -77,7 +78,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
     `select 1 from line l where l.id=$1 and not l.deleted and ${incomingRequest(args)}`,args)).rowCount;
   const point = purchasePoint(row.operation,row.processId,row.processStep);
   const step = row.processId && processById(row.processId)?.steps.find(s=>s.n===row.processStep);
-  const catalog = step?.nodes.includes('M2') && row.operation==='sale' && row.status==='new'
+  const service = row.itemKind==='service';
+  const catalog = !service && step?.nodes.includes('M2') && row.operation==='sale' && row.status==='new'
     && (role==='manager' || role==='admin') ? {
       article:row.factArticle, name:row.factName, quantity:row.quantity,
       linked:row.nomenclature, linkedArticle:row.nomenclatureArticle,
@@ -87,18 +89,23 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const task = ['admin','storekeeper','manager'].includes(role) ? (await pickingDocs(undefined,id.data))[0]?.id : undefined;
   const receiving = row.operation==='sale' && step?.nodes.includes('K1') && processById(row.processId)?.steps.find(s=>s.n===row.processStep+1)?.nodes.includes('K2');
   const owner = step && warehouseCardStep(row.processId,step,role);
-  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || owner || picking || (role === 'manager' && point)) ? await stepFacts(pool,id.data) : null;
+  const serviceAtSelection = service && step?.nodes.includes('M2') &&
+    processById(row.processId)?.steps.some(s=>s.n===row.processStep+1 && s.nodes.includes('M3'));
+  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || owner || picking || (role === 'manager' && (point || serviceAtSelection))) ? await stepFacts(pool,id.data) : null;
   const route = facts ? reviewProcess(row.processId,row.processStep,row.status,facts) : null;
-  const purchase = point === 'M4' && facts ? await cardPurchase(facts,row.status) : null;
+  const purchase = canOrderAt(point) && facts && (role==='manager' || role==='admin')
+    ? await cardPurchase(facts,row.status) : null;
   const supplierOrder = (role === 'admin' || role === 'manager')
     ? (await pool.query(`select so.id,so.number from line l join supplier_order so on so.id=l.supplier_order_id
         where l.id=$1 and so.deleted_at is null`,[id.data])).rows[0] : null;
+  const requiresAdmin = point==='M13' && role==='manager';
   const transfer = await transferCard(id.data,actor,role);
   const work = role==='mechanic' && actor && row.operation==='sale' ? await planForLine(id.data,actor) : null;
   const services=await serviceChoices(id.data,role);
   const {rows:links} = await pool.query(`select field,comment,details from audit_log
     where entity='line' and entity_id=$1 and field in ('process_source','process_clone') order by at`,[id.data]);
-  return c.json({id:id.data,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
+  const serviceReserve = serviceAtSelection && facts ? {work:facts.work} : null;
+  return c.json({id:id.data,nodes:step?.nodes??[],links,requiresAdmin,serviceReserve,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
   } : null,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing:step?.nodes.find((n:string)=>n==='P1'||n==='M7'),catalog,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),

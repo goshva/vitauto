@@ -44,7 +44,7 @@ export async function batchFacts(client: Pick<PoolClient, "query">, ids:string[]
             exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)::text as pending,
             so.status supplier_state, sh.status shipment_state, ret.status return_state,
             ret.kind return_kind, wo.status work_state, rc.posted::text posted,
-            l.quantity::text qty, l.nomenclature_id part, l.supplier_id vendor,
+            l.quantity::text qty, l.nomenclature_id part, n.kind item_kind, l.supplier_id vendor,
             l.supplier_order_id order_id, so.number order_number, n.name item, n.article,
             (select coalesce(sum(case kind when 'reserve' then quantity when 'unreserve' then -quantity else 0 end),0)::text
              from stock_move where line_id=l.id and nomenclature_id=l.nomenclature_id) held,
