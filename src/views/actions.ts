@@ -1,157 +1,74 @@
-﻿import { allowedFrom, TRANSITIONS, type Transition } from '../domain/transition.ts';
+import { stepAt } from '../domain/step-move.ts';
 import { esc } from './html.ts';
-import { icon } from './icons.ts';
-import { chainPanel } from './chain.ts';
-import type { MarkedLine } from './chain.ts';
-export type { MarkedLine } from './chain.ts';
+import { printPanel, type MarkedLine } from './chain.ts';
 import { stepsPanel } from './steps.ts';
-
-// Панель действий. Кнопки строятся из ТОЙ ЖЕ таблицы, что проверяет API
-// (`src/domain/transition.ts`) — поэтому кнопка не может появиться там, где
-// переход запрещён. Именно этого не хватало в legacy: таблица была продублирована
-// четырежды, и кнопка `reserve` показывалась для `partially_ordered`, а бэкенд
-// строку молча пропускал (C21).
-//
-// При смешанных статусах показываем ПЕРЕСЕЧЕНИЕ: кнопка работает только если
-// переход допустим для всех отмеченных строк. Иначе оператор нажал бы кнопку
-// и получил «обработано 0».
-//
-// Действия ЦЕПОЧКИ (задание, закупка, канбан, зона, ячейка, печать) живут в
-// `chain.ts` — разделение по смыслу: здесь переходы состояния из домена, там
-// действия из справочников и канбана.
+export type { MarkedLine } from './chain.ts';
 
 export interface ActionsContext {
   role?: string;
-  /** Отмеченные строки, скрытые текущим отбором (E3: состав выбора виден явно). */
   hiddenMarkedIds?: string[];
-  /** Раздел для сохранения контекста при перерисовке (E5). */
   view?: string;
 }
 
-/** Человеческое объяснение, почему кнопки нет. */
-function hint(lines: MarkedLine[]): string {
-  if (lines.length === 0) return 'Отметьте строки в списке';
-  const statuses = [...new Set(lines.map((l) => l.status))];
-  return statuses.length === 1
-    ? `Отмечено: ${lines.length} · статус «${statuses[0]}»`
-    : `Отмечено: ${lines.length} · статусы: ${statuses.join(', ')}`;
-}
-
-/** Переходы, допустимые для ВСЕХ отмеченных строк. */
-export function commonTransitions(lines: MarkedLine[]): Transition[] {
-  if (lines.length === 0) return [];
-  const first = allowedFrom(lines[0]!.status).map((t) => t.to);
-  return TRANSITIONS.filter(
-    (t) => first.includes(t.to) && lines.every((l) => t.from.includes(l.status as never)),
-  );
-}
-
-/** Переходы, допустимые лишь для части отмеченных строк — их кнопок не будет. */
-export function partialTransitions(lines: MarkedLine[]): { transition: Transition; count: number }[] {
-  if (lines.length === 0) return [];
-  const common = new Set(commonTransitions(lines).map((t) => t.to));
-  return TRANSITIONS.filter((t) => !common.has(t.to))
-    .map((t) => ({ transition: t, count: lines.filter((l) => t.from.includes(l.status as never)).length }))
-    .filter((x) => x.count > 0);
-}
-
-/** E3: примечание о скрытом составе выбора — интерфейс ЯВНО показывает отмеченное за фильтром. */
-const hiddenComposition = (ctx: ActionsContext): string =>
-  (ctx.hiddenMarkedIds?.length ?? 0) > 0
-    ? `<div class="toast" data-testid="hidden-composition" role="status">
-      <span>Отмечено за фильтром: ${esc(ctx.hiddenMarkedIds!.join(', '))} — состав выбора не виден в списке.</span>
-      <button type="button" data-testid="reveal-selection"
-        hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"marked":"true"}' hx-target="#lines-panel" hx-swap="outerHTML">
-        Раскрыть состав выбора</button>
-    </div>`
-    : '';
-
 export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): string {
-  const common = commonTransitions(lines);
-  const partial = partialTransitions(lines);
-  const hiddenCount = ctx.hiddenMarkedIds?.length ?? 0;
-  const composeAttrs = lines.length > 0
-    ? ` data-selected-ids="${esc(lines.map((l) => l.id).join(','))}" data-hidden-count="${hiddenCount}"`
-    : '';
-
-  // ДВИЖЕНИЕ ПО ШАГАМ ПРОЦЕССА — вместо переходов по состояниям, когда все отмеченные
-  // строки стоят в процессе. Так строка идёт СТРОГО на соседний шаг: у одного состояния
-  // бывает несколько шагов, и переход «из нового в новый» перескочил бы шаг, показав, что
-  // работа идёт, хотя её не делали.
-  //
-  // Для строк ВНЕ процесса кнопки шагов не строятся — «следующий шаг» для них не определён,
-  // и там работают прежние переходы по состояниям.
-  const steps = stepsPanel(lines, hiddenCount > 0, ctx.role);
-
-  // Панель шагов отдаётся ВМЕСТО кнопок состояний, а не рядом: два набора кнопок на одно
-  // действие оператор читает как выбор и жмёт наугад.
-  const buttons = steps !== ''
-    ? ''
-    : common
-      .map(
-        (t) => `<button type="button" data-testid="action-${esc(t.to)}"
-        hx-post="/ui/lines/transition" hx-vals='{"to":"${esc(t.to)}","confirmSelection":"1"}'
-        hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
-        title="Узел ${esc(t.node)}"${hiddenCount > 0 ? ' disabled' : ''}>${esc(t.title)}</button>`,
-      )
-      .join('\n      ');
-
-  // ЧАСТИЧНАЯ ДОСТУПНОСТЬ — ПОВОД ПРЕДЛОЖИТЬ ДЕЙСТВИЕ, А НЕ ТОЛЬКО ПОЖАЛОВАТЬСЯ.
-  //
-  // Сообщение «Недоступно для части строк» говорит, что переход не общий, и оставляет
-  // оператора думать, что с этим делать. Единственное осмысленное действие здесь — снять
-  // выделение со всех и отметить заново те строки, к которым переход применим.
-  //
-  // Поэтому сообщение показывается ВСПЛЫВАЮЩИМ СНИЗУ и несёт кнопку. Оно не в потоке: иначе
-  // его появление сдвигало бы строки, а оно появляется и исчезает при каждой отметке.
-  const note = partial.length && steps === ''
-    ? `<div class="toast" data-testid="partial-note" role="status">
-      <span>Недоступно для части строк: ${partial
-      .map((x) => `${esc(x.transition.title)} (${x.count})`)
-      .join(', ')}</span>
-      <button type="button" data-testid="unmark-all"
-        hx-post="/ui/lines/unmark" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML">
-        Снять выделение со всех</button>
-    </div>`
-    : '';
-
-  // КНОПКИ ДЕЙСТВИЙ — ТОЖЕ ВНИЗ, К ОТМЕЧЕННЫМ СТРОКАМ.
-  //
-  // Замер показал: после перевода нижних панелей из потока высота страницы всё равно росла
-  // на 36 пикселей. Источник — этот ряд кнопок: он появляется при отметке и остаётся В
-  // ПОТОКЕ. То есть прыжок полосы прокрутки давали ТРИ элемента, и починка двух его не
-  // убрала.
-  //
-  // Так решается и по существу: кнопки действуют НА ОТМЕЧЕННЫЕ СТРОКИ, и их место — рядом
-  // с ними, в нижней панели, а не в шапке таблицы. Счётчик и подпись остаются в потоке:
-  // они одной строки и высоту не меняют.
-  // ПАНЕЛЬ ДЕЙСТВИЙ ЦЕПОЧКИ СЧИТАЕТСЯ ОБЯЗАТЕЛЬНОЙ.
-  //
-  // Она рисуется всегда — при пустой отметке её кнопки просто отключены, — и в условии
-  // появления контейнера её надо учитывать. В первой версии я учитывал только кнопки,
-  // шаги и замечание: при пустой отметке контейнер не появлялся вовсе, и вместе с ним
-  // ПРОПАДАЛИ ссылки на печатные формы. Тест печати на этом и остановился.
-  const chain = chainPanel(lines);
-
-  const commands = `<details class="order-commands">
-    <summary>${icon('actions')} Действия</summary>
-    <div class="command-list">
-  ${buttons !== '' ? `<div class="chain"><span class="chain-label">Действие:</span>
-      <span class="buttons">${buttons}</span></div>` : ''}
-  ${steps}
-  ${chain}
-</div></details>`;
-
-  // E7: единственный id="actions" — обёртка НЕ добавляет id (дублирование убрано; id остался
-  // у прежней разметки панели в другом месте); панель рисуется всегда, счётчик отмеченных —
-  // ВЫБОР ЛИЦА (E2), не глобальная отметка БД.
-  return `<div data-testid="actions-panel" data-count="${lines.length}"${composeAttrs}>
-  <div class="selection-tools">
-  ${commands}
-  <span>Выбрано <strong class="marked-count" data-testid="mark-count">${lines.length}</strong></span>
-  <span class="hint" data-testid="actions-hint">${esc(hint(lines))}</span>
-  </div>
-  ${note}
-  ${hiddenComposition(ctx)}
-</div>`;
+  const count = lines.length;
+  const hidden = ctx.hiddenMarkedIds?.length ?? 0;
+  let hint = '';
+  let steps = '';
+  if (!count) hint = 'Отметьте строки';
+  else if (new Set(lines.map(l=>l.orderKey+'/'+l.part)).size>1)
+    hint = 'Выбраны разные заказы. Снимите выбор и отметьте строки одного заказа или подзаказа.';
+  else if (hidden) hint = `Скрыто · ${hidden}`;
+  else if (lines.some(l=>!l.processId || !l.processStep))
+    hint = 'Есть строки без процесса. Откройте карточку и назначьте маршрут или исключите эти строки.';
+  else if (lines.some(l=>['closed','cancelled','refused'].includes(l.status)))
+    hint = 'Выберите только строки с действующим процессом.';
+  else {
+    steps = stepsPanel(lines,false,ctx.role);
+    if (steps && lines[0]?.activeCount && count < lines[0].activeCount)
+      hint = `В подзаказ · ${count} из ${lines[0].activeCount}`;
+    if (!steps) hint = 'Для совместного действия выберите строки одного процесса на одном шаге.';
+  }
+  const checked = lines.filter(l=>l.checks);
+  const eligible = checked.filter(l=>!l.checks!.length && !l.attachmentNeeded);
+  const ready = eligible.length;
+  const groups = new Map<string,MarkedLine[]>();
+  if (!hidden && new Set(lines.map(l=>l.orderKey+'/'+l.part)).size===1) {
+    for (const l of eligible) {
+      const key=l.processId+'/'+l.processStep;
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key)!.push(l);
+    }
+  }
+  const pick = [...groups.values()].filter(g=>g.length<count).map(g=>{
+    const first=g[0]!;
+    const label=groups.size>1?' · '+stepAt(first.processId!,first.processStep!)?.nodes.join('+'):'';
+    const params={ids:lines.filter(l=>!g.includes(l)).map(l=>l.id).join(','),selected:'false'};
+    return `<button type="button" class="pick-ready" data-testid="pick-ready"
+      title="Снять отметки с остальных строк. Переход подтверждается отдельно."
+      hx-post="/ui/lines/select-page" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
+      hx-disabled-elt=".pick-ready, .row-mark, .page-mark" hx-vals="${esc(JSON.stringify(params))}">Выбрать готовые${esc(label)} (${g.length})</button>`;
+  }).join('');
+  if (pick) {
+    hint = 'Остальные строки останутся на текущем шаге.';
+  }
+  const report = checked.length ? `<details class="batch-review order-commands">
+    <summary>Готовы к переходу · ${ready} из ${checked.length}</summary>
+    <ul class="command-list">${checked.map((l,i)=>`<li>
+      <button type="button" class="open-line-card" data-line="${esc(l.id)}">${i+1}. ${esc(l.label||l.id.slice(0,8))}</button>
+      ${l.checks!.length ? `<span class="blocked">${esc(l.checks!.join(' '))}</span>`
+        : l.attachmentNeeded ? '<span>Приложите документ для перехода.</span>' : '<span class="ready">✓ Готова к переходу</span>'}
+    </li>`).join('')}</ul></details>` : '';
+  return `<div data-testid="actions-panel" data-count="${count}" data-selected-ids="${esc(lines.map(l=>l.id).join(','))}" data-hidden-count="${hidden}">
+    <div class="selection-tools">
+      <span>Выбрано <strong class="marked-count" data-testid="mark-count">${count}</strong></span>
+      ${report} ${pick}
+      ${steps}
+      <span class="hint" role="status" data-testid="actions-hint">${esc(hint)}</span>
+      ${hidden ? `<a data-testid="reveal-selection" href="/lines?view=${ctx.view==='purchase'?'purchases':'sales'}&amp;tasks=all&amp;marked=true">Показать</a>` : ''}
+      ${count ? `<button type="button" class="selection-clear" data-testid="unmark-all"
+        hx-post="/ui/lines/unmark" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML">Снять выбор</button>` : ''}
+      ${printPanel()}
+    </div>
+  </div>`;
 }

@@ -5,6 +5,9 @@
 // Делегирование: действия передают запрос ВО ВНУТРЕННИЙ API (app.request) — правило
 // перехода живёт в одном месте. Экран лишь передаёт запрос, ПРОВЕРЯЕТ ответ (E4) и
 // перерисовывает панель, сохраняя действующий отбор (E5). Никакой второй копии переходов.
+import { sendOrderGroups } from './order-send.ts';
+import { selectInOrder } from './order-scope.ts';
+import { cloneSelection } from './line-clone.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { pool } from './db.ts';
@@ -37,6 +40,8 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
   };
   const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+  ui.post('/ui/lines/send-order',sendOrderGroups);
+
   ui.post('/ui/lines/select-page', async (c) => {
     const form = await c.req.parseBody();
     const ids = typeof form.ids === 'string' ? form.ids.split(',') : [];
@@ -48,9 +53,7 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const op = operation(typeof form.view === 'string' ? form.view : undefined);
     const actor = actorFor(c);
     if (form.selected === 'true') {
-      await pool.query(`insert into line_selection (line_id, actor_id)
-        select id, $2 from line where id = any($1::uuid[]) and not deleted and operation = $3
-        on conflict (line_id, actor_id) do nothing`, [ids, actor, op]);
+      await selectInOrder(actor,ids,op);
     } else {
       await pool.query('delete from line_selection where actor_id = $2 and line_id = any($1::uuid[])', [ids, actor]);
     }
@@ -87,10 +90,7 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
       return problemResponse(c, new Problem(400, 'bad_request', 'Отсутствует или некорректно selected: требуется true|false'));
     }
     if (wantSelected === true) {
-      await pool.query(
-        `insert into line_selection (line_id, actor_id) values ($1, $2) on conflict (line_id, actor_id) do nothing`,
-        [id, actorId],
-      );
+      await selectInOrder(actorId,[id],op);
     } else {
       await pool.query(`delete from line_selection where line_id = $1 and actor_id = $2`, [id, actorId]);
     }
@@ -115,6 +115,19 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     return c.html(await linesPanel(op, filters, roleOf(c), actorId));
   });
 
+  ui.post('/ui/lines/clone', async c => {
+    const form = await c.req.parseBody();
+    const op = operation(String(form.view));
+    try {
+      const result = await cloneSelection(c,form,op);
+      return c.html(await linesPanel(op,{tasks:'all',marked:'true',orderKey:result.part.key,part:result.part.number},roleOf(c),actorFor(c),
+        `${result.part.split?'Создан подзаказ №'+result.part.number+'. ':''}Завершено процессов — ${result.count}. Выбраны новые строки — ${result.count}, шаг ${result.step}.`));
+    } catch (e) {
+      if (e instanceof Problem) return problemResponse(c,e);
+      throw e;
+    }
+  });
+
   // --- POST /ui/lines/step — сдвиг по шагам процесса ----------------------------------
   //
   // ДЕЛЕГИРУЕТ в API, как и переход: там же проверки границ и запись в журнал.
@@ -133,17 +146,18 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const res = await app.request('/lines/step', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-      body: JSON.stringify({ dir, attachment, confirmed:form.confirmed === 'true', selection: { ids: String(form.ids ?? '').split(','), process: String(form.process ?? ''), step: Number(form.step) } }),
+      body: JSON.stringify({ dir, attachment, confirmed:form.confirmed === 'true', selection: { orderScope:form.orderScope, ids: String(form.ids ?? '').split(','), process: String(form.process ?? ''), step: Number(form.step) } }),
     });
     if (!res.ok) {
       const problem = await res.json() as { message?: string };
       return c.json({ message: problem.message ?? 'Не удалось переместить строку.' }, res.status as 409);
     }
-    const result = await res.json() as { step: number; files: string[] };
-    const panel = await linesPanel(op, filters, roleOf(c), actorId);
+    const result = await res.json() as { step: number; files: string[]; part:{number:string;key:string;split:boolean} };
+    const nextFilters = result.part.split ? {orderKey:result.part.key,part:result.part.number,tasks:'all' as const} : filters;
+    const panel = await linesPanel(op, nextFilters, roleOf(c), actorId);
     const links = result.files.map(id => `<a href="/lines/step/evidence/${esc(id)}">Скачать приложенный документ</a>`);
     return c.html(panel.replace('<div class="sheet-toolbar">',
-      `<p role="status">Выполнен переход на шаг ${result.step}. ${links.join(' ')}</p><div class="sheet-toolbar">`));
+      `<p role="status">Выполнен переход на шаг ${result.step}. ${result.part.split?'Создан подзаказ №'+result.part.number+'.':''} ${links.join(' ')}</p><div class="sheet-toolbar">`));
   });
 
   // --- POST /ui/lines/transition — переход по отмеченным ------------------------------

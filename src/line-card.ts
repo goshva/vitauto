@@ -96,7 +96,9 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const transfer = await transferCard(id.data,actor,role);
   const work = role==='mechanic' && actor && row.operation==='sale' ? await planForLine(id.data,actor) : null;
   const services=await serviceChoices(id.data,role);
-  return c.json({id:id.data,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
+  const {rows:links} = await pool.query(`select field,comment,details from audit_log
+    where entity='line' and entity_id=$1 and field in ('process_source','process_clone') order by at`,[id.data]);
+  return c.json({id:id.data,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
   } : null,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing:step?.nodes.find((n:string)=>n==='P1'||n==='M7'),catalog,task,route,intake,purchase,supplierOrder,timeline:processTimeline(row.processId),shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),

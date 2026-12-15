@@ -1,8 +1,9 @@
+import { icon } from './icons.ts';
 import { esc } from './html.ts';
 import { stepDocuments } from '../domain/step-documents.ts';
-import { processById } from '../domain/process-map.ts';
-import { neighbours, type StepInfo } from '../domain/step-move.ts';
-import { statusTitle } from '../domain/status.ts';
+import { processById, ROLE_TITLES } from '../domain/process-map.ts';
+import { stepAt, neighbours, type StepInfo } from '../domain/step-move.ts';
+
 import type { MarkedLine } from './chain.ts';
 
 // ПАНЕЛЬ ДВИЖЕНИЯ ПО ШАГАМ ПРОЦЕССА — ТОЛЬКО ВПЕРЁД (DEC-OWNER-16).
@@ -35,7 +36,7 @@ function commonPoint(lines: MarkedLine[]): { processId: string; step: number } |
 /** Подпись шага: номер, состояние и узлы. По узлам и видно, куда строка пойдёт. */
 function stepLabel(s: StepInfo): string {
   const nodes = s.nodes.join(' · ');
-  return `шаг ${s.n}, узел ${nodes} — ${statusTitle(s.status)}`;
+  return `${nodes} · ${s.titles.join(' / ')}`;
 }
 
 /**
@@ -59,35 +60,61 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
     : '';
 
   const step = processById(point.processId)?.steps.find(s => s.n === point.step);
-  const required = stepDocuments(step?.nodes ?? []);
-  const destination = nb.forward?.nodes.includes('M1')
+  if (!step) return '';
+  const intake = lines.every(l=>l.intake) && (role==='manager' || role==='admin');
+  const owned = !role || role==='admin' || step.roles.includes(role==='mechanic'?'chief_mechanic':role);
+  const first = lines[0]!;
+  const orderScope = first.orderKey ? [first.orderKey,first.part,first.activeCount].join('/') : undefined;
+  const partial = (first.activeCount??0)>lines.length;
+  const previous = stepAt(point.processId,point.step-1);
+  const required = intake ? [] : stepDocuments(step.nodes);
+  const clone = previous && owned && !hidden && lines.every(l=>l.version) ? `
+    <details class="order-commands clone-menu">
+      <summary aria-label="Вернуться на шаг ${previous.n} в новых строках" title="Вернуться на шаг ${previous.n} · ${esc(stepLabel(previous))}">${icon('back')}</summary>
+      <form class="command-list clone-form" hx-post="/ui/lines/clone" hx-include="#lines-filter"
+        hx-target="#lines-panel" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <strong>Новый процесс с шага ${previous.n} · ${esc(stepLabel(previous))}</strong>
+        <span>Для каждой выбранной строки появится новая. История и документы останутся у оригиналов. Резервы и движения товара не отменятся. Шаг потребуется подтвердить заново.${previous.nodes.includes('M2')?' Подберите номенклатуру повторно.':''}</span>
+        ${partial?'<strong>Новые строки будут выделены в подзаказ.</strong>':''}
+        ${orderScope?`<input type="hidden" name="orderScope" value="${esc(orderScope)}">`:''}
+        <input type="hidden" name="ids" value="${esc(lines.map(l=>l.id).join(','))}">
+        <input type="hidden" name="versions" value="${lines.map(l=>l.version).join(',')}">
+        <input type="hidden" name="process" value="${esc(point.processId)}">
+        <input type="hidden" name="step" value="${point.step}">
+        <label>Причина завершения<input required name="reason" maxlength="500" placeholder="Например, неверный подбор"></label>
+        <label>Новые данные для выбранных строк<textarea required name="instructions" maxlength="1000" rows="2" placeholder="Что нужно уточнить или изменить?"></textarea></label>
+        <label><input required type="checkbox" name="confirmed" value="true"> Завершить исходные процессы (${lines.length})</label>
+        <span role="alert"></span>
+        <button type="submit" data-testid="create-clones">Начать заново с шага ${previous.n}</button>
+      </form>
+    </details>` : '';
+  const destination = intake && nb.forward?.nodes.includes('M1')
     ? 'M1 · Регистрация в Vitauto → M2 · Подбор по заказу клиента'
     : nb.forward ? stepLabel(nb.forward) : '';
   const photo = step?.nodes.includes('K3');
-  if (photo && role && role !== 'storekeeper')
-    return '<div class="steps-panel">K3 · Ожидается электронное подтверждение кладовщика.</div>';
-  if (step?.nodes.includes('M9') && role && role !== 'admin' && !step.roles.includes(role))
-    return '<div class="steps-panel">M9 · Ожидается задание на комплектацию от менеджера.</div>';
-  const action = photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Вперёд →';
+  const allowed = photo && role ? role==='storekeeper' : owned || intake;
+  const action = photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Далее → '+destination;
   const prompt = photo ? 'Подтвердить сборку всех выбранных строк от вашего имени?' : step?.nodes.includes('M9') ? 'Сформировать задание по каждой строке?' : '';
-  const upload = nb.forward && photo && lines.length === 1
+  const upload = !allowed ? '' : nb.forward && photo && lines.length === 1
     ? '<label class="step-evidence">Фото до 5 МБ (необязательно)<input type="file" accept="image/jpeg,image/png,image/webp" id="step-evidence" name="evidence"></label>'
-    : nb.forward && required.length
-    ? `<label class="step-evidence">Документ: ${esc(required.map(r => r.title).join(', '))}
-       <small>Связанный документ или файл до 5 МБ${lines.length > 1 ? ' (для файла выберите одну строку)' : ''}</small>
-       <input type="file" name="evidence" id="step-evidence"${lines.length !== 1 ? ' disabled' : ''}></label>` : '';
-  const forward = nb.forward
-    ? `<button type="button" data-testid="step-next" data-step-warning="${esc(point.processId+'.'+point.step)}" data-warning-key="batch.${esc(point.processId)}.${point.step}" data-action-label="${action}" data-prompt="${prompt}" data-from="${esc(step?.titles.join(' / ') ?? '')}" data-to="${esc(destination)}"
-        hx-post="/ui/lines/step" hx-encoding="multipart/form-data" hx-include="[id='lines-filter'],[id='step-evidence']"${hidden ? ' disabled' : ''}
-        hx-vals="${esc(JSON.stringify({ dir: 'next', ids: lines.map(l => l.id).join(','), process: point.processId, step: point.step }))}"
+    : nb.forward && required.length && !photo
+    ? lines.length > 1
+      ? `<small class="evidence-note">Для каждой строки нужен документ «${esc(required.map(r=>r.title).join(', '))}». Файл можно добавить по одной строке.</small>`
+      : `<details class="evidence-note"><summary>Приложить документ</summary>
+          <label class="step-evidence">${esc(required.map(r=>r.title).join(', '))} · до 5 МБ
+          <input type="file" name="evidence" id="step-evidence"></label></details>`
+    : '';
+  const forward = nb.forward && !allowed ? `<span>Выполняет — ${esc(photo?'Кладовщик':step.roles.map(r=>ROLE_TITLES[r] ?? r).join(', '))}</span>` : nb.forward
+    ? `<button type="button" data-testid="step-next" data-step-warning="${esc(point.processId+'.'+point.step)}" data-warning-key="batch.${esc(point.processId)}.${point.step}" data-action-label="${esc(action)}" data-prompt="${prompt}" data-from="${esc(step?.titles.join(' / ') ?? '')}" data-to="${esc(destination)}"
+        hx-post="/ui/lines/step" hx-encoding="multipart/form-data" hx-include="[id='lines-filter'],[id='step-evidence']"${hidden || lines.some(l=>l.checks?.length) ? ' disabled' : ''}
+        hx-vals="${esc(JSON.stringify({ dir: 'next', orderScope, ids: lines.map(l => l.id).join(','), process: point.processId, step: point.step }))}"
         hx-target="#lines-panel" hx-swap="outerHTML"
-        title="${esc(destination)}">${action}</button>`
+        title="${esc(destination)}">${esc(action)}</button>`
     : '<span class="hint" data-testid="step-end">процесс завершён</span>';
 
   return `<div class="steps-panel" data-testid="steps-panel" data-process="${esc(point.processId)}"
    data-step="${point.step}">
- <span class="hint" data-testid="steps-where">Процесс ${esc(point.processId)}, шаг
-   <strong>${point.step}</strong> из ${nb.total}</span>
- ${upload}<span class="buttons">${back} ${forward}</span>
+ <span class="hint" data-testid="steps-where" title="${esc(step.titles.join(' / '))}">${esc(step.nodes.join(' / '))} · ${point.step}/${nb.total}</span>
+ ${back} ${forward} ${clone} ${lines.length===1 ? upload : ''}
 </div>`;
 }

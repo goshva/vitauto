@@ -1,3 +1,5 @@
+import { routePercent } from '../domain/route-progress.ts';
+import { processById } from '../domain/process-map.ts';
 import { inlineCatalog } from './inline-catalog.ts';
 import { createHash } from 'node:crypto';
 import { displayValue } from './cell-value.ts';
@@ -12,7 +14,8 @@ import { effectiveCell } from '../domain/cell-policy.ts';
 import { manualLineField } from '../domain/manual-line-fields.ts';
 
 export interface CanonRowInput { id: string; [k: string]: unknown; }
-export interface CanonViewOptions { tasks?: boolean; view: 'sales' | 'purchases'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
+export interface CanonViewOptions {
+  hasSelection?: boolean; tasks?: boolean; view: 'sales' | 'purchases'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
 
 const esc = (v: unknown): string => v == null ? '' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const stateClass: Record<string, string> = { VALUE: 'ec-editable', NULL_VALUE: 'ec-null', ZERO_VALUE: 'ec-zero', RESTRICTED_VALUE: 'ec-restricted', SOURCE_NOT_IMPLEMENTED: 'ec-unavailable', SOURCE_UNAVAILABLE: 'ec-unavailable' };
@@ -33,13 +36,31 @@ const offerCellHtml = (rowId: string, offers: SupplyOffer[], chosen: unknown, ad
 
 // E1: флажок выбора строки — в СУЩЕСТВУЮЩЕЙ канон-колонке cell_select (НЕ 59-я). hx-include
 // сохраняет действующий отбор (E5); нативный checkbox даёт Tab/Space/Enter (E1 «клавиатура»).
-const markCellHtml = (lineId: string, marked: boolean): string => {
+function readinessAttrs(checks?:string[]) {
+  if (!checks) return '';
+  const blocked=checks.length>0;
+  const title=esc(blocked?checks.join(' '):'Готова к переходу');
+  return ` data-ready="${!blocked}" title="${title}" aria-description="${title}"`;
+}
+
+function routeProgress(processId?:string, step?:number) {
+  const total = processId && processById(processId)?.steps.length;
+  if (!total || !step || step<1 || step>total) return '';
+  // Доля пройденных переходов между стартом и финишем.
+  const percent = Math.round(routePercent(processId,step));
+  const label = `Шаг ${step} из ${total} · пройдено ${percent}% маршрута`;
+  return `<span class="row-progress" role="progressbar" aria-label="Ход процесса" aria-valuenow="${percent}"
+    aria-valuetext="${label}" title="${label}" style="--step-height:${percent}%"></span>`;
+}
+
+const markCellHtml = (lineId: string, marked: boolean, checks:string[]|undefined, indicator:string): string => {
   const checked = marked ? ' checked' : '';
   // После каждого подтверждённого изменения сервер заново рисует чекбокс и его следующее значение.
   return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc(lineId)}">
-    <input type="checkbox" class="row-mark" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
+    <input type="checkbox" class="row-mark"${readinessAttrs(checks)} data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
       hx-post="/ui/lines/${esc(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
       hx-trigger="change" hx-vals='{"selected":"${marked ? 'false' : 'true'}"}' hx-disabled-elt=".row-mark, .page-mark" role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
+    ${indicator}
   </td>`;
 };
 
@@ -89,13 +110,34 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   const choices = CANON_COLUMNS.map(c => c.id === 'cell_select'
     ? choice(c.id, 'Выбор строк') + choice(opts.tasks ? 'line_task' : 'line_card', opts.tasks ? 'Задача' : 'Карточка')
     : choice(c.id, columnTitle(c))).join('');
-  const selectedCount = rows.filter(row => row.actorMarked === true).length;
-  const allSelected = rows.length > 0 && selectedCount === rows.length;
-  const title = allSelected ? 'Снять выбор со всех строк на экране' : 'Выбрать все строки на экране';
+  const active = rows.filter(r=>!['closed','cancelled','refused'].includes(String(r.status)));
+  const readyGroups = new Map<string,typeof rows>();
+  for (const r of active) {
+    if (r.checks?.length!==0 || !r.orderGroup || !r.processId || !r.processStep) continue;
+    const key=JSON.stringify([r.orderGroup,r.processId,r.processStep,r.result,!!r.intake]);
+    if (!readyGroups.has(key)) readyGroups.set(key,[]);
+    readyGroups.get(key)!.push(r);
+  }
+  const quickPick = [...readyGroups.values()].map(group=>{
+    const r=group[0];
+    const label=[r.internalOrderNumber || r.clientOrderNumber || r.id.slice(0,8),
+      r.orderGroup.split('/')[1]!=='0' && 'Подзаказ №'+r.orderGroup.split('/')[1],
+      'Шаг '+r.processStep,r.factArticle || r.nomenclatureArticle].filter(Boolean).join(' · ');
+    const params={ids:group.map(row=>row.id).join(','),selected:'true'};
+    return `<button type="button" class="pick-ready" data-testid="select-visible-ready"
+      hx-post="/ui/lines/select-page" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
+      hx-disabled-elt=".pick-ready, .row-mark, .page-mark" hx-vals="${esc(JSON.stringify(params))}"
+      title="Выбрать готовые строки в списке · ${esc(label)}">${readyGroups.size===1?'Выбрать готовые':esc(label)} (${group.length})</button>`;
+  }).join('');
+  const selectedCount = active.filter(row => row.actorMarked === true).length;
+  const allSelected = active.length > 0 && selectedCount === active.length;
+  const mixed = new Set(active.map(r=>r.orderGroup)).size>1;
+  const title = mixed ? 'Откройте один заказ или подзаказ для выбора всех строк'
+    : allSelected ? 'Снять выбор с активных строк' : 'Выбрать все активные строки на экране';
   const pageMark = `<input type="checkbox" class="page-mark" aria-label="${title}" title="${title}"
-    ${allSelected ? 'checked' : ''} ${rows.length ? '' : 'disabled'} ${selectedCount && !allSelected ? 'data-mixed' : ''}
+    ${allSelected ? 'checked' : ''} ${active.length && !mixed ? '' : 'disabled'} ${selectedCount && !allSelected ? 'data-mixed' : ''}
     hx-post="/ui/lines/select-page" hx-trigger="change" hx-include="#lines-filter"
-    hx-vals='${esc(JSON.stringify({ ids: rows.map(row => row.id).join(','), selected: String(!allSelected) }))}'
+    hx-vals='${esc(JSON.stringify({ ids: active.map(row => row.id).join(','), selected: String(!allSelected) }))}'
     hx-disabled-elt=".row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">`;
   const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id === 'cell_select' ? `<th scope="col">${opts.tasks ? 'Задача' : 'Карточка'}</th>` : ''}`).join('\n      ');
   const stripeFor = orderStripes();
@@ -105,7 +147,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     const markedCell = line.cells.find((c) => c.id === 'cell_select');
     const isMarked = markedCell ? markedCell.value === true : false;
     const tds = line.cells.map((cell) => {
-      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked) + (opts.tasks ?
+      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked, r.checks, routeProgress(r.processId,r.processStep)) + (opts.tasks ?
         `<td><button type="button" class="open-line-card task-label" data-line="${esc(line.id)}" aria-haspopup="dialog">${esc(r.taskLabel)}</button>${inlineCatalog(r,opts.role)}</td>` :
         `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button>${inlineCatalog(r,opts.role)}</td>`);
       if (opts.role === 'admin' && r.operation === 'sale' && cell.state === 'NULL_VALUE' &&
@@ -155,6 +197,8 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   }).join('\n    ');
   return `<section class="order-grid" aria-label="Реестр строк">
   <div class="grid-tools"><strong>Строк в списке · ${rows.length}</strong>
+    ${opts.hasSelection || !quickPick ? '' : readyGroups.size===1 ? quickPick :
+      `<details class="order-commands ready-menu"><summary>Выбрать готовые ▾</summary><div class="command-list">${quickPick}</div></details>`}
     <button type="button" class="configure-columns" aria-haspopup="dialog">Настроить столбцы</button>
     <dialog class="column-settings" aria-labelledby="column-settings-title">
       <header><h2 id="column-settings-title">Видимые столбцы</h2>

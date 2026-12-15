@@ -1,3 +1,4 @@
+import { incomingRequest } from './line-tasks.ts';
 import { savePicking } from './picking.ts';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -33,8 +34,15 @@ export async function saveStepEvidence(client: PoolClient, lineId: string, proce
 }
 
 export async function stepFacts(client: Pick<PoolClient, "query">, lineId: string) {
+  return (await batchFacts(client,[lineId]))[0] ?? {};
+}
+
+export async function batchFacts(client: Pick<PoolClient, "query">, ids:string[]) {
+  const params:unknown[]=[ids];
   const { rows } = await client.query<Record<string, string | null>>(
-    `select so.status supplier_state, sh.status shipment_state, ret.status return_state,
+    `select l.id, ${incomingRequest(params)}::text as intake,
+            exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)::text as pending,
+            so.status supplier_state, sh.status shipment_state, ret.status return_state,
             ret.kind return_kind, wo.status work_state, rc.posted::text posted,
             l.quantity::text qty, l.nomenclature_id part, l.supplier_id vendor,
             l.supplier_order_id order_id, so.number order_number, n.name item, n.article,
@@ -60,8 +68,8 @@ export async function stepFacts(client: Pick<PoolClient, "query">, lineId: strin
        left join shipment sh on sh.id=l.shipment_doc_id and sh.deleted_at is null
        left join return_order ret on ret.id=l.return_id and ret.deleted_at is null
        left join work_order wo on wo.id=l.work_order_id and wo.deleted_at is null
-       where l.id=$1`, [lineId]);
-  return rows[0] ?? {};
+       where l.id=any($1::uuid[])`, params);
+  return rows;
 }
 
 export function documentType(bytes:Buffer) {

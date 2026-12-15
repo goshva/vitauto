@@ -1,3 +1,4 @@
+import { oneOrder } from './order-scope.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { guard } from './auth.ts';
@@ -118,6 +119,7 @@ linesLifecycle.openapi(createRoute({
       'Нет отмеченных строк. Отметьте строки в списке и повторите.'));
   }
 
+  await oneOrder(pool,marked.rows.map(l=>l.id));
   const deletable = marked.rows.filter((l) => DELETABLE.includes(l.status));
   const skipped = marked.rows
     .filter((l) => !DELETABLE.includes(l.status))

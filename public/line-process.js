@@ -91,6 +91,20 @@ function renderLineProcess(panel, card, send) {
   panel.replaceChildren();
   panel.hidden = false;
   panel.dataset.level = 'idle';
+  for (const link of card.links || []) {
+    const closed = link.field==='process_clone';
+    const note = document.createElement('p');
+    note.textContent = (closed ? 'Процесс завершён. ' : 'Новая строка с шага '+link.details.toStep+'. ')+
+      'Причина — '+link.comment+'. Новые данные — '+link.details.instructions+' ';
+    const jump = document.createElement('button');
+    jump.type='button';
+    jump.className='open-line-card';
+    jump.dataset.line=closed ? link.details.clone : link.details.source;
+    jump.textContent=closed ? 'Открыть новую строку' : 'Открыть оригинал';
+    note.append(jump);
+    panel.append(note);
+    if (closed) return;
+  }
   if (card.work?.tasks) {
     const tasks=document.createElement('p');
     tasks.textContent='Мои работы · '+card.work.tasks;
@@ -141,6 +155,10 @@ function renderLineProcess(panel, card, send) {
     if (card.catalog) renderLineCatalog(panel,card,send);
     if (card.intake) {
       const button = document.createElement('button');
+      const ready = document.createElement('strong');
+      ready.textContent='✓ Заказ клиента найден. Заявку можно принять.';
+      panel.dataset.level='safe';
+      panel.append(ready,document.createElement('br'));
       const action = card.step === 1 ? 'Принять заявку' : 'Завершить регистрацию';
       lineWarnings.label(button,'register.'+card.process+'.'+card.step,action+' → M2');
       button.onclick = async () => {
@@ -287,7 +305,8 @@ document.addEventListener('htmx:confirm',async event => {
   const params = JSON.parse(button.getAttribute('hx-vals'));
   if (!await lineWarnings.ask(button,button.dataset.prompt || 'Перевести выбранные строки?',button.dataset.from,button.dataset.to,
     'Шаг и статус будут сверены с документами. Если одна строка не пройдёт проверку, вся группа останется на месте.',
-    'Выбрано строк — '+params.ids.split(',').length+'.')) return;
+    'Выбрано строк — '+params.ids.split(',').length+'.'+
+    (Number(params.orderScope?.split('/')[2])>params.ids.split(',').length?' Они перейдут в отдельный подзаказ.':''))) return;
   if (!button.isConnected) return;
   button.setAttribute('hx-vals',JSON.stringify({...params,confirmed:true}));
   event.detail.issueRequest(true);

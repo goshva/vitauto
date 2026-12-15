@@ -1,3 +1,4 @@
+import { oneOrder } from './order-scope.ts';
 import { paymentStage } from './payment-stage.ts';
 import { runSalesJob } from './sales-job.ts';
 import { Hono } from 'hono';
@@ -25,6 +26,7 @@ async function markedIds(): Promise<{ id: string; status: string }[]> {
       where not l.deleted
       order by l.order_date, l.id`,
   );
+  if (r.rows.length) await oneOrder(pool,r.rows.map(l=>l.id));
   return r.rows;
 }
 

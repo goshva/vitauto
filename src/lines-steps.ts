@@ -1,3 +1,5 @@
+import { routePart } from './order-scope.ts';
+import type { Context } from 'hono';
 import { assertNoTransfer,scheduleTransfer } from './zone-tasks.ts';
 import { purchasePoint } from './card-purchase.ts';
 import { incomingRequest } from './line-tasks.ts';
@@ -55,7 +57,7 @@ const StepBody = z.object({
   confirmed: z.boolean().optional(),
   reserve: z.boolean().optional(),
   attachment: attachmentSchema.optional(),
-  selection: z.object({ ids: z.array(uuid).min(1), process: z.string(), step: z.number().int() }).optional(),
+  selection: z.object({ orderScope:z.string().optional(), ids: z.array(uuid).min(1), process: z.string(), step: z.number().int() }).optional(),
   dir: z.enum(['next']).describe('next — на следующий шаг; движение назад запрещено (DEC-OWNER-16)'),
 });
 
@@ -85,11 +87,13 @@ const stepRoute = createRoute({
   },
 });
 
-lineSteps.openapi(stepRoute, async (c) => {
+lineSteps.openapi(stepRoute, async c => moveLines(c,c.req.valid('json')));
+
+export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versions?:Map<string,number>) {
   // Схема тела принимает единственное значение `dir = next`; запрос с `prev` отклоняется
   // валидацией (400, `validation_failed`) ДО этого кода. Направление здесь не читается
   // намеренно: читать нечего — обратного движения в контракте нет (DEC-OWNER-16).
-  const { selection, attachment, line: single, confirmed, reserve } = c.req.valid('json');
+  const { selection, attachment, line: single, confirmed, reserve } = input;
   const role = roleOf(c);
   if (single && (selection || (role !== 'admin' && role !== 'manager' && role !== 'storekeeper')))
     return problemResponse(c, new Problem(403,'single_scope','Нет права на это действие в карточке.'));
@@ -101,17 +105,17 @@ lineSteps.openapi(stepRoute, async (c) => {
   try {
     await client.query('begin');
 
-    const args:unknown[] = single ? [single.id] : selection ? [actorId] : [];
+    const args:unknown[] = versions ? [[...versions.keys()]] : single ? [single.id] : selection ? [actorId] : [];
     const intake = role === 'manager' || role === 'admin' ? incomingRequest(args) : 'false';
     const marked = await client.query<MarkedStep>(
       `select l.id, l.version, l.operation, ${intake} as intake, l.status, l.process_id, l.process_step,
               coalesce(f.fact_name, l.id::text) as name
          from line l
-         ${single ? '' : selection ? 'join line_selection s on s.line_id = l.id and s.actor_id = $1' : 'join line_mark m on m.id = l.id and m.marked'}
+         ${versions || single ? '' : selection ? 'join line_selection s on s.line_id = l.id and s.actor_id = $1' : 'join line_mark m on m.id = l.id and m.marked'}
          left join line_fact f on f.id = l.id
-        where not l.deleted ${single ? 'and l.id=$1' : ''}
+        where not l.deleted ${versions ? 'and l.id=any($1::uuid[])' : single ? 'and l.id=$1' : ''}
         order by l.order_date, l.id
-        for update of l${single ? '' : selection ? ', s' : ', m'}`, args,
+        for update of l${versions || single ? '' : selection ? ', s' : ', m'}`, args,
     );
 
     if (marked.rowCount === 0) {
@@ -121,11 +125,13 @@ lineSteps.openapi(stepRoute, async (c) => {
     }
 
     const rows = marked.rows;
+    if ((await client.query("select 1 from audit_log where entity='line' and field='process_clone' and entity_id=any($1::uuid[]) limit 1",[rows.map(l=>l.id)])).rowCount)
+      throw new Problem(409,'process_finished','Исходный процесс завершён. Откройте новую строку из карточки исходной.');
     if (single && (single.version !== rows[0]!.version || single.process !== rows[0]!.process_id
       || single.step !== rows[0]!.process_step)) throw new Problem(409,'version_conflict','Строка изменилась. Откройте карточку заново.');
     if (selection) {
       const expected = new Set(selection.ids);
-      if (expected.size !== rows.length || rows.some(r => !expected.has(r.id)
+      if (versions && rows.some(r=>versions.get(r.id)!==r.version) || expected.size !== rows.length || rows.some(r => !expected.has(r.id)
         || r.process_id !== selection.process || r.process_step !== selection.step)) {
         await client.query('rollback');
         return problemResponse(c, new Problem(409, 'selection_changed', 'Выбор или шаг изменился. Обновите список.'));
@@ -191,6 +197,7 @@ lineSteps.openapi(stepRoute, async (c) => {
     }
     if (attachment && rows.length !== 1) throw new Problem(409, 'attachment_scope', 'Для приложения файла выберите одну строку.');
     await assertNoTransfer(client,rows.map(r=>r.id));
+    const part = await routePart(client,rows.map(r=>r.id),false,selection?.orderScope);
     const files: string[] = [];
     let status = target.status;
     for (const line of rows) {
@@ -223,7 +230,7 @@ lineSteps.openapi(stepRoute, async (c) => {
       await record(c, {
         entity: 'line', entityId: line.id, action: 'step',
         field: 'process_step', oldValue: String(line.process_step), newValue: String(target.n),
-        details: { process, accepting, nodes: step.nodes, stepRoles: step.roles, evidence, confirmed, reserve:review.reserve,
+        details: { process, part, accepting, nodes: step.nodes, stepRoles: step.roles, evidence, confirmed, reserve:review.reserve,
           fromStatus:line.status, toStatus:review.result, warnings:review.warnings },
       }, client, {strict:true});
       if (handoff) {
@@ -241,7 +248,7 @@ lineSteps.openapi(stepRoute, async (c) => {
 
     await client.query('commit');
     return c.json({
-      processed: rows.length,
+      part, processed: rows.length,
       total: marked.rowCount!,
       step: handoff?.n ?? target.n,
       files,
@@ -254,4 +261,4 @@ lineSteps.openapi(stepRoute, async (c) => {
   } finally {
     client.release();
   }
-});
+}

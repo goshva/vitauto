@@ -1,3 +1,4 @@
+import { oneOrder } from './order-scope.ts';
 import { pool } from './db.ts';
 
 // M4, включая заказ недостающего количества после резерва (K5).
@@ -26,6 +27,7 @@ export async function runSalesJob(selection: Selection) {
       await db.query('rollback');
       return null;
     }
+    await oneOrder(db,marked.rows.map(l=>l.id));
     const job = await db.query<{ id: string }>(
       "insert into job (kind, state) values ('in_work', 'running') returning id",
     );

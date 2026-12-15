@@ -1,7 +1,7 @@
 import { PROCESSES } from './domain/process-map.ts';
 
 // SQL для запросов с псевдонимом l. Номера шагов зависят от маршрута.
-export const paymentStage = 'case '+PROCESSES.flatMap(p=>p.steps.flatMap(s=>{
+export const paymentStage = "case when l.status='closed' then null "+PROCESSES.flatMap(p=>p.steps.flatMap(s=>{
   const node = s.nodes.find(n=>n==='P1'||n==='M7');
   return node ? [`when l.process_id='${p.id}' and l.process_step=${s.n} then '${node}'`] : [];
 })).join(' ')+' end';

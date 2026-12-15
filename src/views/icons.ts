@@ -31,6 +31,7 @@ const PATHS: Record<string, string> = {
   // Профиль.
   user: '<circle cx="8" cy="5.5" r="2.8"/><path d="M2.5 14.5c0-3 2.5-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/>',
   // Свернуть панель: две вертикальные линии и стрелка влево.
+  back: '<path d="M14 8H2m5-5L2 8l5 5"/>',
   collapse: '<path d="M2 3v10"/><path d="M13 8H6"/><path d="M9 5l-3 3 3 3"/>',
   // Сменить тему: половина залита — «день и ночь».
   theme: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/>',

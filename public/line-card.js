@@ -101,6 +101,23 @@
     };
     return form;
   }
+  function currentFields(card) {
+    const ids = new Set(['qty','comment']);
+    const add = names => names.split(' ').forEach(name=>ids.add(name));
+    const has = nodes => nodes.split(' ').some(n=>card.nodes.includes(n));
+    if (has('N1 M1')) add('order_date order_internal_number order_client_number customer contract urgency_fact vehicle_plate_fact territory_fact name_fact article_fact qty_fact unit_fact');
+    else add('name article unit');
+    if (has('M2 A1 K8')) add('name_fact article_fact qty_fact unit_fact vehicle_plate_fact vin_fact brand_fact model_fact code_aa stock_qty ordered_in_transit_qty');
+    if (has('M3 M8 M9 K2 K3 G3')) add('stock_qty reserve_qty stock_cell batch_fifo assembly_sent_date');
+    if (has('M4 P1 M7 P2 M13')) add('supplier supplier_order_date delivery_term price sum code_aa');
+    if (has('P1 M7 A3')) add('invoice_number invoice_date payment_form paid_status');
+    if (has('K1 K2 M16 K6 P3')) add('supplier receipt_date upd_date upd_number stock_cell batch_fifo');
+    if (has('M11 M12 K5 M15 K7 M19 N2a N3 N4')) add('customer shipment_date shipment_number');
+    if (has('M15 K7')) add('doc_signed_original');
+    if (card.nodes.some(n=>n.startsWith('G')) || has('M2 M3 M4 K1')) add('service_type');
+    if (card.nodes.some(n=>n.startsWith('G'))) add('vehicle_plate_fact vin_fact qty_norm_hours_client');
+    return ids;
+  }
   async function load(id) {
     const url = '/ui/lines/' + encodeURIComponent(id) + '/card';
     const get = () => fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});
@@ -151,10 +168,22 @@
     };
     renderLineProcess(dialog.querySelector('.card-process'),card,send);
     title.textContent = card.number || 'Строка заказа';
+    const keepOpen = fields.querySelector('.card-more[open]') && fields.dataset.step===String(card.step);
+    fields.dataset.step=String(card.step);
     fields.replaceChildren();
+    const visible = currentFields(card);
+    const heading=document.createElement('h3');
+    heading.textContent=card.nodes.length?'Данные этапа · '+card.nodes.join(' + '):'Данные заявки';
+    const more=document.createElement('details');
+    more.className='card-more';
+    more.open=!!keepOpen;
+    const summary=document.createElement('summary');
+    summary.textContent='Все остальные поля';
+    more.append(summary);
+    fields.append(heading);
     for (const cell of card.cells) {
       if (card.shipment && cell.id === 'shipment_date') {
-        fields.append(shipmentForm(card.shipment));
+        (visible.has(cell.id)?fields:more).append(shipmentForm(card.shipment));
         continue;
       }
       if (card.shipment && cell.id === 'shipment_number') continue;
@@ -185,30 +214,18 @@
         button.setAttribute('aria-label', 'Сохранить поле «' + cell.title + '»');
         button.setAttribute('data-icon', 'save');
         button.innerHTML = '<svg class="action-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8"/></svg>';
+        button.hidden = true;
+        input.dataset.initial = input.type === 'checkbox' ? String(input.checked) : input.value;
         form.append(input,button);
-        // Кнопка видна только при изменении в связанном input: база — dataset.value
-        // (заполняется при создании и после успешной отправки, не от текущего поля —
-        // иначе «изменение» неотличимо от повторного открытия с тем же значением).
-        // База хранится в том же виде, что и input.value: строка «как есть» (не JSON —
-        // JSON.stringify добавлял бы кавычки, и сравнение всегда было бы «изменено»).
-        button.dataset.value = input.type === 'checkbox' ? String(input.checked === true) : (cell.value ?? '');
-        function reflectCard() {
-          const changed = input.type === 'checkbox'
-            ? input.checked !== (button.dataset.value === 'true')
-            : input.value !== button.dataset.value;
-          button.hidden = !changed;
-        }
-        reflectCard();
-        input.addEventListener('input', reflectCard);
-        input.addEventListener('change', reflectCard);
         row.append(form);
       } else {
         const value = document.createElement('span');
         value.textContent = (cell.demo ? 'Демо · ' : '') + display(cell);
         row.append(value);
       }
-      fields.append(row);
+      (visible.has(cell.id)?fields:more).append(row);
     }
+    fields.append(more);
   }
   document.addEventListener('click', async event => {
     const open = event.target.closest('.open-line-card');
@@ -227,6 +244,7 @@
     try {
       await load(currentId);
       message.textContent = '';
+      if (open.dataset.shipment) fields.querySelector('.card-more').open=true;
       if (open.dataset.shipment) fields.querySelector('[name="' + open.dataset.shipment + '"]')?.focus();
     }
     catch (error) {
@@ -250,20 +268,15 @@
     event.preventDefault();
     if (saving) return;
     const form = event.target;
+    if (form.matches('form[data-field]') && !syncFieldSave(form.elements.value)) return;
     if (fields.querySelector('.line-services[data-changed]')) {
       message.textContent='Сначала сохраните выбранные услуги.';
       return;
     }
     const input = form.elements.value;
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
-    // После успешного сохранения база сравнения кнопки обновляется новым значением,
-    // иначе кнопка осталась бы видимой при том же значении (изменение ≠ повторное открытие).
     const btn = form.querySelector('button');
-    if (btn) {
-      btn.dataset.value = input.type === 'checkbox' ? String(value === true) : String(value ?? '');
-      btn.hidden = true;
-    }
-    if (!await confirmLineEdit(btn || form.querySelector('button'), form.dataset.field, form.dataset.title,
+    if (!await confirmLineEdit(btn, form.dataset.field, form.dataset.title,
       JSON.parse(form.dataset.before), value, form.dataset.status)) return;
     saving = true;
     message.textContent = 'Сохранение…';
@@ -274,6 +287,8 @@
       });
       if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить поле.');
       dirty = true;
+      input.dataset.initial = input.type === 'checkbox' ? String(value) : String(value ?? '');
+      syncFieldSave(input);
       await reloadKeepingDrafts(form);
       message.textContent = 'Поле сохранено.';
     } catch (error) { message.textContent = error.message; }
@@ -293,8 +308,21 @@
       if (!draft) continue;
       const el = other.elements.value;
       [el.value,el.checked] = draft;
-      el.dataset.changed = 'true';
+      syncFieldSave(el);
     }
   }
-  fields.addEventListener('input', event => { event.target.dataset.changed = 'true'; });
+  function syncFieldSave(input) {
+    const initial = input.dataset.initial;
+    const value = input.type === 'checkbox' ? String(input.checked) : input.value;
+    const changed = input.type === 'number' && value !== '' && initial !== ''
+      ? Number(value) !== Number(initial) : value !== initial;
+    input.form.querySelector('button').hidden = !changed;
+    if (changed) input.dataset.changed = 'true';
+    else delete input.dataset.changed;
+    return changed;
+  }
+  fields.addEventListener('input', event => {
+    if (event.target.matches('form[data-field] input[name=value]')) syncFieldSave(event.target);
+    else event.target.dataset.changed = 'true';
+  });
 })();

@@ -18,17 +18,11 @@ const listSql = (task = 'null::text', extended = false) => `
            f.client_order_number as "clientOrderNumber", l.version, l.author_id as "authorId",
            l.process_id as "processId", l.process_step as "processStep",
            row_number() over(order by l.order_date,l.id) as "order",
-           grp.key as "orderGroup", count(*) over (partition by l.operation,grp.key) as "orderSize",
+           grp.order_key as "orderKey",grp.part_no as "part",
+           concat(grp.order_key,'/',grp.part_no) as "orderGroup", count(*) over (partition by grp.order_key,grp.part_no) as "orderSize",
            ${task} as "taskLabel"
     from line l left join line_fact f on f.id=l.id
-    cross join lateral (values (coalesce(
-      l.customer_order_id::text,
-      case when nullif(trim(l.internal_order_number), '') is not null
-        then concat('internal:', l.customer_id, ':', trim(l.internal_order_number)) end,
-      case when nullif(trim(f.client_order_number), '') is not null
-        then concat('client:', l.customer_id, ':', trim(f.client_order_number)) end,
-      concat('line:', l.id)
-    ))) grp(key)
+    join line_order_scope grp on grp.id=l.id
     where not l.deleted
   ), page as materialized (
     select v.id,v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
@@ -36,7 +30,7 @@ const listSql = (task = 'null::text', extended = false) => `
            -- Список идёт от САМОГО БОЛЬШЕГО «№ п/п» (сначала новые): ключ группы — max,
            -- иначе группы заказов разошлись бы по возрастанию.
            max(v."order") over (partition by v."orderGroup") as first_row
-    from ${extended ? `(select base.*,g."orderGroup",g."orderSize",g.version,g."authorId",g."processId",g."processStep",g."taskLabel"
+    from ${extended ? `(select base.*,g."orderKey",g."part",g."orderGroup",g."orderSize",g.version,g."authorId",g."processId",g."processStep",g."taskLabel"
       from grouped g join line_view base on base.id=g.id)` : 'grouped'} v
     %WHERE%
     order by priority desc,first_row desc,v."order" desc
@@ -94,20 +88,28 @@ export const LIST_SQL = listSql();
 // исходной версии).
 export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string): { sql: string; params: unknown[] } {
   const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
-  const { where, params } = buildFilter(all);
+  const filter = buildFilter(all);
+  const params = filter.params;
+  let where = actorId && filters.marked !== undefined
+    ? filter.where.replace(/marked = (true|false)/, 'exists (select 1 from line_selection chosen where chosen.line_id=v.id and chosen.actor_id=$ACTOR) = $1')
+    : filter.where;
   // D02: единый порядок «SQL ↔ параметры»: слоты в SQL идут в порядке
   // условия фильтра ($1..$n) → LIMIT ($n+1) → actorId ($n+2, если задан),
   // и массив параметров строится в ТОМ ЖЕ порядке (без лишнего null и без
   // «нумеровать в конце, класть в начало»).
+  if (filters.orderKey) {
+    where += ' and v."orderKey"=$'+params.push(filters.orderKey);
+    if (filters.part) where += ' and v."part"=$'+params.push(filters.part);
+  }
   const task = taskRole ? taskExpression(taskRole,params) : undefined;
   const limitSlot = params.length + 1;
   const dollar = '$';
   const actorSql = actorId != null ? `${dollar}${limitSlot + 1}` : 'null';
-  const extended = Object.keys(filters).some(key => !['view','tasks','number','clientNumber','status'].includes(key));
+  const extended = Object.keys(filters).some(key => !['view','tasks','orderKey','part','number','clientNumber','status'].includes(key));
   const sql = listSql(task, extended)
     .replace('%WHERE%', task ? where + ' and v."taskLabel" is not null' : where)
     .replace('%LIMIT%', `$${limitSlot}`)
-    .replace('$ACTOR', actorSql);
+    .replaceAll('$ACTOR', actorSql);
   params.push(limit);
   if (actorId != null) params.push(actorId);
   return { sql, params };

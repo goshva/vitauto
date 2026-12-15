@@ -108,7 +108,7 @@ export function buildFilter(f: LineFilters): { where: string; params: unknown[] 
 /** Сколько условий задано — для подписи на экране. */
 export const filterCount = (f: LineFilters): number =>
   Object.entries(f).filter(([k, v]) =>
-    !['view', 'limit', 'cursor', 'tasks'].includes(k) && v !== undefined && v !== '').length;
+    !['view', 'limit', 'cursor', 'tasks', 'orderKey', 'part', 'mode', 'page'].includes(k) && v !== undefined && v !== '').length;
 
 /** Поля, которые экран передаёт в отбор. Порядок — порядок панели. */
 const FORM_KEYS = [
@@ -125,6 +125,12 @@ const FORM_KEYS = [
  */
 export function filtersOf(query: Record<string, string | undefined>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  if (query.mode==='orders') out.mode='orders';
+  if (/^\d{1,6}$/.test(query.page??'')) out.page=query.page;
+  if (/^[0-9a-f]{32}$/.test(query.orderKey??'')) {
+    out.orderKey=query.orderKey;
+    if (/^\d{1,18}$/.test(query.part??'')) out.part=query.part;
+  }
   if (query.tasks === 'mine' || query.tasks === 'all') out.tasks = query.tasks;
   for (const k of FORM_KEYS) if (query[k]) out[k] = query[k];
   for (const k of ['qtyFrom', 'qtyTo'] as const) {

@@ -1,3 +1,4 @@
+import { oneOrder } from './order-scope.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
 import { pool } from './db.ts';
@@ -78,7 +79,9 @@ transitions.openapi(transitionRoute, async (c) => {
         'Нет отмеченных строк. Отметьте строки в списке и повторите.'));
     }
 
+    await oneOrder(client,marked.rows.map(l=>l.id));
     const pending = new Set((await client.query('select line_id from zone_task where done_at is null')).rows.map(t=>t.line_id));
+    const finished = new Set((await client.query("select entity_id from audit_log where entity='line' and field='process_clone' and entity_id=any($1::uuid[])",[marked.rows.map(l=>l.id)])).rows.map(r=>r.entity_id));
     const skipped: string[] = [];
     let processed = 0;
     // Итог резерва — оператору (ФТ v11: показывать результат частичного резерва).
@@ -86,6 +89,7 @@ transitions.openapi(transitionRoute, async (c) => {
     let backordered = 0;
 
     for (const line of marked.rows) {
+      if (finished.has(line.id)) { skipped.push(line.name+' — процесс завершён, работа продолжается в новой строке'); continue; }
       if (pending.has(line.id)) { skipped.push(line.name+' — ожидается перемещение кладовщиком'); continue; }
       const denial = checkTransition(to, line.status);
       if (denial) {

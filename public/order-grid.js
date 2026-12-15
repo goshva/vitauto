@@ -1,4 +1,46 @@
 // Делегирование сохраняет переходы после обновления реестра через HTMX.
+const readinessTip = document.createElement('div');
+readinessTip.className='readiness-tip';
+readinessTip.hidden=true;
+document.body.append(readinessTip);
+function showReadiness(event) {
+  const icon=event.target.closest('.row-mark[data-ready]');
+  if (!icon) return;
+  icon.removeAttribute('title');
+  readinessTip.textContent=icon.getAttribute('aria-description');
+  readinessTip.hidden=false;
+  const rect=icon.getBoundingClientRect();
+  readinessTip.style.left=Math.max(6,Math.min(rect.right+8,innerWidth-readinessTip.offsetWidth-6))+'px';
+  readinessTip.style.top=Math.max(6,Math.min(rect.top-6,innerHeight-readinessTip.offsetHeight-6))+'px';
+}
+function hideReadiness() { readinessTip.hidden=true; }
+for (const name of ['pointerover','focusin']) document.addEventListener(name,showReadiness);
+for (const name of ['pointerout','focusout','scroll','htmx:beforeSwap']) document.addEventListener(name,hideReadiness,true);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') hideReadiness(); });
+function countOrderSend(dialog) {
+  const count=[...dialog.querySelectorAll('input[name=group]:checked')].reduce((n,box)=>n+Number(box.dataset.count),0);
+  const submit=dialog.querySelector('button[type=submit]');
+  submit.disabled=!count;
+  submit.textContent='Отправить ('+count+')';
+}
+document.addEventListener('click', event=>{
+  const button=event.target.closest('button');
+  if (!button) return;
+  if (button.hasAttribute('data-cancel-send')) return button.closest('dialog').close();
+  if (!button.matches('[data-send-part],[data-all-ready]')) return;
+  const dialog=button.closest('tr').querySelector('.send-dialog');
+  for (const box of dialog.querySelectorAll('input[name=group]'))
+    box.checked=!button.dataset.sendPart || box.dataset.part===button.dataset.sendPart;
+  countOrderSend(dialog);
+  if (!dialog.open) dialog.showModal();
+});
+document.addEventListener('change',event=>{
+  if (event.target.matches('.send-dialog input[name=group]')) countOrderSend(event.target.closest('dialog'));
+});
+document.addEventListener('htmx:afterRequest',event=>{
+  if (event.detail.failed && event.detail.elt.matches('.send-dialog form'))
+    event.detail.elt.querySelector('[role=alert]').textContent='Не удалось подтвердить результат. Обновите список перед повторной отправкой.';
+});
 function syncPageMark() {
   const mark = document.querySelector('.page-mark');
   if (mark) mark.indeterminate = mark.hasAttribute('data-mixed');
@@ -7,11 +49,15 @@ syncPageMark();
 document.addEventListener('htmx:afterSwap', syncPageMark);
 document.addEventListener('htmx:afterRequest', event => {
   const mark = event.detail.elt;
-  if (event.detail.failed && mark.matches('[data-testid="step-next"]')) {
+  if (event.detail.failed && mark.matches('[data-testid="step-next"], .clone-form, .pick-ready')) {
     const hint = document.querySelector('[data-testid="actions-hint"]');
     let message = 'Не удалось переместить строку. Обновите список.';
     try { message = JSON.parse(event.detail.xhr.responseText).message || message; } catch {}
     if (hint) { hint.setAttribute('role', 'alert'); hint.textContent = message; }
+    if (mark.matches('.clone-form')) {
+      mark.querySelector('[role="alert"]').textContent = message;
+      return;
+    }
     const menu = mark.closest('details');
     if (menu) menu.open = false;
   }
@@ -22,6 +68,7 @@ document.addEventListener('htmx:afterRequest', event => {
   if (hint) {
     hint.setAttribute('role', 'alert');
     hint.textContent = 'Не удалось сохранить выбор. Обновите список и повторите.';
+    try { hint.textContent = JSON.parse(event.detail.xhr.responseText).message || hint.textContent; } catch {}
   }
 });
 document.addEventListener('click', event => {
@@ -113,97 +160,6 @@ function refreshAfterCatalog(id) {
     (control || cell).focus({preventScroll:true});
   }
 
-  // Якорь хранится по id, поскольку после отметки HTMX заменяет строки.
-  let anchor, range, pending=false, rangeFocus;
-  const rowsOf = row => [...row.parentElement.rows].filter(r=>r.matches('.line-row:not([hidden])'));
-  const between = (rows,from,to) => rows.slice(Math.min(from,to),Math.max(from,to)+1);
-  function markRange(rows,selected) {
-    const form=document.querySelector('#lines-filter');
-    if (!form || pending || !rows.length) return;
-    pending=true;
-    const active=document.activeElement.closest(cellSelector);
-    rangeFocus=active && {id:active.parentElement.dataset.rowId,index:active.cellIndex};
-    const controls=document.querySelectorAll('.row-mark,.page-mark');
-    controls.forEach(mark=>mark.disabled=true);
-    const values=Object.fromEntries(new FormData(form));
-    values.ids=rows.map(row=>row.dataset.rowId).join(',');
-    values.selected=String(selected);
-    const finish=()=>{
-      pending=false;
-      rangeFocus=null;
-      controls.forEach(mark=>mark.disabled=false);
-      if (form.isConnected) {
-        const hint=document.querySelector('[data-testid="actions-hint"]');
-        if (hint) hint.textContent='Не удалось подтвердить выделение. Обновите список.';
-      }
-    };
-    htmx.ajax('POST','/ui/lines/select-page',{target:'#lines-panel',swap:'outerHTML',values}).then(finish,finish);
-  }
-  document.addEventListener('change',event=>{
-    if (event.target.matches('.page-mark')) anchor=null;
-    if (event.target.matches('.row-mark')) anchor=event.target.dataset.rowId;
-  },true);
-  document.addEventListener('mousedown',event=>{
-    const cell=event.target.closest(cellSelector);
-    if (!event.shiftKey || !cell || event.target.closest('form,textarea,select,input:not(.row-mark)')) return;
-    const active=document.activeElement.closest(cellSelector);
-    if (!anchor && active) anchor=active.parentElement.dataset.rowId;
-    event.preventDefault();
-  });
-  document.addEventListener('click',event=>{
-    const cell=event.target.closest(cellSelector);
-    if (!cell || event.target.closest('form,select,textarea,input:not(.row-mark)')) return;
-    const row=cell.parentElement;
-    if (!event.shiftKey) {
-      anchor=row.dataset.rowId;
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    if (pending) return;
-    const rows=rowsOf(row);
-    const end=rows.indexOf(row);
-    let start=rows.findIndex(r=>r.dataset.rowId===anchor);
-    if (start<0) start=end;
-    const first=rows[start].querySelector('.row-mark');
-    // У checkbox checked меняется до события click, defaultChecked — состояние сервера.
-    const selected=start!==end || !first.defaultChecked;
-    anchor=rows[start].dataset.rowId;
-    focusCell(cell);
-    markRange(between(rows,start,end),selected);
-  },true);
-  document.addEventListener('keydown',event=>{
-    if (!event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
-        !['ArrowUp','ArrowDown'].includes(event.key)) return;
-    const cell=event.target.closest(cellSelector);
-    if (!cell || event.target.closest('form,select,textarea,input:not(.row-mark)')) return;
-    event.preventDefault();
-    if (pending) return;
-    const row=cell.parentElement;
-    if (!range) {
-      const rows=rowsOf(row);
-      const start=rows.indexOf(row);
-      range={rows,start,end:start};
-      anchor=row.dataset.rowId;
-    }
-    const {rows,start}=range;
-    const end=range.end+(event.key==='ArrowUp'?-1:1);
-    if (!rows[end]) return;
-    range.end=end;
-    rows.forEach((r,i)=>r.classList.toggle('range-preview',i>=Math.min(start,end) && i<=Math.max(start,end)));
-    focusCell(rows[end].cells[cell.cellIndex]);
-  });
-  function finishRange(save) {
-    if (!range) return;
-    const {rows,start,end}=range;
-    range=null;
-    rows.forEach(r=>r.classList.remove('range-preview'));
-    if (save && rows[start].isConnected) markRange(between(rows,start,end),true);
-  }
-  document.addEventListener('keyup',event=>{ if (event.key==='Shift') finishRange(true); });
-  document.addEventListener('keydown',event=>{ if (event.key==='Escape') finishRange(false); });
-  window.addEventListener('blur',()=>finishRange(false));
-
   function focusGrid() {
     const grid = document.querySelector('.grid-scroll');
     const previous = restore;
@@ -228,7 +184,7 @@ function refreshAfterCatalog(id) {
   }
   document.addEventListener('htmx:beforeSwap', () => {
     const cell = document.activeElement?.closest(cellSelector);
-    restore = cell ? {id:cell.parentElement.dataset.rowId,index:cell.cellIndex} : rangeFocus;
+    restore = cell && {id:cell.parentElement.dataset.rowId,index:cell.cellIndex};
   });
   document.addEventListener('htmx:afterSettle',focusGrid);
   document.addEventListener('focusin',event=>{
@@ -254,6 +210,11 @@ function refreshAfterCatalog(id) {
     focusCell(cell);
   });
   document.addEventListener('keydown', event=>{
+    // Выбор всей страницы — только нажатием на общий флажок.
+    if (event.key === ' ' && event.target.matches('.page-mark')) {
+      event.preventDefault();
+      return;
+    }
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
     const target = event.target;
     const cell = target.closest(cellSelector);

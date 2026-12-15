@@ -1,3 +1,4 @@
+import { oneOrder } from './order-scope.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -122,6 +123,7 @@ linesBulk.openapi(createRoute({
         'Нет отмеченных строк. Отметьте строки в списке и повторите.'));
     }
 
+    await oneOrder(client,before.rows.map(l=>l.id));
     if (before.rows.some(row => ['closed','shipped','return'].includes(row.status)) &&
         (!admin || field === 'warehouse_id' || field === 'zone_id')) {
       throw new Problem(409,'line_closed','Среди выбранных строк есть закрытые для этой операции.');

@@ -1,3 +1,5 @@
+import { checkSelected } from './batch-review.ts';
+import { orderIndex, orderBar } from './views/order-index.ts';
 import { taskCounts } from './line-tasks.ts';
 import { roleTitle } from './domain/roles.ts';
 ﻿import { Hono } from 'hono';
@@ -60,15 +62,17 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   actorId: string,
   note?: string,
 ): Promise<string> {
+  if (filters.mode==='orders') return orderIndex(operation,filters,role);
   const supportsTasks = ['admin','storekeeper','mechanic','manager'].includes(role);
   // Ссылки из карточек документов с готовым отбором открывают нужный заказ независимо от роли.
   const mine = supportsTasks && (filters.tasks === 'mine' || (!filters.tasks && !Object.keys(filters).length));
   filters = { ...filters, tasks:mine ? 'mine' : 'all' };
-  const limit = mine || filters.number ? 500 : 100;
+  const limit = filters.orderKey || mine || filters.number || filters.marked==='true' ? 500 : 100;
   const [rows, marked, counts] = await Promise.all([
     canonLoadRows(operation, filters, limit, actorId, mine ? role : undefined),
     selectedLinesOf(actorId), mine ? taskCounts(role) : null,
   ]);
+  await Promise.all([checkSelected(marked,role),checkSelected(rows as unknown as MarkedLine[],role,true)]);
   const other = operation === 'sale' ? 'purchase' : 'sale';
   const foundElsewhere = !rows.length && (filters.clientNumber || filters.number)
     && (await canonLoadRows(other,filters,1,actorId,mine ? role : undefined)).length > 0;
@@ -83,6 +87,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}"
       data-marked-count="${marked.length}" data-hidden-marked="${hiddenMarkedIds.length}"
       data-marked-ids="${escAttr(markedIds.size ? [...markedIds].join(',') : '')}">
+  ${await orderBar(operation,filters)}
   <div class="sheet-toolbar">
     <div class="sheet-view-filters">
     ${supportsTasks ? `<div class="task-switch" role="group" aria-label="Задачи по роли">
@@ -91,7 +96,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
       <button type="button" data-testid="tasks-all" aria-pressed="${!mine}"
         hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"tasks":"all"}' hx-target="#lines-panel" hx-swap="outerHTML">Все строки</button>
     </div>` : ''}
-    <form class="filter" data-testid="view-filter">
+    <form class="filter" data-testid="view-filter"${filters.orderKey?' hidden style="display:none"':''}>
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
       ${operation === 'sale' ? 'checked' : ''}
       hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи${counts ? ' · '+counts.sale : ''}</label>
@@ -114,7 +119,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
          <a href="/lines?view=${operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${filters.tasks}">Сбросить отбор</a>.
        </p>`
     : ''}
-  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, tasks:mine, statuses: [...STATUSES], signedOriginal: false })}
+  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { hasSelection:marked.length>0, view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, tasks:mine, statuses: [...STATUSES], signedOriginal: false })}
 </div>`;
 }
 
@@ -125,6 +130,10 @@ const escAttr = (v: string): string =>
 /** Значения отбора из тела POST-формы (действующие операции должны их сохранять, E1/E5). */
 export function filtersOfBody(form: Record<string, unknown>): FilterValues {
   const out: Record<string, unknown> = {};
+  if (typeof form.orderKey==='string' && /^[a-f0-9]{32}$/.test(form.orderKey)) {
+    out.orderKey=form.orderKey;
+    if (typeof form.part==='string' && /^\d{1,18}$/.test(form.part)) out.part=form.part;
+  }
   if (form.tasks === 'mine' || form.tasks === 'all') out.tasks = form.tasks;
   for (const k of ['status', 'number', 'name', 'article', 'clientNumber', 'customer', 'supplier',
     'urgency', 'base', 'plate', 'comment', 'dateFrom', 'dateTo', 'marked'] as const) {
@@ -140,7 +149,7 @@ export function filtersOfBody(form: Record<string, unknown>): FilterValues {
 async function linesPage(operation: string, filters: FilterValues, role: string, actorId: string): Promise<string> {
   return layout({
     active: 'lines',
-    title: 'Строки заказов',
+    title: filters.mode==='orders'?'Заказы':'Строки заказов',
     testId: 'page-lines',
     body: await linesPanel(operation, filters, role, actorId) + `
       ${['admin','manager'].includes(role) ? `<dialog id="offer-dialog" class="modal" aria-labelledby="offer-title">

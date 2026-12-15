@@ -77,6 +77,3 @@
     outline-offset: -1px;
   }
 }
-.grid-scroll .canon-lines tbody tr.range-preview td {
-  background-color: var(--accent-2);
-}

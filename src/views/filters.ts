@@ -12,6 +12,10 @@ import { STATUS_TITLES } from '../domain/status.ts';
 // При каждой подмене панели восстанавливаем из запроса режим задач и значения полей.
 
 export interface FilterValues {
+  orderKey?: string;
+  part?: string;
+  mode?: string;
+  page?: string;
   tasks?: 'mine' | 'all';
   status?: string;
   number?: string;
@@ -56,6 +60,8 @@ export function filterChips(v: FilterValues, view: string): string {
   const applied = fields.filter(f => v[f.name] !== undefined && v[f.name] !== '');
   if (!applied.length) return '';
   const query = new URLSearchParams({ view });
+  if (v.orderKey) query.set('orderKey',v.orderKey);
+  if (v.part) query.set('part',v.part);
   if (v.tasks) query.set('tasks', v.tasks);
   for (const { name } of applied) query.set(name, String(v[name]));
   const chips = applied.map(({ name, label }) => {
@@ -97,6 +103,8 @@ export function filtersPanel(v: FilterValues, options: {
   return `<form id="lines-filter" class="filters" data-testid="filters-panel"
       hx-get="/ui/lines/panel" hx-target="#lines-panel" hx-swap="outerHTML"
       hx-trigger="submit">
+    ${v.orderKey ? `<input type="hidden" name="orderKey" value="${esc(v.orderKey)}">` : ''}
+    ${v.part ? `<input type="hidden" name="part" value="${esc(v.part)}">` : ''}
     <input type="hidden" name="tasks" value="${v.tasks === 'mine' ? 'mine' : 'all'}">
     <input type="hidden" name="view" value="${options.operation === 'purchase' ? 'purchases' : 'sales'}">
 
@@ -124,7 +132,7 @@ export function filtersPanel(v: FilterValues, options: {
 
     <div class="filters-actions">
       <button type="submit" data-testid="filters-apply">Применить</button>
-      <a href="/lines?view=${options.operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${v.tasks ?? 'all'}" data-testid="filters-reset">Сбросить все</a>
+      <a href="/lines?view=${options.operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${v.tasks ?? 'all'}${v.orderKey?'&amp;orderKey='+esc(v.orderKey)+'&amp;part='+esc(v.part??''):''}" data-testid="filters-reset">Сбросить все</a>
       <span class="hint" data-testid="filters-active">${
         options.active === 0 ? 'Отбор не задан' : `Условий: ${options.active}`}</span>
     </div>
