@@ -33,11 +33,13 @@ const listSql = (task = 'null::text', extended = false) => `
   ), page as materialized (
     select v.id,v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
            ${task==='null::text' ? 'false' : `bool_or(v."taskLabel" like 'Перемещение · %') over (partition by v."orderGroup")`} as priority,
-           min(v."order") over (partition by v."orderGroup") as first_row
+           -- Список идёт от САМОГО БОЛЬШЕГО «№ п/п» (сначала новые): ключ группы — max,
+           -- иначе группы заказов разошлись бы по возрастанию.
+           max(v."order") over (partition by v."orderGroup") as first_row
     from ${extended ? `(select base.*,g."orderGroup",g."orderSize",g.version,g."authorId",g."processId",g."processStep",g."taskLabel"
       from grouped g join line_view base on base.id=g.id)` : 'grouped'} v
     %WHERE%
-    order by priority desc,first_row,v."order"
+    order by priority desc,first_row desc,v."order" desc
     limit %LIMIT%
   )
   select base.*, v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
@@ -70,7 +72,7 @@ const listSql = (task = 'null::text', extended = false) => `
      join line l on l.id=v.id
      left join nomenclature part on part.id=l.nomenclature_id
      left join demo_line_examples demo on demo.line_id=v.id
-     order by v.priority desc,v.first_row,base."order"`;
+     order by v.priority desc,v.first_row desc,base."order" desc`;
 export const LIST_SQL = listSql();
 
 /**

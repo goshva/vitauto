@@ -20,7 +20,7 @@ export interface CanonicalColumn {
 type O = Partial<Pick<CanonicalColumn, 'source' | 'viewField' | 'writeOperation' | 'editor' | 'policyHint' | 'evidence'>>;
 const OV: Record<string, O> = {
   cell_select: { source: 'DIRECT', viewField: 'marked', writeOperation: 'DIRECT_FIELD_EDIT', editor: 'checkbox', policyHint: 'строка-отметка; gate только UI-toggle' },
-  row_number: { source: 'DERIVED', viewField: 'order', writeOperation: 'READ_ONLY', editor: 'read-only', policyHint: 'row_number() OVER (ORDER BY order_date,id); НЕ line.order' },
+  row_number: { source: 'DERIVED', viewField: 'order', writeOperation: 'READ_ONLY', editor: 'read-only', policyHint: 'row_number() OVER (ORDER BY order_date,id) — значение НЕ меняется; список сортируется от большего к меньшему; НЕ line.order' },
   doc_signed_original: { source: 'DIRECT', viewField: 'signedOriginal', writeOperation: 'DIRECT_FIELD_EDIT', editor: 'checkbox', policyHint: 'OD-ARM-02: снимает ТОЛЬКО доп.защиту подписания; gate shipped→closed остаётся' },
   shipment_date: { source: 'DOCUMENT', viewField: 'shipmentDate', writeOperation: 'DOCUMENT_REGISTRATION', editor: 'document-action', policyHint: 'shipment_doc_id→shipment.date' },
   shipment_number: { source: 'DOCUMENT', viewField: 'shipmentNumber', writeOperation: 'DOCUMENT_REGISTRATION', editor: 'document-action' },
