@@ -73,7 +73,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const actor = userIdOf(c), role = roleOf(c);
   // Карточке не нужны группировка всего списка и предложения поставщиков.
   const sql = `select v.*, (select count(*)::int ${orderItems}) as "itemCount", l.version,l.process_id as "processId",l.process_step as "processStep",
-    demo.examples as "demoExamples",n.analog_code as "analogCode",l.shipment_doc_id,
+    demo.examples as "demoExamples",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,
     case when ${linkedPurchase} then l.parent_line_id end as "pairedSale",
     case when l.process_id='mixed_order' and l.process_step in (5,12) then
       (select case when old_value ~ '^[0-9]+$' then old_value::int
@@ -108,7 +108,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
     `select 1 from line l where l.id=$1 and not l.deleted and ${incomingRequest(args)}`,args)).rowCount;
   const point = purchasePoint(row.operation,row.processId,row.processStep);
   const step = row.processId && processById(row.processId)?.steps.find(s=>s.n===row.processStep);
-  const catalog = step?.nodes.includes('M2') && row.operation==='sale' && row.status==='new'
+  const serviceAtSelection = row.itemKind==='service' && step?.nodes.includes('M2') && processById(row.processId)?.steps.some(s=>s.n===row.processStep+1 && s.nodes.includes('M3'));
+  const catalog = row.itemKind!=='service' && step?.nodes.includes('M2') && row.operation==='sale' && row.status==='new'
     && (role==='manager' || role==='admin') ? {
       article:row.factArticle, name:row.factName, quantity:row.quantity,
       linked:row.nomenclature, linkedArticle:row.nomenclatureArticle,
@@ -119,7 +120,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const task = ['admin','storekeeper','manager'].includes(role) ? (await pickingDocs(undefined,id.data))[0]?.id : undefined;
   const receiving = row.operation==='sale' && step?.nodes.includes('K1') && processById(row.processId)?.steps.find(s=>s.n===row.processStep+1)?.nodes.includes('K2');
   const owner = step && warehouseCardStep(row.processId,step,role);
-  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || owner || picking || (role === 'manager' && point)) ? await stepFacts(pool,id.data) : null;
+  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || owner || picking || (role === 'manager' && (point || serviceAtSelection))) ? await stepFacts(pool,id.data) : null;
   const route = facts ? reviewProcess(row.processId,row.processStep,row.status,facts) : null;
   const purchase = point === 'M4' && facts ? await cardPurchase(facts,row) : null;
   const vendors=route?.mixed && !route.mixed.existing && facts?.part && ['manager','admin'].includes(role)
@@ -156,7 +157,9 @@ lineCard.get('/ui/lines/:id/card', async c => {
         order by at desc limit 1`,[id.data,row.processId])).rows[0] : null;
   const documentControl=role==='admin' && step?.nodes.includes('M15') && row.status==='shipped'
     ? row.shipment_doc_id : null;
-  return c.json({id:id.data,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
+  const serviceReserve=serviceAtSelection && facts ? {work:facts.work,parts:facts.work ? (await pool.query(`select v.id as "workPartId",v.nomenclature as name,v."nomenclatureArticle" as article,
+    v.quantity,v."nomenclatureUnit" as unit from line_view v where v.id in (select l.id ${orderItems} and n.kind='good' and l.work_order_id=$2)`,[id.data,facts.work])).rows : []} : null;
+  return c.json({id:id.data,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
   } : null,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing,catalog,task,route,intake,purchase,supplierOrder,

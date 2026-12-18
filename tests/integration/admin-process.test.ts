@@ -24,9 +24,10 @@ test('Возврат — выбор маршрута, подтверждение
   const a=await card();
   expect(a.route.next.nodes).toEqual(['K6']);
   expect(a.route.level).toBe('warning');
-  expect((await step(a,{},'manager')).status).toBe(403);
+  // N3 фиксирует менеджер от лица клиента. Кладовщик подключается с K6.
+  expect((await step(a,{},'storekeeper')).status).toBe(403);
   expect((await step(a,{confirmed:false})).status).toBe(409);
-  expect((await step(a)).status).toBe(200);
+  expect((await step(a,{},'manager')).status).toBe(200);
   expect((await step(a)).status).toBe(409);
   const b=await card();
   expect(b.step).toBe(2);
@@ -83,6 +84,27 @@ test('Менеджер на M2 видит нехватку и после пос�
   const {rows:[balance]}=await pool.query('select sum(on_hand) qty,sum(reserved) held from stock_balance where nomenclature_id=$1',[l.nomenclature_id]);
   expect(Number(balance.qty)).toBe(2);
   expect(Number(balance.held)).toBe(2);
+});
+
+test('M2 ремонта не резервирует услугу даже при положительном остатке',async()=>{
+  const part='77777777-7777-7777-7777-777777777701';
+  await pool.query("update line set process_id='car_repair_in',process_step=3,nomenclature_id=$2,quantity=1.5 where id=$1",[id,part]);
+  await pool.query("update nomenclature set kind='service' where id=$1",[part]);
+  try {
+    await pool.query("insert into stock_move(nomenclature_id,kind,quantity) values ($1,'receipt',3)",[part]);
+    const c=await card();
+    expect(c.catalog).toBeNull();
+    expect(c.route.reserve).toBe(false);
+    expect(c.route.blocks.join(' ')).toContain('услуга');
+    expect((await card('manager')).route.reserve).toBe(false);
+    const response=await step(c,{reserve:true});
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain('услуга');
+    expect((await card()).step).toBe(3);
+    expect((await pool.query("select 1 from stock_move where line_id=$1 and kind='reserve'",[id])).rowCount).toBe(0);
+  } finally {
+    await pool.query("update nomenclature set kind='good' where id=$1",[part]);
+  }
 });
 
 test('M3 требует явного резерва, при нехватке товара шаг не меняется и повтор не списывает дважды',async()=>{

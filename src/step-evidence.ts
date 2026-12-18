@@ -49,7 +49,7 @@ export async function batchFacts(client: Pick<PoolClient, "query">, ids:string[]
             exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)::text as pending,
             so.status supplier_state, sh.status shipment_state, sh.number shipment_number, ret.status return_state,
             ret.kind return_kind, wo.status work_state, rc.posted::text posted,
-            l.operation, l.quantity::text qty, l.nomenclature_id part, l.supplier_id vendor,
+            l.operation, l.quantity::text qty, l.nomenclature_id part, n.kind item_kind, l.supplier_id vendor,
             l.supplier_order_id order_id, so.number order_number, n.name item, n.article,
             case when l.process_id='mixed_order' and l.operation='sale' and l.process_step=3 then
               (select s.number from line b join supplier_order s on s.id=b.supplier_order_id

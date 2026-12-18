@@ -33,7 +33,7 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
   let next = p && current ? point(p,current.n+1) : null;
   // В смешанном заказе M3 и M4 относятся к разным строкам одного заказа.
   const mixedSale=id==='mixed_order' && f.operation==='sale';
-  const split=mixedSale && current?.nodes.includes('M2') && status==='new' &&
+  const split=mixedSale && f.item_kind!=='service' && current?.nodes.includes('M2') && status==='new' &&
     f.part && f.item && Number(f.qty)>0 && Number(f.held)===0 && f.free!=null;
   const stock=split && !f.order_id ? Math.min(Number(f.qty),Math.max(0,Math.floor(Number(f.free)*100+1e-7)/100)) : 0;
   const mixed=split && stock<Number(f.qty) && (!f.child_order || f.order_id) ?
@@ -86,7 +86,10 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
       else if (mixed.stock) reserve=true;
     } else if (to('M3')) {
       current.note='Свободно на складе · '+(f.free==null?'—':Number(f.free))+' ед. Требуется · '+Number(f.qty||0)+' ед.';
-      if (!f.part || !(Number(f.qty)>0)) blocks.push('Сопоставьте номенклатуру и укажите количество для резерва.');
+      if (f.item_kind==='service') {
+        result = status;
+        blocks.push('Это услуга. На складе резервируют только детали. Нормо-часы учитываются в заказ-наряде.');
+      } else if (!f.part || !(Number(f.qty)>0)) blocks.push('Сопоставьте номенклатуру и укажите количество для резерва.');
       else if (Number(f.held) === 0 && status === 'new') {
         reserve = true;
         shortage=f.free!=null && Number(f.free)<Number(f.qty);
@@ -162,7 +165,7 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
         blocks.push('Подтвердите подписанный оригинал и закройте отгрузку.');
       }
     }
-    if (!from('P1') && status === result && next.status !== current.status && !warnings.length)
+    if (!blocks.length && !from('P1') && status === result && next.status !== current.status && !warnings.length)
       warnings.push('Документ уже изменил статус. Будет обновлён только шаг процесса.');
     if (status !== result && !shortage) warnings.unshift('Статус изменится с «'+statusTitle(status)+'» на «'+statusTitle(result)+'».');
     if (docs.some(d => !d.linked) && !blocks.length) warnings.push('Подтверждающий файл сохранится в истории шага.');

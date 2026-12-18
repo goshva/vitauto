@@ -635,6 +635,20 @@ function renderLineProcess(panel, card, send, refreshStock) {
   }
 
   if (card.catalog) renderLineCatalog(panel,card,send);
+  if (card.serviceReserve) {
+    add('strong','Резерв для услуги не требуется');
+    for (const text of r.blocks) add('p',text);
+    if (card.serviceReserve.work) {
+      add('a','Открыть заказ-наряд').href='/documents/work-orders/'+card.serviceReserve.work;
+      for (const part of card.serviceReserve.parts) {
+        const open=add('button','Открыть деталь · '+[part.name,part.article,part.quantity,part.unit].filter(Boolean).join(' '));
+        open.type='button';
+        open.className='open-line-card';
+        open.dataset.line=part.workPartId;
+      }
+    }
+    return;
+  }
   if (r.mixed && !r.mixed.existing && !r.blocks.length) return renderMixedPurchase(panel,card,send,refreshStock);
   if (r.waitingLine) {
     const link=add('a','Открыть закупочную часть заказа');

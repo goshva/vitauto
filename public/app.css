@@ -907,6 +907,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .card-process[data-level="warning"] { border-left-color: #c78819; }
 .card-process[data-level="safe"] { border-left-color: #198263; }
 .card-process p { margin: 5px 0; line-height: 1.4; }
+.card-process .step-error { padding:8px 12px; color:var(--err); background:var(--err-2); border-radius:6px; }
 .card-process select, .card-process input:not([type=checkbox],[type=radio],[type=hidden]) { display: block; max-width: 100%; margin-top: 6px; }
 .card-process button { margin-top: 8px; white-space: normal; }
 .card-process .virtual-actions { display:flex; flex-wrap:wrap; gap:8px; }
