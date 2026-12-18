@@ -15,6 +15,9 @@ export const documentRoles = {
 
 export const sectionRoles = {
   dashboard: rolesFor('dashboard.view'),
+  manager: rolesFor('invoice.manage'),
+  tasks: rolesFor('line.transition','work.execute'),
+  audit: rolesFor('audit.read'),
   lines: rolesFor('request.view'),
   'client-import': rolesFor('request.create'),
   supply: rolesFor('purchase.create'),
@@ -39,6 +42,8 @@ export function canOpenDocument(role: string, kind: string) {
 
 // Применяем те же права к странице, её фрагментам, карточкам и печати.
 export function sectionAllowed(role: string, path: string) {
+  // Сверка на K1 — карточка и печать без закупочных цен, счетов и управления закупкой.
+  if (role==='storekeeper' && /^\/documents\/supplier-orders\/[a-f0-9-]{36}(?:\/print)?$/i.test(path)) return true;
   const [section, child] = path.replace(/^\/(ui\/)?/, '').split('/');
   if (section === 'documents' && child && Object.hasOwn(documentRoles, child)) return canOpenDocument(role, child);
   if (section === 'lines' && ['paste-form','paste-preview','paste','template'].includes(child ?? ''))

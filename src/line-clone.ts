@@ -1,4 +1,4 @@
-import { routePart } from './order-scope.ts';
+import { lockOrder } from './order-scope.ts';
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { pool } from './db.ts';
@@ -11,7 +11,7 @@ import { assertNoTransfer } from './zone-tasks.ts';
 
 const request = z.object({
   process:z.string(), step:z.coerce.number().int().min(2),
-  ids:z.string().transform(s=>s.split(',')).pipe(z.array(z.string().uuid()).min(1).max(500)),
+  ids:z.string().transform(s=>s.split(',')).pipe(z.array(z.string().uuid()).min(1)),
   versions:z.string().transform(s=>s.split(',')).pipe(z.array(z.coerce.number<string>().int().positive())),
   reason:z.string().trim().min(1).max(500), instructions:z.string().trim().min(1).max(1000),
   confirmed:z.literal('true'), orderScope:z.string().optional(),
@@ -41,7 +41,7 @@ export async function cloneSelection(c:Context, form:unknown, operation:string) 
     await assertNoTransfer(db,ids);
     if ((await db.query("select 1 from audit_log where entity='line' and field='process_clone' and entity_id=any($1::uuid[]) limit 1",[ids])).rowCount)
       throw new Problem(409,'already_cloned','Один из процессов уже завершён. Откройте новую строку из карточки исходной.');
-    const part = await routePart(db,ids,true,input.data.orderScope);
+    const orderKey = await lockOrder(db,ids,input.data.orderScope);
     for (const l of rows) {
       // Только исходная заявка. Документы, суммы, размещение и подтверждения остаются у оригинала.
       const {rows:[clone]} = await db.query(`insert into line
@@ -56,8 +56,8 @@ export async function cloneSelection(c:Context, form:unknown, operation:string) 
       await db.query('insert into line_mark(id,marked) values ($1,false)',[clone.id]);
       await db.query("update line set status='closed',version=version+1,updated_at=now() where id=$1",[l.id]);
       await db.query('update line_selection set line_id=$1 where actor_id=$2 and line_id=$3',[clone.id,actor,l.id]);
-      await db.query('insert into line_order_part(line_id,part_no,inherited_key) values($1,$2,$3)',[clone.id,part.number,part.key]);
-      const details = {process,part,source:l.id,clone:clone.id,fromStep:step,toStep:target.n,
+      await db.query('insert into line_order_part(line_id,part_no,inherited_key) values($1,0,$2)',[clone.id,orderKey]);
+      const details = {process,orderKey,source:l.id,clone:clone.id,fromStep:step,toStep:target.n,
         fromStatus:l.status,cloneStatus:target.status,instructions};
       await record(c,{entity:'line',entityId:l.id,action:'transition',field:'process_clone',
         oldValue:l.status,newValue:'closed',comment:reason,details},db,{strict:true});
@@ -65,7 +65,7 @@ export async function cloneSelection(c:Context, form:unknown, operation:string) 
         newValue:l.id,comment:reason,details},db,{strict:true});
     }
     await db.query('commit');
-    return {count:rows.length,step:target.n,part};
+    return {count:rows.length,step:target.n,orderKey};
   } catch (e) {
     await db.query('rollback');
     throw e;

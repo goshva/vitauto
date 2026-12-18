@@ -10,6 +10,8 @@ import { attachmentSchema, saveStepEvidence, documentType } from './step-evidenc
 import { lockNomenclatures, addMove } from './stock-moves.ts';
 import { assertNoTransfer, scheduleTransfer } from './zone-tasks.ts';
 import { notifyStatus } from './notices.ts';
+import {mixedLink,mixedSupply,supplyError,syncPurchase} from './mixed-receipt.ts';
+import {stepFacts} from './step-evidence.ts';
 
 const input=z.object({
   version:z.number().int().positive(), confirmed:z.literal(true),
@@ -19,12 +21,18 @@ const input=z.object({
 });
 
 export async function receiptCard(id:string) {
-  const {rows:[row]}=await pool.query(`select l.quantity,n.name,n.article,r.number,r.posted,
+  const {rows:[row]}=await pool.query(`select coalesce(supply.qty,l.quantity) quantity,l.quantity qty,
+    supply.parts,supply.synced,coalesce(supply.qty,l.quantity) buy,
+    (select coalesce(sum(case kind when 'reserve' then quantity when 'unreserve' then -quantity else 0 end),0)
+     from stock_move where line_id=l.id and nomenclature_id=l.nomenclature_id) held,
+    l.process_id,l.process_step,n.name,n.article,r.number,r.posted,l.supplier_order_id,
     to_char(r.date,'DD.MM.YYYY') as date,to_char(r.created_at at time zone 'Europe/Moscow','DD.MM.YYYY') as received,
     e.id as file from line l left join nomenclature n on n.id=l.nomenclature_id
+    ${mixedSupply}
     left join receipt r on r.id=l.receipt_id and r.deleted_at is null
     left join step_evidence e on e.line_id=l.id and e.document_title='Поступление (УПД)' and e.contents is not null
     where l.id=$1 order by e.created_at desc limit 1`,[id]);
+  if(row?.process_id==='mixed_order' && row.process_step===9) row.issue=supplyError(row);
   return row;
 }
 
@@ -51,12 +59,18 @@ export async function receiveLine(c:Context) {
       throw new Problem(409,'receipt_changed','Проверьте шаг K1, товар, заказ поставщику и отсутствие поступления. Обновите карточку.');
     const next=canMove(l.process_id,l.process_step);
     if (!next?.nodes.includes('K2')) throw new Problem(409,'route','Нет перехода K1 → K2.');
-    if (Number(quantity)!==Number(l.quantity))
-      throw new Problem(409,'quantity','Количество отличается от заказа. Сверьте поставку и разделите строку при частичной приёмке. Приход не проведён.');
     await assertNoTransfer(db,[l.id]);
     await lockNomenclatures(db,[l.nomenclature_id]);
+    const child=l.process_id==='mixed_order' ? (await db.query(`select b.id,b.quantity,b.cost_price
+      from line l join line b on ${mixedLink} where l.id=$1 for update of b`,[l.id])).rows[0] : null;
+    if(l.process_id==='mixed_order') {
+      const issue=supplyError(await stepFacts(db,l.id));
+      if(issue) throw new Problem(409,'mixed_supply',issue);
+    }
+    if (Number(quantity)!==Number(child?.quantity??l.quantity))
+      throw new Problem(409,'quantity','Количество отличается от закупки. Сверьте поставку с УПД. Приход не проведён.');
     if ((await db.query(`select 1 from stock_move m join line x on x.id=m.line_id
-      where (x.id=$1 or x.parent_line_id=$1) and m.kind='receipt' limit 1`,[l.id])).rowCount)
+      where (x.id=$1 or x.parent_line_id=$1) and m.kind='receipt' limit 1`,[child?.id??l.id])).rowCount)
       throw new Problem(409,'duplicate_receipt','По строке уже есть приход. Сверьте складские движения.');
     const {rows:[cell]}=await db.query(`select c.id,c.zone_id,c.warehouse_id from storage_cell c
       join warehouse_zone z on z.id=c.zone_id join warehouse w on w.id=c.warehouse_id
@@ -67,13 +81,14 @@ export async function receiveLine(c:Context) {
     const {rows:[receipt]}=await db.query(`insert into receipt
       (number,date,operation,counterparty_id,warehouse_id,zone_id,posted,author_id,total)
       values ($1,$2,'purchase',$3,$4,$5,true,$6,$7::numeric*$8::numeric) returning id`,
-      [number,date,l.supplier_id,cell.warehouse_id,cell.zone_id,actor,quantity,l.cost_price]);
-    const move={lineId:l.id,nomenclatureId:l.nomenclature_id,warehouseId:cell.warehouse_id,
+      [number,date,l.supplier_id,cell.warehouse_id,cell.zone_id,actor,quantity,child?.cost_price??l.cost_price]);
+    const move={lineId:child?.id??l.id,nomenclatureId:l.nomenclature_id,warehouseId:cell.warehouse_id,
       cellId:cell.id,batchId:l.batch_id,quantity,authorId:actor,comment:'УПД '+number};
     await addMove(db,{...move,kind:'receipt'});
     await db.query(`update line set receipt_id=$2,warehouse_id=$3,cell_id=$4,zone_id=$5,
       status='to_stock',process_step=$6,version=version+1,updated_at=now() where id=$1`,
       [l.id,receipt.id,cell.warehouse_id,cell.id,cell.zone_id,next.n]);
+    if(child) await syncPurchase(db,c,l.id,l.process_step,next.n);
     // Для сборного заказа получение последней позиции завершает заказ поставщику.
     // Остальные строки сохраняют свои шаги и статусы.
     const complete=await db.query(`update supplier_order s set status='received',version=version+1,updated_at=now()

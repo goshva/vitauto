@@ -42,8 +42,9 @@ document.addEventListener('click', event => {
           option.textContent = title;
           option.dataset.warningKey = 'catalog.bind';
           option.onclick = async () => {
-            if (!await lineWarnings.ask(option,'Привязать номенклатуру?',fact,title,
-              'Данные клиента сохранятся. Строка останется на шаге M2.',order)) return;
+            if (!await lineWarnings.ask(option,'Привязать номенклатуру?','Не привязана',title,
+              'Данные клиента сохранятся. Строка останется на шаге M2.',order,
+              {field:'Номенклатура',item:fact?'Заявка клиента · '+fact:'',action:'Привязать'})) return;
             if (!button.isConnected || signal.aborted) return;
             input.disabled = true;
             results.replaceChildren();

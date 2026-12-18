@@ -1,4 +1,5 @@
 import { incomingRequest } from './line-tasks.ts';
+import {mixedSupply,linkedPurchase} from './mixed-receipt.ts';
 import { savePicking } from './picking.ts';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -16,6 +17,8 @@ export async function saveStepEvidence(client: PoolClient, lineId: string, proce
   if (nodes.includes('M9') || nodes.includes('K3'))
     return savePicking(client,lineId,process,step,actor,nodes.includes('K3'),file);
   const required = stepDocuments(nodes);
+  if (process === 'virtual_buy' && nodes.includes('A3') && file)
+    required.push({ title:'Подтверждённый чек', link:undefined });
   if (!required.length) return [];
   const ids = [];
   for (const { title, link } of required) {
@@ -41,11 +44,33 @@ export async function batchFacts(client: Pick<PoolClient, "query">, ids:string[]
   const params:unknown[]=[ids];
   const { rows } = await client.query<Record<string, string | null>>(
     `select l.id, ${incomingRequest(params)}::text as intake,
+            case when ${linkedPurchase} then l.parent_line_id end as paired_sale,
+            supply.parts::text parts,supply.synced::text synced,coalesce(supply.qty,l.quantity)::text buy,
             exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)::text as pending,
-            so.status supplier_state, sh.status shipment_state, ret.status return_state,
+            so.status supplier_state, sh.status shipment_state, sh.number shipment_number, ret.status return_state,
             ret.kind return_kind, wo.status work_state, rc.posted::text posted,
-            l.quantity::text qty, l.nomenclature_id part, l.supplier_id vendor,
+            l.operation, l.quantity::text qty, l.nomenclature_id part, l.supplier_id vendor,
             l.supplier_order_id order_id, so.number order_number, n.name item, n.article,
+            case when l.process_id='mixed_order' and l.operation='sale' and l.process_step=3 then
+              (select s.number from line b join supplier_order s on s.id=b.supplier_order_id
+                where b.parent_line_id=l.id and b.operation='purchase' and not b.deleted
+                  and b.nomenclature_id=l.nomenclature_id and s.status<>'cancelled' and s.deleted_at is null
+                order by s.created_at desc limit 1) end child_order,
+            case when l.process_id='mixed_order' and l.operation='sale' and l.process_step in (4,11,12) then
+              (select b.id from line_order_scope a join line_order_scope other
+                on other.order_key=a.order_key and other.part_no=a.part_no
+                join line b on b.id=other.id where a.id=l.id and other.active and b.operation='sale'
+                  and b.id<>l.id and b.process_id=l.process_id and (
+                    b.process_step between 5 and 10 or
+                    (b.process_step in (4,11,12) and b.quantity>coalesce((select sum(
+                      case m.kind when 'reserve' then m.quantity else -m.quantity end)
+                      from stock_move m where m.line_id=b.id and m.nomenclature_id=b.nomenclature_id
+                      and m.kind in ('reserve','unreserve')),0)))
+                  and b.status not in ('cancelled','refused','closed')
+                order by b.process_step,b.id limit 1) end waiting_line,
+            case when l.status='new' and l.nomenclature_id is not null then
+              (select coalesce(sum(on_hand-reserved),0)::text from stock_balance
+                where nomenclature_id=l.nomenclature_id) end as free,
             (select coalesce(sum(case kind when 'reserve' then quantity when 'unreserve' then -quantity else 0 end),0)::text
              from stock_move where line_id=l.id and nomenclature_id=l.nomenclature_id) held,
             (select (sum(quantity) >= l.quantity)::text from stock_move
@@ -61,6 +86,7 @@ export async function batchFacts(client: Pick<PoolClient, "query">, ids:string[]
                where pending.supplier_order_id=so.id and pending.kind='incoming' and pending.deleted_at is null
                and (pending.status<>'paid' or coalesce(pending.amount,0)<=0)) order by i.id limit 1) as paid
        from line l
+       ${mixedSupply}
        left join nomenclature n on n.id=l.nomenclature_id and n.deleted_at is null
        left join customer_order co on co.id=l.customer_order_id and co.deleted_at is null
        left join supplier_order so on so.id=l.supplier_order_id and so.deleted_at is null

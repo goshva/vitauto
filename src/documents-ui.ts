@@ -1,4 +1,5 @@
 import { canOpenDocument, firstDocument } from './domain/sections.ts';
+import { customerReceiptStep } from './domain/step-move.ts';
 import { isAllowed } from './domain/access.ts';
 import { pickingDocs } from './picking.ts';
 import { supplierDetail } from './supplier-order-detail.ts';
@@ -74,18 +75,32 @@ export const documentsUi = new Hono();
 const kindOf = (key: string): DocKind | undefined => KINDS.find((k) => k.key === key);
 
 /** Список документов вида: строки таблицы с заголовком состояния. */
+import { needsHandoff } from './shipment-dispatch.ts';
+
 async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow[]> {
   const r = await pool.query<{ id: string; number: string | null; display_date: string; status: string }>(
     `select id, number, to_char(date,'DD.MM.YYYY') as display_date, status from ${kind.table} where deleted_at is null
       and ($1::uuid is null or id=$1) order by date desc, number limit 200`,[documentId ?? null],
   );
+  const blocked=new Set<string>();
+  const awaitingReceipt=new Set<string>();
+  if (kind.key==='shipments' && r.rows.length) {
+    const lines=await pool.query(`select shipment_doc_id,process_id,process_step,
+      exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null) as pending
+      from line l where not deleted and shipment_doc_id=any($1::uuid[])`,[r.rows.map(x=>x.id)]);
+    for (const l of lines.rows) {
+      if (l.pending || needsHandoff(l.process_id,l.process_step)) blocked.add(l.shipment_doc_id);
+      if (customerReceiptStep(l.process_id,l.process_step)) awaitingReceipt.add(l.shipment_doc_id);
+    }
+  }
   return r.rows.map((x) => ({
     id: x.id,
     number: x.number,
     date: x.display_date,
     status: x.status,
     statusTitle: kind.states[x.status]?.title ?? x.status,
-    next: (kind.states[x.status]?.next ?? []).map((to) => ({
+    next: (kind.states[x.status]?.next ?? []).filter(to=>
+      !(to==='shipped' && blocked.has(x.id)) && !(to==='closed' && awaitingReceipt.has(x.id))).map((to) => ({
       to,
       title: kind.states[to]?.title ?? to,
     })),
@@ -93,6 +108,9 @@ async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow
 }
 
 function page(kind: Pick<DocKind,"key"|"title">, rows: DocumentRow[], role: string): string {
+  if (kind.key==='shipments') rows=rows.map(row=>({...row,next:row.next
+    .filter(n=>n.to!=='shipped' || role==='storekeeper')
+    .map(n=>n.to==='shipped'?{...n,title:'Подтвердить отгрузку и списать товар'}:n)}));
   const tabs = [...KINDS,pickingKind].filter(k => canOpenDocument(role,k.key)).map(
     (k) => `<a href="/documents/${k.key}" data-testid="tab-${k.key}"
       class="${k.key === kind.key ? 'tab-active' : ''}">${k.title}</a>`,
@@ -127,7 +145,7 @@ documentsUi.get('/documents/supplier-orders/:id', async c => {
   if (!id.success) return c.notFound();
   const data = await supplierDetail(id.data);
   if (!data) return c.notFound();
-  return c.html(supplierPage(data,roleOf(c)));
+  return c.html(supplierPage(data,roleOf(c),c.req.query('addInvoice')==='1'));
 });
 const canPick = (role:string) => canOpenDocument(role, 'picking');
 const pickingKind = {key:'picking',title:'Задания на комплектацию'};

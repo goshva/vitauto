@@ -3,7 +3,10 @@ import { pool } from './db.ts';
 import { guard } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import { layout, esc } from './views/html.ts';
-import { auditTable, type AuditView } from './views/audit.ts';
+import { auditTable,entityTitle,fieldTitle,type AuditView } from './views/audit.ts';
+import { roleTitle } from './domain/roles.ts';
+import { z } from 'zod';
+import { uuid } from './domain/uuid.ts';
 import { wantsHtml } from './lines-ui.ts';
 
 // Экран журнала действий.
@@ -20,39 +23,50 @@ interface AuditQuery {
   entity?: string;
   entityId?: string;
   login?: string;
+  role?: string;
   field?: string;
   action?: string;
   dateFrom?: string;
   dateTo?: string;
 }
 
-async function search(q: AuditQuery, limit = 200): Promise<AuditView[]> {
+async function search(q: AuditQuery, limit = 200,offset=0): Promise<AuditView[]> {
   const params: unknown[] = [];
   const parts: string[] = [];
 
   for (const [column, value] of [
     ['entity', q.entity], ['entity_id', q.entityId], ['login', q.login],
-    ['field', q.field], ['action', q.action],
+    ['field', q.field], ['action', q.action], ['role',q.role],
   ] as const) {
     if (value) { params.push(value); parts.push(`${column} = $${params.length}`); }
   }
-  if (q.dateFrom) { params.push(q.dateFrom); parts.push(`at >= $${params.length}::date`); }
-  if (q.dateTo) { params.push(q.dateTo); parts.push(`at < ($${params.length}::date + 1)`); }
+  if (q.dateFrom) { params.push(q.dateFrom); parts.push(`at >= ($${params.length}::date::timestamp at time zone 'Europe/Moscow')`); }
+  if (q.dateTo) { params.push(q.dateTo); parts.push(`at < (($${params.length}::date + 1)::timestamp at time zone 'Europe/Moscow')`); }
 
   const where = parts.length > 0 ? `where ${parts.join(' and ')}` : '';
-  params.push(limit);
+  params.push(limit,offset);
 
   const r = await pool.query<{
     id: string; at: Date; login: string | null; role: string | null; action: string;
     field: string | null; oldValue: string | null; newValue: string | null;
     comment: string | null; entity: string; entityId: string;
   }>(
-    `select id, at, login, role, action, field,
+    `with entries as (select id, at, login, role, action, field,
             old_value as "oldValue", new_value as "newValue", comment, entity,
             entity_id as "entityId"
        from audit_log ${where}
       order by at desc, id desc
-      limit $${params.length}`,
+      limit $${params.length-1} offset $${params.length})
+      select e.*,case e.entity
+        when 'line' then (select concat_ws(' · ','№ '||v."order",v."internalOrderNumber") from line_view v where v.id=e."entityId")
+        when 'supplier_order' then (select number from supplier_order where id=e."entityId" and deleted_at is null)
+        when 'invoice' then (select number from invoice where id=e."entityId" and deleted_at is null)
+        when 'work_order' then (select number from work_order where id=e."entityId")
+        when 'shipment' then (select number from shipment where id=e."entityId")
+        when 'receipt' then (select number from receipt where id=e."entityId")
+        when 'return_order' then (select number from return_order where id=e."entityId")
+        when 'counterparty' then (select name from counterparty where id=e."entityId")
+      end as reference from entries e order by e.at desc,e.id desc`,
     params,
   );
 
@@ -60,24 +74,22 @@ async function search(q: AuditQuery, limit = 200): Promise<AuditView[]> {
 }
 
 /** Что предлагается в отборе: значения из самого журнала, а не выдуманный список. */
-async function choices(): Promise<{ entities: string[]; fields: string[] }> {
-  const e = await pool.query<{ entity: string }>(
-    `select distinct entity from audit_log order by entity`);
-  const f = await pool.query<{ field: string }>(
-    `select distinct field from audit_log where field is not null order by field`);
-  return { entities: e.rows.map((x) => x.entity), fields: f.rows.map((x) => x.field) };
+async function choices() {
+  const {rows:[options]}=await pool.query(`select
+    array_agg(distinct entity order by entity) entities,
+    array_agg(distinct field order by field) filter(where field is not null) fields,
+    array_agg(distinct login order by login) filter(where login is not null) logins,
+    array_agg(distinct role order by role) filter(where role is not null) roles from audit_log`);
+  return options;
 }
 
 // Панель истории ОДНОЙ строки — там, где вопрос и задают.
-//
-// Отдельного пункта меню у журнала нет намеренно: «кто изменил цену» спрашивают,
-// глядя на строку, а не заходя в общий журнал. Двадцать одно место рисует макет, и
-// протаскивать роль в каждое ради пункта меню дороже, чем дать ссылку от строки.
 auditUi.get('/ui/lines/:id/history', async (c) => {
   const noRight = guard(c, 'audit.read');
   if (noRight) return problemResponse(c, noRight);
 
   const id = c.req.param('id');
+  if (!uuid.safeParse(id).success) return c.notFound();
   const items = await search({ entity: 'line', entityId: id }, 50);
 
   return c.html(`<div id="history-panel" data-testid="history-panel">
@@ -99,11 +111,21 @@ auditUi.get('/audit', async (c, next) => {
   if (noRight) return problemResponse(c, noRight);
 
   const q = c.req.query();
-  const [items, opts] = await Promise.all([search(q), choices()]);
+  c.header('Cache-Control','private, no-store');
+  if ([q.dateFrom,q.dateTo].some(d=>d && !z.iso.date().safeParse(d).success) ||
+      (q.entityId && !uuid.safeParse(q.entityId).success)) return c.text('Проверьте параметры журнала.',400);
+  const page=/^[1-9]\d{0,6}$/.test(q.page??'') ? Number(q.page) : 1;
+  const size=100;
+  const [items, opts] = await Promise.all([search(q,size+1,(page-1)*size), choices()]);
+  const more=items.length>size;
+  if (more) items.pop();
+  const url=(n:number)=>'/audit?'+esc(new URLSearchParams({...q,page:String(n)}).toString());
+  const paging=`<div class="filters-actions">${page>1?`<a href="${url(page-1)}">← Новее</a>`:''}
+    <span>Страница ${page}</span>${more?`<a href="${url(page+1)}">Ранее →</a>`:''}</div>`;
 
-  const options = (values: string[], current: string | undefined, empty: string): string =>
+  const options = (values: string[], current: string | undefined, empty: string,title=(s:string)=>s): string =>
     [`<option value="">${empty}</option>`].concat(
-      values.map((v) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(v)}</option>`),
+      (values??[]).map((v) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(title(v))}</option>`),
     ).join('');
 
   return c.html(layout({
@@ -111,26 +133,27 @@ auditUi.get('/audit', async (c, next) => {
     testId: 'page-audit',
     active: 'audit',
     body: `<p class="hint" data-testid="audit-hint">
-      Журнал отвечает на вопрос «кто изменил»: правки полей, смена состояний, создание
-      и удаление документов. Записи, сделанные до включения журнала, в него не попали.
+      Выберите сотрудника, роль или период. Время указано по Москве. Журнал содержит события с момента включения записи.
     </p>
 
     <form class="filters" data-testid="audit-filters" method="get" action="/audit">
       <div class="filters-row">
         <label class="f"><span>Запись</span>
           <select name="entity" data-testid="audit-entity">${
-        options(opts.entities, q.entity, 'все')}</select></label>
+        options(opts.entities, q.entity, 'все',entityTitle)}</select></label>
         <label class="f"><span>Поле</span>
           <select name="field" data-testid="audit-field">${
-        options(opts.fields, q.field, 'все')}</select></label>
+        options(opts.fields, q.field, 'все',fieldTitle)}</select></label>
         <label class="f"><span>Действие</span>
           <select name="action" data-testid="audit-action">
             <option value="">все</option>
-            ${['create', 'update', 'delete', 'transition'].map((a) =>
-        `<option value="${a}"${a === q.action ? ' selected' : ''}>${a}</option>`).join('\n            ')}
+            ${Object.entries({create:'Создание',update:'Изменение',delete:'Удаление',transition:'Смена статуса',step:'Смена этапа'}).map(([a,label]) =>
+        `<option value="${a}"${a === q.action ? ' selected' : ''}>${label}</option>`).join('\n            ')}
           </select></label>
         <label class="f"><span>Логин</span>
-          <input name="login" data-testid="audit-login" value="${esc(q.login ?? '')}"></label>
+          <input name="login" list="audit-logins" data-testid="audit-login" value="${esc(q.login ?? '')}"></label>
+        <datalist id="audit-logins">${(opts.logins??[]).map((s:string)=>`<option value="${esc(s)}"></option>`).join('')}</datalist>
+        <label class="f"><span>Роль</span><select name="role" data-testid="audit-role">${options(opts.roles,q.role,'все',roleTitle)}</select></label>
         <label class="f"><span>С даты</span>
           <input type="date" name="dateFrom" data-testid="audit-date-from"
                  value="${esc(q.dateFrom ?? '')}"></label>
@@ -141,10 +164,11 @@ auditUi.get('/audit', async (c, next) => {
       <div class="filters-actions">
         <button type="submit" data-testid="audit-apply">Показать</button>
         <a href="/audit" data-testid="audit-reset">Сбросить</a>
-        <span class="hint" data-testid="audit-count">Записей: ${items.length}</span>
+        <span class="hint" data-testid="audit-count">Записей на странице · ${items.length}</span>
+        ${paging}
       </div>
     </form>
 
-    ${auditTable(items, { showEntity: true })}`,
+    <div class="table-wrap">${auditTable(items, { showEntity: true })}</div>${items.length>15?paging:''}`,
   }));
 });

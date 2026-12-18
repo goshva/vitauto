@@ -6,6 +6,7 @@ import { Problem } from './problem.ts';
 import { record } from './audit.ts';
 import { lockNomenclatures } from './stock-moves.ts';
 import { pool } from './db.ts';
+import {mixedLink} from './mixed-receipt.ts';
 
 export const pendingMessage = 'Сначала кладовщик должен подтвердить перемещение товара в карточке строки.';
 
@@ -30,12 +31,28 @@ export async function scheduleTransfer(c:Context,db:PoolClient,id:string,route:s
 export async function createTransfer(db:PoolClient,id:string,route:string,step:number,only?:string[]) {
   const node=stepAt(route,step)?.nodes[0];
   if (!node || !physical.has(node) || (only && !only.includes(node))) return;
+  // На K1 ожидаем внешнюю поставку. Уже зарезервированное остаётся на месте.
+  if (route==='mixed_order' && node==='K1') return;
   const {rows:[l]}=await db.query(`select l.*,n.name from line l join nomenclature n on n.id=l.nomenclature_id
     where l.id=$1 and l.quantity>0 and n.kind='good' and not l.deleted`,[id]);
   if (!l || ['closed','cancelled','refused','shipped'].includes(l.status)) return;
   if (node==='K6' && route!=='return_mgr' && !(await db.query(
     "select 1 from stock_move where line_id=$1 and kind='return' limit 1",[id])).rowCount) return;
   await lockNomenclatures(db,[l.nomenclature_id]);
+  let placement;
+  if(route==='mixed_order' && (node==='K2'||node==='M8')) {
+    const {rows:[purchase]}=await db.query(`select b.quantity,b.id from line l join line b on ${mixedLink}
+      where l.id=$1 and b.receipt_id=l.receipt_id`,[id]);
+    if(purchase && node==='M8') return;
+    if(purchase && Number(purchase.quantity)<Number(l.quantity)) {
+      const {rows:[cell]}=await db.query(`select cell_id from stock_move where line_id=$1 and nomenclature_id=$2
+        and warehouse_id=$3 and batch_id is not distinct from $4 and kind in ('reserve','unreserve')
+        group by cell_id having sum(case kind when 'reserve' then quantity else -quantity end)=$5::numeric-$6::numeric`,
+        [id,l.nomenclature_id,l.warehouse_id,l.batch_id,l.quantity,purchase.quantity]);
+      if(!cell?.cell_id) throw new Problem(409,'mixed_reserve','Сверьте адрес и партию складского резерва.');
+      placement={cell:cell.cell_id,quantity:purchase.quantity};
+    }
+  }
   // Фактический приход бывает на закупочной строке. Резерв M3 может быть без адреса.
   const {rows:[source]}=await db.query(`
     with related as (
@@ -63,18 +80,19 @@ export async function createTransfer(db:PoolClient,id:string,route:string,step:n
       (coalesce(a.owned,0)>0) desc,b.on_hand-b.reserved desc,b.cell_id,b.batch_id limit 1`,
     [id,l.nomenclature_id,l.warehouse_id,l.batch_id,l.cell_id]);
   if (!source) return;
-  const zone=warehouseZone(route,step,l.name,node==='K2');
+  const zone=placement?'ASM':warehouseZone(route,step,l.name,node==='K2');
   if (source.zone===zone) return;
   const {rows:[target]}=await db.query(`select c.id,c.zone_id,c.code,z.name from storage_cell c
     join warehouse_zone z on z.id=c.zone_id where z.code=$1 and c.warehouse_id=$2
+      and ($3::uuid is null or c.id=$3)
       and not c.inactive and not z.inactive and not c.blocked and c.deleted_at is null and z.deleted_at is null order by c.code,c.id limit 1`,
-    [zone,source.warehouse_id]);
+    [zone,source.warehouse_id,placement?.cell]);
   if (!target) throw new Problem(409,'missing_cell','Нет доступной ячейки в зоне '+zone+'.');
   const {rows:[task]}=await db.query(`insert into zone_task
     (line_id,process_id,process_step,nomenclature_id,quantity,warehouse_id,batch_id,source_cell,target_cell,target_zone)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-    [id,route,step,l.nomenclature_id,l.quantity,source.warehouse_id,source.batch_id,source.cell_id,target.id,target.zone_id]);
-  return {task,target,node,quantity:l.quantity,source:source.cell_id};
+    [id,route,step,l.nomenclature_id,placement?.quantity??l.quantity,source.warehouse_id,source.batch_id,source.cell_id,target.id,target.zone_id]);
+  return {task,target,node,quantity:placement?.quantity??l.quantity,source:source.cell_id};
 }
 
 export async function transferCard(id:string,actor:string|null,role:string) {

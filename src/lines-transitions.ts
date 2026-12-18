@@ -1,3 +1,4 @@
+import { customerReceiptStep } from './domain/step-move.ts';
 import { oneOrder } from './order-scope.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
@@ -59,10 +60,10 @@ transitions.openapi(transitionRoute, async (c) => {
     await client.query('begin');
 
     const marked = await client.query<{
-      id: string; status: string; signed_original: boolean; name: string;
+      id: string; process_id:string|null; process_step:number|null; status: string; signed_original: boolean; name: string;
       customer_order_id: string | null; nomenclature_id: string | null; quantity: string | null;
     }>(
-      `select l.id, l.status, coalesce(l.signed_original, false) as signed_original,
+      `select l.id, l.process_id, l.process_step, l.status, coalesce(l.signed_original, false) as signed_original,
               coalesce(f.fact_name, l.id::text) as name, l.customer_order_id,
               l.nomenclature_id, l.quantity::text as quantity
          from line l
@@ -89,6 +90,18 @@ transitions.openapi(transitionRoute, async (c) => {
     let backordered = 0;
 
     for (const line of marked.rows) {
+      if (to==='shipped' && line.process_id!=='delivery_split') {
+        skipped.push(line.name+' — подтвердите отгрузку по ведомости на K5.');
+        continue;
+      }
+      if (to==='closed' && customerReceiptStep(line.process_id,line.process_step)) {
+        skipped.push(line.name+' — менеджер должен отметить получение клиентом в карточке строки.');
+        continue;
+      }
+      if (line.process_id==='virtual_buy' && to==='paid') {
+        skipped.push(line.name+' — подтвердите виртуальную закупку в карточке.');
+        continue;
+      }
       if (finished.has(line.id)) { skipped.push(line.name+' — процесс завершён, работа продолжается в новой строке'); continue; }
       if (pending.has(line.id)) { skipped.push(line.name+' — ожидается перемещение кладовщиком'); continue; }
       const denial = checkTransition(to, line.status);

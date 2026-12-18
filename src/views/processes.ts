@@ -1,106 +1,105 @@
+import { staff,roleWork,type Work } from '../process-load.ts';
+import { processTimeline } from '../process-review.ts';
 import { esc } from './html.ts';
-import { statusTitle } from '../domain/status.ts';
+import { labels,queueLink } from '../process-filter.ts';
+import { STATUSES,statusTitle } from '../domain/status.ts';
 import { ROLE_TITLES, type Process, TOTAL_STEPS, PROCESSES } from '../domain/process-map.ts';
 
-// Карта процессов: общая схема, переключение на процесс, статистика.
-//
-// Схема связана с ДАННЫМИ: у каждого шага известно состояние строки, и рядом
-// показано, сколько строк в нём сейчас. Без этого карта была бы картинкой из ТЗ.
 
-export interface StatusCount {
-  status: string;
-  lines: number;
-}
-
-/** Статистика по состояниям: сколько строк где. */
-export function statsByStatus(counts: StatusCount[]): string {
-  if (counts.length === 0) {
-    return '<p data-testid="stats-empty">Строк пока нет — загрузите лист или накатите сид процесса.</p>';
+function summaryTable(all:Work[],selected:Process|null) {
+  const statuses=STATUSES.filter(code=>all.some(l=>l.status===code));
+  function row(p:Process|null,items:Work[],unassigned=false) {
+    const id=p?.id ?? (unassigned?'none':'all');
+    const active=items.filter(l=>l.kind!=='done');
+    const title=p?.title ?? (unassigned?'Без процесса':'Все процессы');
+    const link=(rows:Work[],kind:'all'|'active',status?:string)=>rows.length?
+      `<a href="${queueLink(rows,id,0,kind,'admin',status)}" aria-label="${esc(title)} · ${status?esc(statusTitle(status)):kind==='all'?'Все строки':'В работе'} · ${rows.length}">${rows.length}</a>`:'—';
+    const name=unassigned?title:p?`<a href="/processes/${id}" data-testid="process-${id}"
+      hx-get="/ui/processes/panel?process=${id}" hx-target="#process-panel" hx-swap="outerHTML show:window:top"
+      hx-push-url="/processes/${id}">${esc(title)}</a>`:'<a href="/processes">Все процессы</a>';
+    return `<tr ${!unassigned && selected===p?'aria-current="page"':''}>
+      <th scope="row">${name}</th><td>${link(active,'active')}</td><td>${link(items,'all')}</td>
+      ${statuses.map(code=>`<td>${link(items.filter(l=>l.status===code),'all',code)}</td>`).join('')}</tr>`;
   }
-
-  const total = counts.reduce((s, c) => s + c.lines, 0);
-  const rows = counts
-    .map((c) => `<tr data-testid="stat-${esc(c.status)}">
-      <td class="c-status"><span class="s-${esc(c.status)}">${esc(statusTitle(c.status))}</span></td>
-      <td class="c-num">${c.lines}</td>
-      <td><a href="/lines?status=${esc(c.status)}" data-testid="stat-link-${esc(c.status)}">показать</a></td>
-    </tr>`)
-    .join('\n');
-
-  return `<table class="stats" data-testid="stats-by-status">
-    <caption>Сейчас в работе: <strong data-testid="stats-total">${total}</strong> строк</caption>
-    <thead><tr><th>Состояние</th><th class="c-num">Строк</th><th></th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
+  const missing=all.filter(l=>!l.process);
+  return `<h3>Процессы и состояния</h3>
+    <p class="hint">Нажмите название процесса, чтобы открыть его этапы. Числа ведут к строкам заказов. В столбце «В работе» только активные задачи, в состояниях — все строки.</p>
+    <div class="pl-scroll" tabindex="0" role="region" aria-label="Сводка по процессам">
+    <table class="pl-matrix" data-testid="stats-by-status">
+    <thead><tr><th scope="col">Процесс</th><th scope="col">В работе</th><th scope="col">Всего</th>
+    ${statuses.map(code=>`<th scope="col" data-testid="stat-${code}">${esc(statusTitle(code))}</th>`).join('')}</tr></thead>
+    <tbody data-testid="process-list">${row(null,all)}
+    ${PROCESSES.map(p=>row(p,all.filter(l=>l.process===p.id))).join('')}
+    ${missing.length?row(null,missing,true):''}</tbody></table></div>`;
 }
 
-/** Список процессов: по нему переключаются на карточку. */
-export function processList(active: string | null): string {
-  const cards = PROCESSES.map(
-    (p) => `<a class="proc-card${p.id === active ? ' proc-active' : ''}"
-      href="/processes/${esc(p.id)}" data-testid="process-${esc(p.id)}"
-      hx-get="/ui/processes/panel?process=${esc(p.id)}"
-      hx-target="#process-panel" hx-swap="outerHTML"
-      hx-push-url="/processes/${esc(p.id)}">
-      <span class="proc-title">${esc(p.title)}</span>
-      <span class="proc-steps">${p.steps.length} шагов</span>
-    </a>`,
-  ).join('\n');
+const kinds=['ready','blocked','waiting'] as const;
+const count=(rows:Work[],kind:Work['kind'])=>rows.filter(l=>l.kind===kind).length;
 
-  return `<nav class="proc-list" data-testid="process-list">${cards}</nav>`;
+function breakdown(rows:Work[],role:typeof staff[number]) {
+  return kinds.map(kind=>{
+    const groups=new Map<string,Map<string,{name:string;n:number}>>();
+    for(const l of rows) {
+      if(l.kind!==kind) continue;
+      const reason=kind==='ready' && role!=='admin' ? l[role] || l.reason : l.reason;
+      const process=PROCESSES.find(p=>p.id===l.process);
+      const title=(process?process.title+' · ':'')+(l.step?'Шаг '+l.step+' · ':'')+reason;
+      if(!groups.has(title)) groups.set(title,new Map());
+      const orders=groups.get(title)!;
+      const url=l.key?'/lines?tasks=all&amp;view='+(l.operation==='purchase'?'purchases':'sales')+'&amp;orderKey='+encodeURIComponent(l.key):'';
+      const order=orders.get(url) ?? {name:l.number,n:0};
+      order.n++;
+      orders.set(url,order);
+    }
+    if(!groups.size) return '';
+    return `<section><b class="pl-${kind}">${labels[kind]} · ${count(rows,kind)}</b>
+      ${[...groups].map(([reason,orders])=>`<details><summary>${esc(reason)} · ${[...orders.values()].reduce((a,b)=>a+b.n,0)}</summary>
+        <div class="pl-links">${[...orders].map(([url,o])=>url?`<a href="${url}">${esc(o.name)}${o.n>1?' × '+o.n:''}</a>`:esc(o.name)).join(' ')}</div></details>`).join('')}</section>`;
+  }).join('');
 }
 
-/** Схема одного процесса: шаги со состояниями и счётчиком строк. */
-export function processScheme(process: Process, counts: StatusCount[]): string {
-  const byStatus = new Map(counts.map((c) => [c.status, c.lines]));
-
-  const steps = process.steps
-    .map((s) => {
-      const count = s.status ? (byStatus.get(s.status) ?? 0) : null;
-      const roles = s.roles.map((r) => ROLE_TITLES[r] ?? r).join(', ');
-      const status = s.status
-        ? `<span class="s-${esc(s.status)}" data-testid="step-status-${s.n}">${esc(statusTitle(s.status))}</span>`
-        : '<span class="empty">—</span>';
-      // Число рядом со шагом — СКОЛЬКО СТРОК СЕЙЧАС В ЭТОМ СОСТОЯНИИ. Это и делает
-      // схему живой: без него карта остаётся картинкой из ТЗ.
-      //
-      // Подпись и ссылка обязательны: без пояснения «7» читается как номер, а не
-      // как счётчик, и непонятно, откуда он взялся. По клику открывается список
-      // этих же строк — от схемы сразу к делу.
-      const counter = count === null
-        ? ''
-        : `<a class="step-count${count > 0 ? ' step-count-live' : ''}"
-             href="/lines?status=${esc(s.status ?? '')}"
-             title="Сейчас в состоянии «${esc(s.status ? statusTitle(s.status) : '')}»: ${count}. Открыть список"
-             data-testid="step-count-${s.n}">${count}</a>`;
-
-      return `<li class="step" data-testid="step-${s.n}">
-        <span class="step-n">${s.n}</span>
-        <span class="step-body">
-          <span class="step-title">${esc(s.titles.join(' + '))}</span>
-          <span class="step-role">${esc(roles)}</span>
-          ${s.note ? `<span class="step-note">${esc(s.note)}</span>` : ''}
-        </span>
-        <span class="step-state">${status}${counter}</span>
-      </li>`;
-    })
-    .join('\n');
-
-  return `<div id="process-panel" data-testid="process-panel" data-process="${esc(process.id)}">
-    <h2 data-testid="process-title">${esc(process.title)}</h2>
-    <p class="hint">Шагов: <strong>${process.steps.length}</strong> · узлов: <strong>${new Set(process.steps.flatMap((s) => s.nodes)).size}</strong></p>
-    <p class="hint" data-testid="scheme-legend">Число у шага — <strong>сколько строк сейчас
-      в этом состоянии</strong>. Синее — есть строки, серое — ни одной.
-      Нажмите число, чтобы открыть список.</p>
-    <ol class="scheme" data-testid="process-scheme">${steps}</ol>
-  </div>`;
+function workload(rows:Work[],id:string) {
+  return `<div class="pl-table" data-testid="role-load">
+    <div class="pl-row pl-head"><span>Роль</span>${kinds.map(k=>`<span>${labels[k]}</span>`).join('')}<span>Всего</span></div>
+    ${staff.map(role=>{
+      const own=rows.filter(l=>l.roles.includes(role)).map(l=>roleWork(l,role));
+      const name=ROLE_TITLES[role==='mechanic'?'chief_mechanic':role];
+      const row=`<span>${name}${role==='admin'?'<small>Все роли</small>':''}</span>
+        ${kinds.map(k=>{
+          const subset=own.filter(l=>l.kind===k);
+          const test='data-testid="load-'+role+'-'+k+'"';
+          return subset.length?`<a class="pl-${k}" href="${queueLink(subset,id,0,k,role)}" ${test}>${subset.length}</a>`:`<span ${test}>0</span>`;
+        }).join('')}
+        <strong>${own.length}</strong>`;
+      return own.length?`<details><summary class="pl-row">${row}</summary><div class="pl-breakdown">${breakdown(own,role)}</div></details>`
+        :`<div class="pl-row pl-empty">${row}</div>`;
+    }).join('')}
+  </div>
+  <p class="hint">Нажмите число, чтобы открыть строки. Раскройте роль, чтобы увидеть действия, причины задержек и заказы. Одна строка — один текущий шаг. Администратор видит все роли без повторов.</p>`;
 }
 
-/** Заголовок общей страницы: сколько всего. */
-export function mapSummary(): string {
-  return `<p class="hint" data-testid="map-summary">
-    Процессов: <strong>${PROCESSES.length}</strong> ·
-    шагов: <strong>${TOTAL_STEPS}</strong>.
-    Выберите процесс, чтобы увидеть схему и состояние строк на каждом шаге.
-  </p>`;
+export function processPanel(selected:Process|null,all:Work[]) {
+  const p=selected ?? PROCESSES[0]!;
+  const active=all.filter(l=>l.kind!=='done');
+  const rows=selected?active.filter(l=>l.process===p.id):active;
+  const timeline=processTimeline(p.id)!;
+  const steps=p.steps.map((s,i)=>{
+    const lines=active.filter(l=>l.process===p.id && l.step===s.n);
+    const t=timeline.steps[i]!;
+    return `<li class="step" data-testid="step-${s.n}"><span class="step-n">${s.n}</span>
+      <div class="step-body"><span class="step-title">${esc(t.title)}</span>
+      <span class="step-role">${esc(t.roles)} · ${esc(t.code)}</span>
+      ${s.note && p.id!=='virtual_buy'?`<span class="step-note">${esc(s.note)}</span>`:''}
+      <div class="pl-tags">${kinds.filter(k=>count(lines,k)).map(k=>`<a class="pl-${k}" href="${queueLink(lines.filter(l=>l.kind===k),p.id,s.n,k)}">${labels[k]} · ${count(lines,k)}</a>`).join('')}</div></div>
+      <div class="step-state">${s.status?`<span class="s-${s.status}" data-testid="step-status-${s.n}">${esc(statusTitle(s.status))}</span>`:''}
+      <a class="step-count${lines.length?' step-count-live':''}" ${lines.length?`href="${queueLink(lines,p.id,s.n,'active')}"`:''} data-testid="step-count-${s.n}">${lines.length}</a></div></li>`;
+  }).join('');
+  return `<div id="process-panel" data-testid="process-panel" data-process="${p.id}">
+    <div class="pl-main"><h2 ${selected?'data-testid="process-title"':''}>${selected?esc(p.title):'Все процессы'}</h2>
+    <p class="hint" data-testid="map-summary">Процессов · ${selected?1:PROCESSES.length} &nbsp; Шагов по схеме · ${selected?p.steps.length:TOTAL_STEPS}</p>
+    ${workload(rows,selected?.id ?? 'all')}
+    <h3 ${selected?'':'data-testid="process-title"'}>${selected?'Этапы процесса':esc(p.title)}</h3>
+    <p class="hint" data-testid="scheme-legend">У каждого шага показаны активные строки этого процесса. Завершённые строки исключены.</p>
+    <ol class="scheme" data-testid="process-scheme">${steps}</ol></div>
+    ${summaryTable(all,selected)}</div>`;
 }

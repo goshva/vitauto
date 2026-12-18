@@ -7,6 +7,8 @@ import { folded } from './sql-search.ts';
 import { showServices } from './mechanic-services.ts';
 import { activity, byKey, condition, type Directory } from './directory-spec.ts';
 import { directoryPage, type Option } from './views/directories.ts';
+import { paymentDirectory } from './payment-directory.ts';
+import { isAllowed } from './domain/access.ts';
 
 export const directories = new Hono();
 const size = 40;
@@ -65,7 +67,12 @@ async function page(c:Context, d:Directory, error = '', values:Record<string,str
 }
 
 const allowed = (c:Context,d:Directory) => roleOf(c)==='admin' || (roleOf(c)==='manager' && !d.admin);
-directories.get('/directories', c => {
+directories.get('/directories', async c => {
+  if (c.req.query('kind')==='billing') {
+    if (!isAllowed(roleOf(c),'invoice.manage')) return c.text('Нет доступа',403);
+    c.header('Cache-Control','private, no-store');
+    return c.html(await paymentDirectory(c.req.query(),roleOf(c)==='admin'));
+  }
   if (roleOf(c)==='mechanic' && !c.req.query('kind')) return showServices(c);
   const d = byKey(c.req.query('kind') ?? 'customers');
   if (!d) return c.notFound();

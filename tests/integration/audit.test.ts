@@ -48,12 +48,12 @@ const html = async (url: string, cookie = '') => {
   return { status: r.status, body: await r.text() };
 };
 
-/** Строка с себестоимостью — чтобы коэффициент было к чему применять. */
+/** Разные РРЦ и себестоимость, чтобы проверить базу расчёта по OD-ARM-03. */
 async function pricedLine(): Promise<string> {
   const id = String((await pool.query<{ id: string }>(
     `select id from line where not deleted limit 1`)).rows[0]!.id);
   await pool.query(
-    `update line set cost_price = 1000, sale_price = 1500, coefficient = null,
+    `update line set cost_price = 1000, rrc = 1200, sale_price = 1500, coefficient = null,
             status = 'new', nomenclature_id = '77777777-7777-7777-7777-777777777702'
       where id = $1`, [id]);
   // Переход reserve из new (аудит смены состояния и перехода) сверяется с остатком
@@ -105,7 +105,7 @@ describe('аудит · КТО ИЗМЕНИЛ ЦЕНУ', () => {
   test('коэффициент двигает цену — и это видно в записи', async () => {
     const id = await pricedLine();
 
-    // Цена = себестоимость × множитель: 1000 × 2 = 2000.
+    // OD-ARM-03. Цена продажи = РРЦ × множитель.
     await patch(id, 'coefficient', '2', asManager);
 
     const rows = await logOf(id);
@@ -117,7 +117,7 @@ describe('аудит · КТО ИЗМЕНИЛ ЦЕНУ', () => {
     // Главное: при разборе важно понять, что цена поехала РАСЧЁТОМ, а не вручную.
     const details = (await pool.query<{ details: Record<string, unknown> }>(
       `select details from audit_log where field = 'coefficient'`)).rows[0]!.details;
-    expect(String(details.salePriceAfter), 'не сохранена цена после расчёта').toContain('2000');
+    expect(Number(details.salePriceAfter), 'не сохранена цена после расчёта').toBe(2400);
   });
 
   test('ручной ввод цены объясняет, что коэффициент сброшен', async () => {
@@ -272,6 +272,12 @@ describe('аудит · чтение закрыто по праву', () => {
     expect(r.status, 'админ не открыл журнал').toBe(200);
     expect(r.body).toContain('data-testid="audit-table"');
     expect(r.body, 'в журнале нет правки цены').toContain('цена продажи');
+    expect(r.body).toContain('href="/line?card='+id+'"');
+    expect(r.body).toContain('data-testid="nav-audit"');
+    const filtered=await html('/audit?role=manager&action=update&field=sale_price',asAdmin);
+    expect(filtered.body).toContain('data-testid="audit-table"');
+    expect(filtered.body).toContain('1800');
+    expect((await html('/audit?role=mechanic',asAdmin)).body).toContain('data-testid="audit-empty"');
   });
 
   test('панель истории строки — там, где вопрос и задают', async () => {

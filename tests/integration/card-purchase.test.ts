@@ -15,6 +15,30 @@ beforeEach(async()=>{
   await pool.query('update line set process_step=3 where id=$1',[id]);
 });
 
+test('M4 показывает поставщика и стоимость строки, отличая отсутствие цены от нуля',async()=>{
+  await pool.query("update line set process_step=4,status='ordered',quantity=2,cost_price=123.45 where id=$1",[id]);
+  const {purchase:p}=await card();
+  expect(p.supplierName).toBe(p.suppliers.find((s:any)=>s.id===p.selected).name);
+  expect(Number(p.costPrice)).toBe(123.45);
+  expect(Number(p.costSum)).toBe(246.9);
+  await pool.query('update line set cost_price=null,supplier_id=null where id=$1',[id]);
+  expect((await card()).purchase).toMatchObject({supplierName:null,costPrice:null,costSum:null});
+});
+
+test('Постоянная ссылка открывает карточку в актуальном заказе после смены шага',async()=>{
+  const get=(path:string)=>request(path,{headers:{accept:'text/html'}},'manager');
+  const link='/line?card='+id;
+  const target=(await get(link)).headers.get('location')!;
+  expect(target).toContain('/lines?view=sales&tasks=all&orderKey=');
+  expect(target).toEndWith('&card='+id);
+  const page=await (await get(target)).text();
+  expect(page).toContain('data-copy-card');
+  expect(page).toContain('data-testid="row-'+id+'"');
+  await pool.query("update line set process_step=4,status='ordered' where id=$1",[id]);
+  expect((await get(link)).headers.get('location')).toBe(target);
+  expect((await card()).step).toBe(4);
+});
+
 for (const role of ['manager','admin']) test('Закупка из карточки без отметок — '+role,async()=>{
   const a=await card(role);
   expect(a.route.next.nodes).toEqual(['M4']);

@@ -42,10 +42,11 @@ function createForm(p:Props) {
   </dialog>${edit || error || values.counterparty_id ? '<script>document.getElementById("directory-add").showModal()</script>':''}`;
 }
 
-export function directoryLinks(admin:boolean,d?:Directory) {
+export function directoryLinks(admin:boolean,d?:Directory|'billing') {
   const links = (admin || d ? catalogs : []).filter(item=>admin || !item.admin).map(item=>
     `<a href="/directories?kind=${item.key}" ${d===item?'aria-current="page"':''}>${item.title}</a>`).join('');
-  return `<nav class="dir-links" aria-label="Справочники">${links}${admin || !d ?
+  const payments=admin || d ? `<a href="/directories?kind=billing" ${d==='billing'?'aria-current="page"':''}>Счета и оплата</a>`:'';
+  return `<nav class="dir-links" aria-label="Справочники">${links}${payments}${admin || !d ?
     `<a href="/mechanic-services" ${!d?'aria-current="page"':''}>Услуги механика</a>`:''}</nav>`;
 }
 

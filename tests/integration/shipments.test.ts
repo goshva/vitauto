@@ -12,7 +12,7 @@ import { pool } from '../../src/db.ts';
 const HAPPY = 'b0000000-0000-0000-0000-000000000001';
 
 const json = async (url: string, init?: RequestInit) => {
-  const r = await request(url, init);
+  const r = await request(url, init, url.endsWith('/ship')?'storekeeper':'admin');
   return { status: r.status, body: (await r.json()) as Record<string, unknown> };
 };
 

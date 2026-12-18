@@ -1,10 +1,15 @@
-import { routePart } from './order-scope.ts';
+import { customerReceiptStep, managerRecords } from './domain/step-move.ts';
+import { lockOrder } from './order-scope.ts';
+import { checkDispatch } from './shipment-dispatch.ts';
 import type { Context } from 'hono';
 import { assertNoTransfer,scheduleTransfer } from './zone-tasks.ts';
+import {syncPurchase} from './mixed-receipt.ts';
 import { purchasePoint } from './card-purchase.ts';
 import { incomingRequest } from './line-tasks.ts';
 import { reviewProcess, warehouseCardStep } from './process-review.ts';
 import { reserveManual } from './reserve.ts';
+import { buyShortage,mixedBuySchema } from './mixed-order.ts';
+import { lockNomenclatures } from './stock-moves.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
 import { pool } from './db.ts';
@@ -16,9 +21,9 @@ import { attachmentSchema, saveStepEvidence, stepFacts } from './step-evidence.t
 import { processById } from './domain/process-map.ts';
 import { uuid } from './domain/uuid.ts';
 import { record } from './audit.ts';
-import { canMove, neighbours } from './domain/step-move.ts';
+import { canMove, neighbours, stepAt } from './domain/step-move.ts';
 
-// ШАГ ПО ПРОЦЕССУ: строка идёт ТОЛЬКО НА СЛЕДУЮЩИЙ ШАГ. Движение назад запрещено решением
+// Строка идёт на следующий применимый шаг своей ветки. Движение назад запрещено решением
 // владельца: «Движение по процессу разрешено только вперёд» (DEC-OWNER-16, реестр `29` §4).
 //
 // ЗАЧЕМ ОТДЕЛЬНО ОТ ПЕРЕХОДОВ ПО СОСТОЯНИЯМ. Граф переходов отвечает на вопрос «допустим ли
@@ -55,7 +60,12 @@ lineSteps.get('/lines/step/evidence/:id', async c => {
 const StepBody = z.object({
   line: z.object({ id:uuid, version:z.number().int().positive(), process:z.string(), step:z.number().int() }).optional(),
   confirmed: z.boolean().optional(),
+  customerReceipt: z.object({
+    received:z.literal(true), method:z.enum(['Телефон','Электронная почта','Мессенджер','Лично','Подписанный документ']).optional(),
+    comment:z.string().trim().max(500).optional(),
+  }).optional(),
   reserve: z.boolean().optional(),
+  mixedBuy:mixedBuySchema.optional(),
   attachment: attachmentSchema.optional(),
   selection: z.object({ orderScope:z.string().optional(), ids: z.array(uuid).min(1), process: z.string(), step: z.number().int() }).optional(),
   dir: z.enum(['next']).describe('next — на следующий шаг; движение назад запрещено (DEC-OWNER-16)'),
@@ -95,7 +105,8 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
   // намеренно: читать нечего — обратного движения в контракте нет (DEC-OWNER-16).
   const { selection, attachment, line: single, confirmed, reserve } = input;
   const role = roleOf(c);
-  if (single && (selection || (role !== 'admin' && role !== 'manager' && role !== 'storekeeper')))
+  if (role==='mechanic' && (!single || selection || versions)) return problemResponse(c,new Problem(403,'step_role','Откройте карточку работы.'));
+  if (single && (selection || (role !== 'admin' && role !== 'manager' && role !== 'storekeeper' && role !== 'mechanic')))
     return problemResponse(c, new Problem(403,'single_scope','Нет права на это действие в карточке.'));
   const actorId = actorOfId(userIdOf(c));
 
@@ -104,6 +115,11 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
   const client = await pool.connect();
   try {
     await client.query('begin');
+    if (input.mixedBuy) {
+      if (!single || !confirmed || attachment || !['manager','admin'].includes(role))
+        throw new Problem(409,'mixed_confirmation','Подтвердите закупку в карточке строки.');
+      await client.query("select pg_advisory_xact_lock(hashtext('supplier-order-number'))");
+    }
 
     const args:unknown[] = versions ? [[...versions.keys()]] : single ? [single.id] : selection ? [actorId] : [];
     const intake = role === 'manager' || role === 'admin' ? incomingRequest(args) : 'false';
@@ -160,7 +176,7 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
         + 'Сдвинуть их вместе нельзя: «вперёд» для них означало бы разное.'));
     }
 
-    const target = canMove(first.process_id, first.process_step);
+    let target = canMove(first.process_id, first.process_step);
     if (!target) {
       await client.query('rollback');
       const nb = neighbours(first.process_id, first.process_step);
@@ -171,6 +187,20 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
 
     const process = first.process_id!;
     const step = processById(process)!.steps.find(s => s.n === first.process_step)!;
+    const receivingByClient=customerReceiptStep(process,step.n);
+    if (receivingByClient) {
+      if (role!=='manager' || !userIdOf(c))
+        throw new Problem(403,'step_role','Получение клиентом отмечает менеджер.');
+      if (!single || !confirmed || !input.customerReceipt || attachment || reserve || first.operation!=='sale')
+        throw new Problem(409,'review_required','Подтвердите получение клиентом в карточке строки.');
+    } else if (input.customerReceipt) throw new Problem(409,'wrong_step','Строка уже не на этапе получения.');
+    if (step.nodes.includes('M12') && target.nodes.includes('K5')) {
+      if (role!=='manager' || !userIdOf(c))
+        throw new Problem(403,'step_role','Передать ведомость кладовщику может менеджер.');
+      if (!confirmed || attachment || reserve)
+        throw new Problem(409,'review_required','Подтвердите передачу сформированной ведомости.');
+      await checkDispatch(client,rows.map(l=>l.id),'M12');
+    }
     const accepting = rows.every(r=>r.intake);
     // Регистрация и передача на подбор фиксируются отдельными шагами одной транзакции.
     const handoff = accepting && target.nodes.includes('M1') ? canMove(process,target.n) : null;
@@ -192,18 +222,30 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     }
     if (accepting && (((single || role === 'manager') && !confirmed) || attachment || reserve))
       throw new Problem(409,'intake_required','Подтвердите приём заявки по связанному заказу клиента.');
-    if (!accepting && role !== 'admin' && !step.roles.includes(role === 'mechanic' ? 'chief_mechanic' : role)) {
+    if (!(role==='manager' && managerRecords(step.nodes)) && !receivingByClient && !accepting && role !== 'admin' && !step.roles.includes(role === 'mechanic' ? 'chief_mechanic' : role)) {
       throw new Problem(403, 'step_role', 'Этот шаг выполняет другая роль. Обратитесь к администратору.');
     }
     if (attachment && rows.length !== 1) throw new Problem(409, 'attachment_scope', 'Для приложения файла выберите одну строку.');
     await assertNoTransfer(client,rows.map(r=>r.id));
-    const part = await routePart(client,rows.map(r=>r.id),false,selection?.orderScope);
+    const orderKey = await lockOrder(client,rows.map(r=>r.id),selection?.orderScope);
     const files: string[] = [];
     let status = target.status;
+    let mixedOrder;
     for (const line of rows) {
+      if (process==='mixed_order' && line.operation==='sale' && step.nodes.some(n=>['M2','P2','K2','M3','M8','M9'].includes(n))) {
+        const {rows:[item]}=await client.query('select nomenclature_id from line where id=$1',[line.id]);
+        if (item.nomenclature_id) await lockNomenclatures(client,[item.nomenclature_id]);
+      }
       const facts = await stepFacts(client,line.id);
       if (accepting && !facts.customer) throw new Problem(409,'missing_order','Заказ клиента больше не доступен.');
       const review = reviewProcess(process,step.n,line.status,facts);
+      if (review.next && review.next.n!==target.n) {
+        if (process!=='mixed_order' || !single || !confirmed)
+          throw new Problem(409,'mixed_route','Подтвердите переход в карточке строки смешанного заказа.');
+        const destination=stepAt(process,review.next.n);
+        if (!destination || destination.n<=step.n) throw new Problem(409,'mixed_route','Проверьте маршрут.');
+        target=destination;
+      }
       if (line !== rows[0] && status !== review.result)
         throw new Problem(409,'different_results','Связанные документы требуют разных статусов. Переведите строки отдельно.');
       status = review.result;
@@ -211,7 +253,15 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
       if (review.reserve && (!single || !reserve)) throw new Problem(409,'reserve_required','Подтвердите резерв в карточке строки.');
       if (role === 'admin' && !confirmed && (single || review.warnings.length > 0))
         throw new Problem(409,'review_required','Подтвердите переход. ' + review.warnings.join(' '));
-      if (review.reserve) {
+      if (input.mixedBuy) {
+        const m=review.mixed;
+        if (!m || m.existing || m.stock!==input.mixedBuy.stock || m.buy!==input.mixedBuy.buy ||
+            !!reserve!==review.reserve || !facts.part || !facts.qty)
+          throw new Problem(409,'stock_changed','Изменились остаток или закупка. Обновите карточку.');
+        mixedOrder=await buyShortage(client,c,actorId,line.id,facts.part,facts.qty,input.mixedBuy);
+      } else if (review.mixed && !review.mixed.existing) {
+        throw new Problem(409,'mixed_required','Выберите поставщика для недостающего количества в карточке строки.');
+      } else if (review.reserve) {
         const held = await reserveManual(client,{id:line.id,name:line.name,
           nomenclature_id:facts.part ?? null,quantity:facts.qty ?? null},actorId);
         if (!held.ok) throw new Problem(409,'reserve_failed',held.reason ?? 'Не удалось создать резерв.');
@@ -224,14 +274,17 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
           where id = $1`,
         [line.id, review.result, target.n, review.reserve ? 0 : 1],
       );
+      if (process==='mixed_order' && Number(facts.parts)===1 && target.nodes.some(n=>['K1','K2','M8'].includes(n)))
+        await syncPurchase(client,c,line.id,step.n,target.n);
       await scheduleTransfer(c,client,line.id,process,target.n);
       // Журнал: смена шага — не правка поля, поэтому отдельный вид действия. По нему потом
       // и видно, кто и когда двигал строку по процессу.
       await record(c, {
         entity: 'line', entityId: line.id, action: 'step',
         field: 'process_step', oldValue: String(line.process_step), newValue: String(target.n),
-        details: { process, part, accepting, nodes: step.nodes, stepRoles: step.roles, evidence, confirmed, reserve:review.reserve,
-          fromStatus:line.status, toStatus:review.result, warnings:review.warnings },
+        details: { process, orderKey, accepting, nodes: step.nodes, stepRoles: step.roles, evidence, confirmed, reserve:review.reserve,
+          customerReceipt:receivingByClient ? {...input.customerReceipt,shipment:facts.shipment,quantity:facts.qty} : undefined,
+          fromStatus:line.status, toStatus:review.result, warnings:review.warnings,mixedOrder },
       }, client, {strict:true});
       if (handoff) {
         const references = await saveStepEvidence(client,line.id,process,target.n,target.nodes,actorId,facts);
@@ -246,11 +299,16 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
       await notifyStatus(line.id, review.result, null, client, roleOf(c));
     }
 
+    if (selection && !versions) {
+      await client.query('delete from line_selection where actor_id=$1 and line_id=any($2::uuid[])',
+        [actorId, rows.map(r => r.id)]);
+    }
     await client.query('commit');
     return c.json({
-      part, processed: rows.length,
+      orderKey, completed: ['closed','cancelled','refused'].includes(status) ? rows.length : 0, processed: rows.length,
       total: marked.rowCount!,
       step: handoff?.n ?? target.n,
+      mixedOrder,
       files,
       status,
     }, 200);

@@ -31,7 +31,8 @@ test('M9 создаёт задание, K3 требует подтвержден
   expect(before).toContain('Подпись');
   expect(before).not.toContain('contentEditable');
   expect(before).not.toContain('Цена');
-  expect((await request(url+'/print',{},'mechanic')).status).toBe(404);
+  // Доступ к разделу проверяется до поиска документа, в том числе для существующего задания.
+  expect((await request(url+'/print',{},'mechanic')).status).toBe(403);
   expect((await move('manager')).status).toBe(403);
   expect((await move('admin')).status).toBe(403);
   expect((await move('storekeeper',false)).status).toBe(409);

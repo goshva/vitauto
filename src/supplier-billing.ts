@@ -11,7 +11,7 @@ import { checkAccess } from './domain/access.ts';
 import { MAX_FILE_BYTES, stepFacts, saveStepEvidence } from './step-evidence.ts';
 import { reviewProcess } from './process-review.ts';
 import { notifyStatus } from './notices.ts';
-import { paymentStage } from './payment-stage.ts';
+import { billingSnapshot,stageSql,billsSql } from './billing-preview.ts';
 
 export const supplierBilling = new Hono();
 const conflict = (message:string) => new Problem(409,'billing_conflict',message);
@@ -20,6 +20,35 @@ const bill = z.object({
   date:z.iso.date(),due:z.iso.date(),
   amount:z.string().trim().regex(/^\d{1,13}([.,]\d{1,2})?$/).transform(v=>v.replace(',','.')).refine(v=>Number(v)>0),
 }).refine(v=>v.due>=v.date);
+
+const itemPrices=z.array(z.object({id:uuid,version:z.number().int(),
+  price:z.string().regex(/^\d{1,13}(\.\d{1,2})?$/).refine(v=>Number(v)>0)})).min(1);
+
+// Строки заказа уже заблокированы через stageSql. Проверяем состав и округление в БД.
+async function fullInvoice(c:Context,db:PoolClient,id:string,amount:string,raw:unknown) {
+  let input:unknown;
+  try { input=JSON.parse(String(raw)); } catch { input=null; }
+  const parsed=itemPrices.safeParse(input);
+  if (!parsed.success || new Set(parsed.data.map(i=>i.id.toLowerCase())).size!==parsed.data.length)
+    throw conflict('Проверьте позиции и цены счёта.');
+  const {rows}=await db.query(`select l.id,l.quantity,p.price,l.cost_price,l.nomenclature_id,
+      round(l.quantity*p.price,2) as amount,
+      sum(round(l.quantity*p.price,2)) over()=$3::numeric as correct
+    from line l left join jsonb_to_recordset($2::jsonb) as p(id uuid,version int,price numeric)
+      on p.id=l.id and p.version=l.version
+    where l.supplier_order_id=$1 and not l.deleted and not exists
+      (select 1 from line child where child.parent_line_id=l.id and child.supplier_order_id=$1
+        and child.operation='purchase' and not child.deleted)`,[id,JSON.stringify(parsed.data),amount]);
+  if (rows.length!==parsed.data.length || rows.some(r=>!r.correct || !r.price || !(Number(r.quantity)>0) ||
+      (r.cost_price!=null && Number(r.cost_price)!==Number(r.price))))
+    throw conflict('Состав, цены или сумма изменились. Обновите заказ и сверьте счёт.');
+  for (const row of rows) if (row.cost_price==null) {
+    await db.query('update line set cost_price=$2,version=version+1,updated_at=now() where id=$1',[row.id,row.price]);
+    await record(c,{entity:'line',entityId:row.id,action:'update',field:'cost_price',
+      oldValue:null,newValue:row.price,details:{supplierOrderId:id,source:'incoming_invoice'}},db,{strict:true});
+  }
+  return rows.map(({id,nomenclature_id,quantity,price,amount})=>({id,nomenclature_id,quantity,price,amount}));
+}
 
 async function attachment(file:unknown) {
   if (!(file instanceof File) || (!file.name && !file.size)) return {};
@@ -48,7 +77,7 @@ supplierBilling.get('/documents/supplier-orders/:id/invoices/:invoice/file',asyn
   }});
 });
 
-type Line = {id:string;process_id:string;process_step:number;status:string;stage:string};
+type Line = {id:string;version:number;process_id:string;process_step:number;status:string;stage:string};
 async function advance(c:Context,db:PoolClient,line:Line) {
   const {id,process_id:process,process_step:step,status} = line;
   const facts = await stepFacts(db,id);
@@ -76,13 +105,14 @@ supplierBilling.post('/ui/supplier-orders/:id/billing',async c=>{
     const {rows:[order]} = await db.query(`select * from supplier_order where id=$1 and deleted_at is null for update`,[id]);
     if (!order || order.status!=='confirmed' || String(order.version)!==c.req.header('If-Match'))
       throw conflict('Проверьте подтверждение заказа и обновите карточку.');
-    const {rows:lines} = await db.query<Line>(`select l.id,l.process_id,l.process_step,l.status,${paymentStage} stage
-      from line l where not l.deleted and supplier_order_id=$1 order by l.id for update`,[id]);
+    const {rows:lines} = await db.query<Line>(stageSql+' for update',[id]);
     const p1 = lines.filter(l=>l.stage==='P1'), m7 = lines.filter(l=>l.stage==='M7');
     if (!p1.length && !m7.length) throw conflict('В заказе нет строк на P1 или M7.');
-    const {rows:bills} = await db.query(`select id,number,status,amount from invoice where supplier_order_id=$1
-      and kind='incoming' and deleted_at is null order by id for update`,[id]);
-    if ([...p1,...m7].some(l=>!['ordered','paid'].includes(l.status)))
+    const {rows:bills} = await db.query(billsSql+' for update',[id]);
+    if ((action==='send' || action==='next') && form.snapshot!==undefined && form.snapshot!==billingSnapshot(lines,bills))
+      throw conflict('Строки или счета изменились. Откройте карточку заново и проверьте состав заказа.');
+    if ([...p1,...m7].some(l=>!['ordered','paid'].includes(l.status) &&
+        !(action==='next' && l.stage==='M7' && l.process_id==='delivery_split' && l.status==='shipped')))
       throw conflict('Проверьте статусы связанных строк заказа.');
     const drafts = bills.filter(b=>b.status==='draft');
     const unpaid = bills.filter(b=>b.status!=='paid');
@@ -100,6 +130,8 @@ supplierBilling.post('/ui/supplier-orders/:id/billing',async c=>{
       if (!parsed.success) throw new Problem(400,'invalid_bill','Проверьте номер, положительную сумму и даты. Срок оплаты не может быть раньше даты счёта.');
       const {number,date,due,amount} = parsed.data;
       if (bills.some(b=>b.number?.trim().toLowerCase()===number.toLowerCase())) throw conflict('Этот счёт уже добавлен.');
+      if (form.items!==undefined && bills.length) throw conflict('В заказе уже есть входящий счёт. Обновите карточку.');
+      const items=form.items===undefined ? undefined : await fullInvoice(c,db,id,amount,form.items);
       const {rows:[created]} = await db.query(`insert into invoice(number,date,due_date,amount,kind,status,
         supplier_order_id,counterparty_id,organization_id,author_id,file_name,file_type,file_data)
         values ($1,$2,$3,$4,'incoming',$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
@@ -107,7 +139,7 @@ supplierBilling.post('/ui/supplier-orders/:id/billing',async c=>{
           userIdOf(c),file.name,file.type,file.bytes]);
       invoiceId = created.id;
       await record(c,{entity:'invoice',entityId:created.id,action:'create',
-        details:{supplierOrderId:id,number,date,due,amount,file:file.name}},db,{strict:true});
+        details:{supplierOrderId:id,number,date,due,amount,items,file:file.name}},db,{strict:true});
       event='Добавлен счёт № '+number;
     } else if (action==='send') {
       if (!bills.length || bills.some(b=>!(Number(b.amount)>0)) || (!p1.length && !drafts.length))

@@ -1,3 +1,5 @@
+import { checkDispatch, dispatchStep, nextShipmentNumber } from './shipment-dispatch.ts';
+import { oneOrder } from './order-scope.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -155,11 +157,12 @@ shipments.openapi(createRoute({
         `${why} К отгрузке годны: ${SHIPPABLE.join(', ')}.`));
     }
 
-    const seq = await client.query<{ n: string }>(
-      `select (coalesce(max(nullif(regexp_replace(number, '\\D', '', 'g'), '')::numeric), 0) + 1)::text as n
-         from shipment where number like 'ОТ-%'`,
-    );
-    const number = `ОТ-${String(seq.rows[0]!.n).padStart(4, '0')}`;
+    const {rows:members}=await client.query('select process_id,process_step from line where id=any($1::uuid[])',[locked.ids]);
+    if (members.some(l=>dispatchStep(l.process_id,l.process_step))) {
+      await oneOrder(client,locked.ids);
+      await checkDispatch(client,locked.ids,'M12');
+    }
+    const number = await nextShipmentNumber(client);
 
     // Заголовок ПОСЛЕ проверки и ДО привязки: `line.shipment_doc_id` ссылается на существующий.
     const head = await client.query<{ id: string }>(
@@ -185,7 +188,7 @@ shipments.openapi(createRoute({
     }
 
     await client.query('commit');
-    const skipped = marked.rows.filter((l) => !SHIPPABLE.includes(l.status))
+    const skipped = marked.rows.filter((l) => !locked.ids.includes(l.id))
       .map((l) => `${l.name}: из статуса «${l.status}» отгрузка не создаётся`);
     await record(c, { entity: 'shipment', entityId: savedShipmentId, action: 'create', newValue: number });
     return c.json({ id: savedShipmentId, number, lines: attached, skipped }, 201);

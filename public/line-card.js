@@ -7,27 +7,100 @@
   const fields = dialog.querySelector('.card-fields');
   const title = dialog.querySelector('h2');
   const partsToggle = dialog.querySelector('.card-parts-toggle');
-  const partsList = dialog.querySelector('#card-parts');
-  partsToggle.onclick = () => {
-    partsList.hidden = !partsList.hidden;
-    partsToggle.setAttribute('aria-expanded', String(!partsList.hidden));
-  };
-  function showParts(parts) {
-    partsList.replaceChildren();
-    let total = 0;
-    let known = true;
-    for (const part of parts) {
-      const qty = Number(String(part.quantity).replace(',', '.'));
-      const hasQty = part.quantity != null && String(part.quantity).trim() !== '' && Number.isFinite(qty);
-      if (hasQty) total += qty;
-      else known = false;
-      const item = document.createElement('li');
-      item.textContent = [part.name, part.article, hasQty ? [qty.toLocaleString('ru-RU'), part.unit].filter(Boolean).join(' ') : 'Количество не указано'].filter(Boolean).join(' · ');
-      partsList.append(item);
+  const copyCard = dialog.querySelector('[data-copy-card]');
+  const itemSummary = dialog.querySelector('.card-item');
+  const partsDialog = dialog.querySelector('#card-parts');
+  const partsList = partsDialog.querySelector('.parts-list');
+  const partsEnd = partsList.querySelector('.parts-end');
+  const partsTable = partsDialog.querySelector('table');
+  const partsStatus = partsDialog.querySelector('[role=status]');
+  const forms = new Intl.PluralRules('ru');
+  function setCount(count) {
+    const word = {one:'позиция',few:'позиции',many:'позиций'}[forms.select(count)] || 'позиций';
+    partsToggle.textContent = (partsDialog.open?'Скрыть состав':'Состав заказа')+' · '+count+' '+word;
+    partsToggle.setAttribute('aria-expanded',String(partsDialog.open));
+    partsToggle.hidden = !count;
+  }
+  function quantity(item) {
+    const raw = String(item.quantity ?? '').trim();
+    if (!raw) return 'Количество не указано';
+    const number = Number(raw.replace(',', '.'));
+    return [Number.isFinite(number) ? number.toLocaleString('ru-RU') : raw,item.unit].filter(Boolean).join(' ');
+  }
+  let request;
+  function hideParts() {
+    request?.abort();
+    partsDialog.open = false;
+    partsToggle.setAttribute('aria-expanded','false');
+  }
+  function observeEnd(card, send, signal) {
+    const task = card.transfer;
+    let submitted = false;
+    const check = async () => {
+      if (submitted || signal.aborted || document.visibilityState !== 'visible' ||
+          !dialog.open || !partsDialog.open || currentId !== card.id || version !== card.version) return;
+      const end = partsEnd.getBoundingClientRect();
+      // Прокрутка внутри состава и видимость за пределами закреплённой шапки.
+      if (!end.height || document.elementFromPoint(end.left+end.width/2,end.top+end.height/2) !== partsEnd ||
+          partsList.scrollHeight - partsList.scrollTop - partsList.clientHeight > 1) return;
+      if (saving) return;
+      submitted = true;
+      observer.disconnect();
+      partsStatus.textContent = 'Сохраняем просмотр…';
+      await send('/ui/lines/'+card.id+'/transfer',{taskId:task.id,version:card.version,action:'seen',confirmed:true});
+      if (!signal.aborted) partsStatus.textContent = 'Проверьте сообщение в карточке. Чтобы повторить, откройте состав заново.';
+    };
+    const observer = new IntersectionObserver(check,{threshold:[0,1]});
+    signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+    document.addEventListener('visibilitychange',check,{signal});
+    document.addEventListener('close',check,{capture:true,signal});
+    dialog.addEventListener('scroll',check,{signal});
+    partsList.addEventListener('scroll',check,{signal});
+    observer.observe(partsEnd);
+  }
+  async function showParts(card, send, review) {
+    const id = card.id;
+    const {signal} = request = new AbortController();
+    const body = partsTable.querySelector('tbody');
+    body.replaceChildren();
+    partsTable.hidden = true;
+    partsStatus.textContent = 'Загрузка состава заказа…';
+    partsDialog.open = true;
+    setCount(card.itemCount);
+    partsList.scrollTop = 0;
+    try {
+      const res = await fetch('/ui/lines/'+encodeURIComponent(id)+'/order-items',{signal,cache:'no-store'});
+      if (!res.ok) throw Error();
+      const items = await res.json();
+      if (signal.aborted || currentId !== id || !partsDialog.open) return;
+      if (items.length) setCount(items.length);
+      for (const item of items) {
+        const row = body.insertRow();
+        row.insertCell().textContent = item.position;
+        const name = row.insertCell();
+        name.textContent = item.name || '—';
+        if (item.id === id) {
+          row.setAttribute('aria-current','true');
+          const badge = document.createElement('small');
+          badge.textContent = 'Текущая строка';
+          name.append(badge);
+        }
+        row.insertCell().textContent = item.article || '—';
+        row.insertCell().textContent = quantity(item);
+      }
+      partsTable.hidden = !items.length;
+      partsStatus.textContent = items.length ? '' : 'В заказе нет товарных позиций.';
+      if (items.length && review) {
+        if (!items.some(item=>item.id===id)) {
+          partsStatus.textContent = 'Строка не найдена в составе. Обновите карточку.';
+          return;
+        }
+        partsStatus.textContent = 'Прокрутите состав до конца, чтобы отметить просмотр задания.';
+        observeEnd(card,send,signal);
+      }
+    } catch {
+      if (!signal.aborted) partsStatus.textContent = 'Не удалось загрузить состав заказа. Сверните и откройте его заново.';
     }
-    partsToggle.textContent = known ? 'Деталей: ' + total.toLocaleString('ru-RU') : 'Позиций деталей: ' + parts.length;
-    partsToggle.hidden = false;
-    partsToggle.disabled = !parts.length;
   }
   let currentId, version, dirty, saving;
   const stateText = {
@@ -39,7 +112,7 @@
     if (typeof cell.value === 'boolean') return cell.value ? 'Да' : 'Нет';
     return String(cell.value);
   }
-  function shipmentForm({linked,options}) {
+  function shipmentForm({linked,options,automatic}) {
     const form = document.createElement('form');
     form.className = 'shipment-editor';
     form.innerHTML = `<label class="shipment-options">Отгрузка заказа
@@ -57,7 +130,13 @@
     }
     form.querySelector('.shipment-options').hidden = !!linked || !options.length;
     const selected = () => linked || options.find(d=>d.id===select.value);
-    const draft = {date:'',number:''};
+    const today=new Date();
+    const draft = {date:automatic ? new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10) : '',number:''};
+    if (automatic && !linked) {
+      number.required=false;
+      number.placeholder='Автоматически';
+      button.removeAttribute('aria-label');
+    }
     date.oninput = () => { draft.date=date.value; };
     number.oninput = () => { draft.number=number.value; };
     select.onchange = () => {
@@ -67,7 +146,7 @@
       date.readOnly = !!doc;
       number.readOnly = !!doc && !linked;
       lineWarnings.label(button, linked ? 'shipment.number' : doc ? 'shipment.link' : 'shipment.create',
-        linked ? 'Сохранить номер' : doc ? 'Привязать отгрузку' : 'Создать черновик');
+        linked ? 'Сохранить номер' : doc ? 'Привязать отгрузку' : automatic ? 'Сформировать ведомость' : 'Создать черновик');
       hint.textContent = linked ? 'Номер изменится у всех строк документа (' + linked.affected + ').'
         : doc ? 'Строка войдёт в выбранный черновик.' : 'Будет создан черновик для этой строки.';
     };
@@ -82,10 +161,10 @@
       }
       const doc = selected();
       const data = {number:number.value.trim(),date:date.value,shipmentId:doc?.id,shipmentVersion:doc?.version,confirmed:true};
-      if (!data.number) { number.focus(); return; }
+      if (!data.number && (!automatic || doc)) { number.focus(); return; }
       if (!await lineWarnings.ask(button, button.dataset.actionLabel + '?',
-        linked ? 'Без номера' : 'Нет привязки', data.number + ' от ' + data.date.split('-').reverse().join('.'),
-        hint.textContent, 'Статус и остатки не изменятся.')) return;
+        linked ? 'Без номера' : 'Нет привязки', (data.number || 'Автоматический номер') + ' от ' + data.date.split('-').reverse().join('.'),
+        hint.textContent, 'Статус и остатки не изменятся.',{field:'Отгрузочная ведомость'})) return;
       saving = true;
       button.disabled = true;
       try {
@@ -95,7 +174,7 @@
         if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить отгрузку.');
         dirty = true;
         await reloadKeepingDrafts(form);
-        message.textContent = 'Отгрузка сохранена.';
+        message.textContent = automatic ? 'Ведомость сохранена. Проверьте её и передайте кладовщику.' : 'Отгрузка сохранена.';
       } catch (error) { message.textContent = error.message; }
       finally { saving=false; button.disabled=false; }
     };
@@ -110,7 +189,7 @@
     if (has('M2 A1 K8')) add('name_fact article_fact qty_fact unit_fact vehicle_plate_fact vin_fact brand_fact model_fact code_aa stock_qty ordered_in_transit_qty');
     if (has('M3 M8 M9 K2 K3 G3')) add('stock_qty reserve_qty stock_cell batch_fifo assembly_sent_date');
     if (has('M4 P1 M7 P2 M13')) add('supplier supplier_order_date delivery_term price sum code_aa');
-    if (has('P1 M7 A3')) add('invoice_number invoice_date payment_form paid_status');
+    if (has('P1 M7') && !card.supplierOrder?.preview) add('invoice_number invoice_date payment_form paid_status');
     if (has('K1 K2 M16 K6 P3')) add('supplier receipt_date upd_date upd_number stock_cell batch_fifo');
     if (has('M11 M12 K5 M15 K7 M19 N2a N3 N4')) add('customer shipment_date shipment_number');
     if (has('M15 K7')) add('doc_signed_original');
@@ -118,7 +197,45 @@
     if (card.nodes.some(n=>n.startsWith('G'))) add('vehicle_plate_fact vin_fact qty_norm_hours_client');
     return ids;
   }
-  async function load(id) {
+  let transferWatch;
+  function watchTransfer(card) {
+    const task=card.transfer;
+    const status=dialog.querySelector('[data-transfer-status]');
+    if (!task?.waitingForKeeper || !status) return;
+    const {signal}=transferWatch=new AbortController();
+    let timer, checking=false;
+    const active=()=>!signal.aborted && dialog.open && currentId===card.id && document.visibilityState==='visible';
+    const check=async()=>{
+      if (!active() || checking) return;
+      clearTimeout(timer);
+      checking=true;
+      try {
+        if (saving) return;
+        const response=await fetch('/ui/lines/'+encodeURIComponent(card.id)+'/transfer',{signal,cache:'no-store'});
+        if (!response.ok) throw Error();
+        const state=await response.json();
+        if (!active() || saving) return;
+        if (state.version===card.version && state.id===task.id && state.seen_at===task.seen_at && !state.done_at) {
+          status.textContent='Карточка обновится автоматически.';
+          return;
+        }
+        if (fields.querySelector('[data-changed]')) {
+          status.textContent='Задание изменилось. Проверьте несохранённые правки в карточке.';
+          return;
+        }
+        await load(card.id,false,signal);
+      } catch {
+        if (active()) status.textContent='Не удалось проверить перемещение. Повторим автоматически.';
+      } finally {
+        checking=false;
+        if (active()) timer=setTimeout(check,5000);
+      }
+    };
+    signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+    document.addEventListener('visibilitychange',check,{signal});
+    timer=setTimeout(check,5000);
+  }
+  async function load(id, keepParts=false, watchSignal) {
     const url = '/ui/lines/' + encodeURIComponent(id) + '/card';
     const get = () => fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});
     let response = await get().catch(() => null);
@@ -132,8 +249,20 @@
     }
     const card = await response.json();
     if (id !== currentId || !dialog.open) return;
+    if (watchSignal && (watchSignal.aborted || saving || fields.querySelector('[data-changed]'))) return;
+    transferWatch?.abort();
+    if (watchSignal) dirty=true;
     version = card.version;
-    showParts(card.parts);
+    copyCard.hidden = false;
+    const expanded = partsDialog.open;
+    const preserve = keepParts && expanded && card.transfer?.seen_at && !partsTable.hidden;
+    if (preserve) {
+      request?.abort();
+      partsStatus.textContent = 'Состав просмотрен. Выполнение перемещения подтвердите отдельно.';
+    } else hideParts();
+    setCount(card.itemCount);
+    itemSummary.textContent = [card.item.name,card.item.article,quantity(card.item)].filter(Boolean).join(' · ');
+    partsDialog.querySelector('h3').textContent = 'Состав заказа'+(card.number ? ' · '+card.number : '');
     const comparison = dialog.querySelector('.card-comparison');
     comparison.replaceChildren();
     comparison.hidden = !card.comparison;
@@ -152,22 +281,64 @@
         return;
       }
       saving = true;
-      message.textContent = body.nomenclatureId ? 'Привязка номенклатуры…' : body.cardVersion ? 'Создание закупки…' : 'Проверка перехода…';
+      message.textContent = body.action==='seen' ? 'Сохраняем просмотр…' : body.nomenclatureId ? 'Привязка номенклатуры…' : body.cardVersion ? 'Создание закупки…' : 'Проверка перехода…';
       try {
         if (file) body.attachment = await readStepFile(file);
-        const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const headers={'Content-Type':'application/json'};
+        if (card.dispatch?.issue && path.endsWith('/ship')) headers['If-Match']=card.id+'/'+card.version;
+        const billing=path.endsWith('/billing');
+        if (billing) {
+          delete headers['Content-Type'];
+          headers['If-Match']=String(card.supplierOrder.version);
+        }
+        const response = await fetch(path, {method:'POST',headers,body:billing?new URLSearchParams(body):JSON.stringify(body)});
         if (!response.ok) throw Error((await response.json()).message || 'Не удалось изменить шаг.');
         const order = body.cardVersion ? await response.json() : null;
+        const mixed = body.mixedBuy ? (await response.json()).mixedOrder : null;
         if (body.nomenclatureId) boundPart = currentId;
         dirty = true;
-        await load(currentId);
-        message.textContent = body.serviceIds ? (body.serviceIds.length?'Услуги сохранены. После поступления или резерва детали задания появятся у механика.':'Деталь сохранена без услуги.') : path.endsWith('/receive') ? 'Приёмка проведена. Создано задание на размещение K2.' : body.taskId ? (body.action==='seen' ? 'Просмотр подтверждён. После перемещения подтвердите выполнение.' : 'Товар перемещён. Остатки и резервы обновлены.') : body.nomenclatureId ? 'Номенклатура привязана. Проверьте количество и завершите подбор.' : order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
+        await load(currentId,body.action==='seen');
+        if (mixed) {
+          message.textContent='Создан заказ поставщику '+mixed.number+' · '+mixed.buy+' '+(card.item.unit||'')+'. ';
+          if (mixed.lineId!==card.id) {
+            const link=document.createElement('a');
+            link.href='/line?card='+encodeURIComponent(mixed.lineId);
+            link.textContent='Открыть закупочную часть → M4';
+            message.append(link);
+          }
+          return;
+        }
+        if (billing) {
+          message.textContent=body.action==='next'?'Контроль оплаты завершён. Строки заказа перешли на следующий этап.':
+            'Строки заказа переданы на контроль оплаты (M7).';
+          return;
+        }
+        if (path.endsWith('/ship')) { message.textContent='Отгрузка подтверждена. Товар списан, резерв снят.'; return; }
+        if (body.customerReceipt) { message.textContent='Получение клиентом отмечено. Строка передана на контроль документов.'; return; }
+        if (card.dispatch?.prepare && path==='/lines/step') { message.textContent='Ведомость передана кладовщику. Товар не списан.'; return; }
+        message.textContent = body.decision ? ({submit:'Передано администратору.',return:'Возвращено менеджеру.',approve:'Закупка проведена. Статус — «Оплачен».'})[body.decision] : body.serviceIds ? (body.serviceIds.length?'Услуги сохранены. После поступления или резерва детали задания появятся у механика.':'Деталь сохранена без услуги.') : path.endsWith('/receive') ? 'Приёмка проведена. Создано задание на размещение K2.' : body.taskId ? (body.action==='seen' ? 'Просмотр подтверждён. После перемещения подтвердите выполнение.' : 'Товар перемещён. Остатки и резервы обновлены.') : body.nomenclatureId ? 'Номенклатура привязана. Проверьте количество и завершите подбор.' : order ? 'Создан заказ поставщику '+order.number+'.' : body.processId ? 'Процесс назначен.' : card.intake
           ? 'Заявка зарегистрирована в Vitauto и передана на подбор номенклатуры (M2).' : 'Переход записан в журнал.';
       } catch (error) { message.textContent = error.message; }
       finally { saving = false; }
     };
-    renderLineProcess(dialog.querySelector('.card-process'),card,send);
-    title.textContent = card.number || 'Строка заказа';
+    const review = card.transfer?.canAct && !card.transfer.seen_at && !card.transfer.done_at;
+    partsToggle.onclick = () => {
+      if (!partsDialog.open) return showParts(card,send,review);
+      hideParts();
+      setCount(card.itemCount);
+    };
+    if (!preserve && card.itemCount && (review || expanded)) showParts(card,send,review);
+    renderLineProcess(dialog.querySelector('.card-process'),card,send,async()=>{
+      if (saving || currentId!==card.id) return;
+      if (fields.querySelector('[data-changed]')) {
+        message.textContent='Сначала сохраните изменения полей.';
+        return;
+      }
+      message.textContent='Проверяем остаток…';
+      try { await load(card.id); message.textContent=''; }
+      catch (error) { message.textContent=error.message; }
+    });
+    title.textContent = 'Строка №'+card.position+(card.number ? ' · Заказ '+card.number : '');
     const keepOpen = fields.querySelector('.card-more[open]') && fields.dataset.step===String(card.step);
     fields.dataset.step=String(card.step);
     fields.replaceChildren();
@@ -182,6 +353,8 @@
     more.append(summary);
     fields.append(heading);
     for (const cell of card.cells) {
+      if (card.virtualBuy?.suppliers && ['supplier','price','sum'].includes(cell.id)) continue;
+      if (card.virtualBuy && card.step===5 && ['invoice_number','invoice_date','payment_form','paid_status'].includes(cell.id)) continue;
       if (card.shipment && cell.id === 'shipment_date') {
         (visible.has(cell.id)?fields:more).append(shipmentForm(card.shipment));
         continue;
@@ -226,39 +399,68 @@
       (visible.has(cell.id)?fields:more).append(row);
     }
     fields.append(more);
+    watchTransfer(card);
   }
-  document.addEventListener('click', async event => {
-    const open = event.target.closest('.open-line-card');
-    if (!open) return;
-    currentId = open.dataset.line;
+  function cardAddress(id) {
+    const url=new URL(location.href);
+    if (id) url.searchParams.set('card',id);
+    else url.searchParams.delete('card');
+    history.replaceState(history.state,'',url);
+  }
+  copyCard.onclick=async()=>{
+    const id=currentId;
+    const link=new URL('/line',location.origin);
+    link.searchParams.set('card',id);
+    try {
+      await navigator.clipboard.writeText(link.href);
+      if (currentId===id) copyCard.textContent='Ссылка скопирована';
+    } catch {
+      if (currentId===id) window.prompt('Скопируйте ссылку на карточку',link.href);
+    }
+  };
+  async function openCard(id,shipment) {
+    transferWatch?.abort();
+    hideParts();
+    currentId = id;
+    cardAddress(id);
+    copyCard.hidden=true;
+    copyCard.textContent='Скопировать ссылку';
     dirty = false;
     dialog.querySelector('.card-process').hidden = true;
     dialog.querySelector('.card-comparison').hidden = true;
     partsToggle.hidden = true;
-    partsToggle.setAttribute('aria-expanded', 'false');
-    partsList.hidden = true;
+    itemSummary.textContent = '';
     fields.replaceChildren();
     title.textContent = 'Карточка строки';
     message.textContent = 'Загрузка…';
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
     try {
-      await load(currentId);
+      await load(id);
+      if (!dialog.open || currentId!==id) return;
       message.textContent = '';
-      if (open.dataset.shipment) fields.querySelector('.card-more').open=true;
-      if (open.dataset.shipment) fields.querySelector('[name="' + open.dataset.shipment + '"]')?.focus();
+      if (shipment) fields.querySelector('.card-more').open=true;
+      if (shipment) fields.querySelector('[name="' + shipment + '"]')?.focus();
     }
     catch (error) {
-      if (!dialog.open || currentId!==open.dataset.line) return;
+      if (!dialog.open || currentId!==id) return;
       const retry=document.createElement('button');
       retry.type='button';
       retry.textContent='Повторить';
-      retry.onclick=()=>open.click();
+      retry.onclick=()=>openCard(id,shipment);
       message.replaceChildren(error.message+' ',retry);
     }
+  }
+  document.addEventListener('click', event => {
+    const open=event.target.closest('.open-line-card');
+    if (open) openCard(open.dataset.line,open.dataset.shipment);
   });
   dialog.querySelector('[data-card-close]').onclick = () => { if (!saving) dialog.close(); };
   dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
   dialog.addEventListener('close', () => {
+    transferWatch?.abort();
+    hideParts();
+    cardAddress(null);
     currentId = null;
     if (boundPart) refreshAfterCatalog(boundPart);
     else if (dirty) document.querySelector('#lines-filter')?.requestSubmit();
@@ -325,4 +527,6 @@
     if (event.target.matches('form[data-field] input[name=value]')) syncFieldSave(event.target);
     else event.target.dataset.changed = 'true';
   });
+  const initial=new URLSearchParams(location.search).get('card');
+  if (initial && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(initial)) openCard(initial);
 })();

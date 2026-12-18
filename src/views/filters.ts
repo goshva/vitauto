@@ -1,4 +1,5 @@
 import { esc } from './html.ts';
+import { queueFilter } from '../process-filter.ts';
 import { icon } from './icons.ts';
 import { STATUS_TITLES } from '../domain/status.ts';
 
@@ -12,8 +13,8 @@ import { STATUS_TITLES } from '../domain/status.ts';
 // При каждой подмене панели восстанавливаем из запроса режим задач и значения полей.
 
 export interface FilterValues {
+  queue?: string;
   orderKey?: string;
-  part?: string;
   mode?: string;
   page?: string;
   tasks?: 'mine' | 'all';
@@ -55,13 +56,12 @@ const FIELDS: { name: keyof FilterValues; label: string; wide?: boolean }[] = [
 
 export function filterChips(v: FilterValues, view: string): string {
   const fields: { name: keyof FilterValues; label: string }[] = [
-    { name: 'status', label: 'Состояние' }, { name: 'marked', label: 'Отметка' }, ...FIELDS,
+    { name: 'queue', label: 'Процесс' }, { name: 'status', label: 'Состояние' }, { name: 'marked', label: 'Отметка' }, ...FIELDS,
   ];
   const applied = fields.filter(f => v[f.name] !== undefined && v[f.name] !== '');
   if (!applied.length) return '';
   const query = new URLSearchParams({ view });
   if (v.orderKey) query.set('orderKey',v.orderKey);
-  if (v.part) query.set('part',v.part);
   if (v.tasks) query.set('tasks', v.tasks);
   for (const { name } of applied) query.set(name, String(v[name]));
   const chips = applied.map(({ name, label }) => {
@@ -69,6 +69,7 @@ export function filterChips(v: FilterValues, view: string): string {
     remaining.delete(name);
     const value = String(v[name]);
     let display = value;
+    if (name==='queue') display=queueFilter(value).name;
     if (name === 'status') display = STATUS_TITLES[value as keyof typeof STATUS_TITLES] ?? value;
     if (name === 'marked') display = value === 'true' ? 'отмеченные' : 'без отметки';
     const title = esc(`${label}: ${display}`);
@@ -104,7 +105,7 @@ export function filtersPanel(v: FilterValues, options: {
       hx-get="/ui/lines/panel" hx-target="#lines-panel" hx-swap="outerHTML"
       hx-trigger="submit">
     ${v.orderKey ? `<input type="hidden" name="orderKey" value="${esc(v.orderKey)}">` : ''}
-    ${v.part ? `<input type="hidden" name="part" value="${esc(v.part)}">` : ''}
+    ${v.queue ? `<input type="hidden" name="queue" value="${esc(v.queue)}">` : ''}
     <input type="hidden" name="tasks" value="${v.tasks === 'mine' ? 'mine' : 'all'}">
     <input type="hidden" name="view" value="${options.operation === 'purchase' ? 'purchases' : 'sales'}">
 
@@ -132,7 +133,7 @@ export function filtersPanel(v: FilterValues, options: {
 
     <div class="filters-actions">
       <button type="submit" data-testid="filters-apply">Применить</button>
-      <a href="/lines?view=${options.operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${v.tasks ?? 'all'}${v.orderKey?'&amp;orderKey='+esc(v.orderKey)+'&amp;part='+esc(v.part??''):''}" data-testid="filters-reset">Сбросить все</a>
+      <a href="/lines?view=${options.operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${v.tasks ?? 'all'}${v.orderKey?'&amp;orderKey='+esc(v.orderKey):''}" data-testid="filters-reset">Сбросить все</a>
       <span class="hint" data-testid="filters-active">${
         options.active === 0 ? 'Отбор не задан' : `Условий: ${options.active}`}</span>
     </div>

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { physicalSupplier } from './supplier-draft.ts';
 import { z } from 'zod';
 import { uuid } from './domain/uuid.ts';
 import { pool } from './db.ts';
@@ -18,8 +19,8 @@ lineOffers.get(path,async c=>{
   const denied=guard(c,'purchase.create');
   if (denied) return problemResponse(c,denied);
   if (!uuid.safeParse(c.req.param('id')).success) return c.notFound();
-  const {rows}=await pool.query(`select id,name,inn from counterparty
-    where is_supplier and not inactive and deleted_at is null order by name,id`);
+  const {rows}=await pool.query(`select id,name,inn from counterparty cp
+    where ${physicalSupplier} order by name,id`);
   return c.json({suppliers:rows});
 });
 
@@ -39,8 +40,7 @@ lineOffers.post(path,async c=>{
         and l.status in ('new','in_work','ordered') and l.supplier_order_id is null
       for update of l for share of n`,[id.data,version]);
     if (!line) throw new Problem(409,'changed','Строка изменилась или недоступна для закупки. Обновите список.');
-    const supplier=await db.query(`select id from counterparty where id=$1 and is_supplier
-      and not inactive and deleted_at is null for share`,[supplierId]);
+    const supplier=await db.query(`select id from counterparty cp where id=$1 and ${physicalSupplier} for share`,[supplierId]);
     if (!supplier.rowCount) throw new Problem(400,'supplier','Выберите действующего поставщика из справочника.');
 
     // Одинаковое предложение можно выбрать в нескольких строках без дублирования.

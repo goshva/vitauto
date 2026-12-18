@@ -44,6 +44,7 @@ export function queuePanel(rows: Demand[], bills: Bill[], raw = 'action', canBuy
     let next: string;
     if (targetBill) next = `<a href="/invoices#invoice-${targetBill.id}">Открыть счёт</a>`;
     else if (!r.part) next = '<a href="/unidentified">Опознать деталь</a>';
+    else if (r.mixedBranch) next = `<a href="/line?card=${r.id}">Открыть смешанный заказ</a>`;
     else if (['reserve','to_stock','acceptance','assembly'].includes(r.status) && canMove && !r.uncertain)
       next = r.status==='assembly' ? button('ready_to_ship','Отметить сборку') : button('assembly','На комплектацию');
     else if (r.status==='new' && r.free>0 && !r.reserved && !r.deliveries.length && canMove)
@@ -52,7 +53,7 @@ export function queuePanel(rows: Demand[], bills: Bill[], raw = 'action', canBuy
     else if (pending.length) next = `<a href="/documents/supplier-orders/${pending[0]!.id}">${r.status==='in_transit'?'К приёмке заказа':'Открыть заказ поставщику'}</a>`;
     else if (r.buy && canBuy) next = detail(r.id,'offers','Выбрать поставщика');
     else next = detail(r.id,'docs','Документы заказа');
-    return `<tr data-testid="row-${r.id}"><td><input type="checkbox" class="supply-select" data-id="${r.id}" aria-label="Отметить строку" ${r.selected?'checked':''}></td>
+    return `<tr id="supply-${r.id}" data-testid="row-${r.id}"><td><input type="checkbox" class="supply-select" data-id="${r.id}" aria-label="Отметить строку" ${r.selected?'checked':''}></td>
       <td>${detail(r.id,'docs',r.number)}<small>${esc(r.customer)}</small></td>
       <td>${detail(r.id,'stock',r.name)}<small>${esc(r.article)}</small></td><td>${esc(statusTitle(r.status))}</td>
       <td>${r.quantity==null?'—':num(r.quantity)}</td><td>${num(r.reserved)}</td><td>${num(inbound)}</td>

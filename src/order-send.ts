@@ -23,16 +23,13 @@ export async function sendOrderGroups(c:Context) {
       const first=group.lines[0]!;
       const response=await moveLines(c,{dir:'next',confirmed:true,selection:{
         ids:group.lines.map(l=>l.id),process:first.processId,step:first.processStep,
-        orderScope:[key,first.part,first.activeCount].join('/'),
+        orderScope:[key,first.activeCount].join('/'),
       }},new Map(group.lines.map(l=>[l.id,l.version])));
-      const result=await response.json() as {message?:string;processed:number;part:{split:boolean;number:string}};
+      const result=await response.json() as {message?:string;processed:number;completed:number};
       if (!response.ok) messages.push(group.label+' — '+result.message);
       else {
         moved+=result.processed;
-        if (result.part.split) {
-          messages.push('Создан подзаказ №'+result.part.number+'.');
-          for (const other of chosen) if(other.lines[0]!.part===first.part) other.lines[0]!.activeCount-=result.processed;
-        }
+        for (const other of chosen) other.lines[0]!.activeCount-=result.completed;
       }
     }
     messages.unshift('Переведено строк — '+moved+' из '+chosen.reduce((n,g)=>n+g.lines.length,0)+'.');

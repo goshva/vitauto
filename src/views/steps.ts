@@ -1,3 +1,4 @@
+import { customerReceiptStep,managerRecords } from '../domain/step-move.ts';
 import { icon } from './icons.ts';
 import { esc } from './html.ts';
 import { stepDocuments } from '../domain/step-documents.ts';
@@ -28,6 +29,7 @@ import type { MarkedLine } from './chain.ts';
 function commonPoint(lines: MarkedLine[]): { processId: string; step: number } | null {
   if (lines.length === 0) return null;
   const first = lines[0]!;
+
   if (!first.processId || first.processStep === null || first.processStep === undefined) return null;
   const same = lines.every((l) => l.processId === first.processId && l.processStep === first.processStep);
   return same ? { processId: first.processId, step: first.processStep } : null;
@@ -61,13 +63,59 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
 
   const step = processById(point.processId)?.steps.find(s => s.n === point.step);
   if (!step) return '';
+  if (customerReceiptStep(point.processId,point.step)) return '<span>N2a · Получение отмечает менеджер в карточке строки</span>';
   const intake = lines.every(l=>l.intake) && (role==='manager' || role==='admin');
-  const owned = !role || role==='admin' || step.roles.includes(role==='mechanic'?'chief_mechanic':role);
+  const owned = !role || (role==='manager' && managerRecords(step.nodes)) || role==='admin' || step.roles.includes(role==='mechanic'?'chief_mechanic':role);
   const first = lines[0]!;
-  const orderScope = first.orderKey ? [first.orderKey,first.part,first.activeCount].join('/') : undefined;
-  const partial = (first.activeCount??0)>lines.length;
+  if (step.nodes.includes('K5') && role==='storekeeper' && lines.some(l=>l.issueId)) {
+    if (!first.issueId || !lines.every(l=>l.issueId===first.issueId))
+      return '<span>Выберите строки одной отгрузочной ведомости.</span>';
+    const label=esc(first.issueNumber??'');
+    if (hidden || lines.length!==first.shipmentSize)
+      return `<span>Ведомость № ${label} · выбрано ${lines.length} из ${first.shipmentSize}. Для выдачи выберите всю ведомость.</span>`;
+    return `<a class="primary" data-testid="open-dispatch" href="/documents/shipments?document=${esc(first.issueId)}">Открыть ведомость № ${label} для выдачи (${lines.length})</a>`;
+  }
+  const orderScope = first.orderKey ? [first.orderKey,first.activeCount].join('/') : undefined;
   const previous = stepAt(point.processId,point.step-1);
-  const required = intake ? [] : stepDocuments(step.nodes);
+  if (role==='manager' && step.nodes.includes('M4') && lines.some(l=>l.purchaseReady!==undefined)) {
+    if (!orderScope || hidden || lines.some(l=>!l.purchaseReady || l.checks?.length || !l.version))
+      return '<span>Для закупки выберите готовые строки одного поставщика без привязанного заказа.</span>';
+    if (!first.vendors?.length) return '<span>Нет доступных поставщиков. Проверьте выбор в карточке строки.</span>';
+    const items=JSON.stringify(lines.map(l=>({id:l.id,version:l.version})));
+    const chosen=lines.find(l=>l.vendorId)?.vendorId;
+    return `<div class="steps-panel" data-testid="steps-panel">
+      <label>Поставщик <select id="purchase-supplier" name="purchaseSupplier" required>
+        <option value="">Выберите поставщика</option>
+        ${first.vendors.map(v=>`<option value="${esc(v.id)}"${chosen===v.id?' selected':''}>${esc(v.name)}</option>`).join('')}
+      </select></label>
+      <button type="button" class="primary" data-testid="prepare-purchase"
+        hx-post="/ui/lines/prepare-purchase" hx-include="#lines-filter,#purchase-supplier" hx-validate="true"
+        hx-vals="${esc(JSON.stringify({items,orderScope,confirmed:'true'}))}"
+        hx-confirm="Создать один заказ выбранному поставщику по строкам № ${esc(lines.map(l=>l.position).join(', '))}? Заказ останется на M4 для проверки."
+        hx-disabled-elt="this, .row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">
+        Создать закупку (${lines.length})</button></div>`;
+  }
+  const dispatch = step.nodes.includes('M12') && nb.forward?.nodes.includes('K5');
+  if (dispatch && role==='manager' && lines.some(l=>l.draftReady!==undefined)) {
+    if (!orderScope || hidden || lines.some(l=>!l.draftReady || l.checks?.length || !l.version))
+      return '<span>Для ведомости выберите готовые строки без привязанной отгрузки.</span>';
+    const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'});
+    const items=JSON.stringify(lines.map(l=>({id:l.id,version:l.version})));
+    return `<div class="steps-panel" data-testid="steps-panel">
+      <label>Дата отгрузки <input type="date" name="dispatchDate" id="dispatch-date" required value="${date}"></label>
+      <button type="button" class="primary" data-testid="prepare-shipment"
+        hx-post="/ui/lines/prepare-shipment" hx-include="#lines-filter,#dispatch-date"
+        hx-vals="${esc(JSON.stringify({items,orderScope,confirmed:'true'}))}"
+        hx-confirm="Сформировать одну ведомость по строкам № ${esc(lines.map(l=>l.position).join(', '))}? Товар останется в резерве."
+        hx-disabled-elt="this, .row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">
+        Сформировать ведомость (${lines.length})</button></div>`;
+  }
+  const document=first.purchaseId && lines.every(l=>l.purchaseId===first.purchaseId)
+    ? `<a target="_blank" href="/documents/supplier-orders/${esc(first.purchaseId)}">Заказ поставщику № ${esc(first.purchaseNumber??'')}</a>`
+    : dispatch && first.draftId && lines.every(l=>l.draftId===first.draftId)
+    ? `<a target="_blank" href="/documents/shipments/${esc(first.draftId)}">Ведомость № ${esc(first.draftNumber??'')}</a>
+       <a target="_blank" href="/documents/shipments/${esc(first.draftId)}/print">Печать ведомости</a>` : '';
+  const required = intake || dispatch || step.nodes.includes('K5') ? [] : stepDocuments(step.nodes);
   const clone = previous && owned && !hidden && lines.every(l=>l.version) ? `
     <details class="order-commands clone-menu">
       <summary aria-label="Вернуться на шаг ${previous.n} в новых строках" title="Вернуться на шаг ${previous.n} · ${esc(stepLabel(previous))}">${icon('back')}</summary>
@@ -75,7 +123,6 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
         hx-target="#lines-panel" hx-swap="outerHTML" hx-disabled-elt="find button">
         <strong>Новый процесс с шага ${previous.n} · ${esc(stepLabel(previous))}</strong>
         <span>Для каждой выбранной строки появится новая. История и документы останутся у оригиналов. Резервы и движения товара не отменятся. Шаг потребуется подтвердить заново.${previous.nodes.includes('M2')?' Подберите номенклатуру повторно.':''}</span>
-        ${partial?'<strong>Новые строки будут выделены в подзаказ.</strong>':''}
         ${orderScope?`<input type="hidden" name="orderScope" value="${esc(orderScope)}">`:''}
         <input type="hidden" name="ids" value="${esc(lines.map(l=>l.id).join(','))}">
         <input type="hidden" name="versions" value="${lines.map(l=>l.version).join(',')}">
@@ -92,9 +139,9 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
     ? 'M1 · Регистрация в Vitauto → M2 · Подбор по заказу клиента'
     : nb.forward ? stepLabel(nb.forward) : '';
   const photo = step?.nodes.includes('K3');
-  const allowed = photo && role ? role==='storekeeper' : owned || intake;
-  const action = photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Далее → '+destination;
-  const prompt = photo ? 'Подтвердить сборку всех выбранных строк от вашего имени?' : step?.nodes.includes('M9') ? 'Сформировать задание по каждой строке?' : '';
+  const allowed = dispatch && role ? role==='manager' : photo && role ? role==='storekeeper' : owned || intake;
+  const action = dispatch ? 'Передать кладовщику → K5' : photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Далее → '+destination;
+  const prompt = dispatch ? 'Передать выбранные строки кладовщику без списания товара?' : photo ? 'Подтвердить сборку всех выбранных строк от вашего имени?' : step?.nodes.includes('M9') ? 'Сформировать задание по каждой строке?' : '';
   const upload = !allowed ? '' : nb.forward && photo && lines.length === 1
     ? '<label class="step-evidence">Фото до 5 МБ (необязательно)<input type="file" accept="image/jpeg,image/png,image/webp" id="step-evidence" name="evidence"></label>'
     : nb.forward && required.length && !photo
@@ -112,7 +159,7 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
         title="${esc(destination)}">${esc(action)}</button>`
     : '<span class="hint" data-testid="step-end">процесс завершён</span>';
 
-  return `<div class="steps-panel" data-testid="steps-panel" data-process="${esc(point.processId)}"
+  return `${document}<div class="steps-panel" data-testid="steps-panel" data-process="${esc(point.processId)}"
    data-step="${point.step}">
  <span class="hint" data-testid="steps-where" title="${esc(step.titles.join(' / '))}">${esc(step.nodes.join(' / '))} · ${point.step}/${nb.total}</span>
  ${back} ${forward} ${clone} ${lines.length===1 ? upload : ''}

@@ -2,6 +2,7 @@ import {beforeEach,expect,test} from 'bun:test';
 import {request} from '../helpers/request.ts';
 import {resetTo,seedRefs} from '../../db/seed.ts';
 import {pool} from '../../src/db.ts';
+import {supplierDetail} from '../../src/supplier-order-detail.ts';
 
 const lineId='b0000000-0000-0000-0000-000000000001';
 const supplierId='66666666-6666-6666-6666-666666666604';
@@ -69,6 +70,143 @@ const prepare=async()=>{
   await pool.query("update line set process_id='cancel_supplier',process_step=5,status='ordered' where id=$1",[lineId]);
   expect((await post('/supplier-orders/'+id+'/confirm',{})).status).toBe(200);
 };
+
+test('Первый счёт охватывает весь заказ и не дублирует родительскую продажу',async()=>{
+  await prepare();
+  await pool.query('update line set quantity=2,cost_price=100 where id=$1',[lineId]);
+  const child=crypto.randomUUID(),other=crypto.randomUUID(),part=crypto.randomUUID();
+  await pool.query("insert into nomenclature(id,name,kind) values($1,'Тестовый товар','good')",[part]);
+  await pool.query(`insert into line(id,operation,parent_line_id,supplier_order_id,nomenclature_id,quantity,cost_price,status,supplier_id)
+    values ($1,'purchase',$2,$3,$4,2,100,'ordered',$5),($6,'sale',null,$3,$4,1.5,null,'ordered',$5)`,
+    [child,lineId,id,part,supplierId,other]);
+  await pool.query(`insert into supplier_offer(nomenclature_id,supplier_id,price,delivery_days)
+    values($1,$2,10.01,1),($1,'66666666-6666-6666-6666-666666666603',1,1)`,[part,supplierId]);
+  const page=await html();
+  expect(page).toContain('data-full-order checked');
+  expect(page).toContain('value="215.02" readonly');
+  expect(page).toContain('Предложение поставщика');
+  expect(page).not.toContain('data-bill-item="'+lineId+'"');
+  const items=(await supplierDetail(id))!.items.map(i=>({id:i.id,version:i.version,price:i.cost_price}));
+  expect(items.length).toBe(2);
+  const save=(rows:typeof items,amount='215.02')=>billing('add',2,{...invoiceData,amount,items:JSON.stringify(rows)});
+  expect((await save(items.slice(1))).status).toBe(409);
+  expect((await save(items,'200')).status).toBe(409);
+  expect((await save(items.map(i=>({...i,version:i.version+1})))).status).toBe(409);
+  expect((await pool.query('select cost_price from line where id=$1',[other])).rows[0].cost_price).toBeNull();
+  expect((await save(items)).status).toBe(200);
+  expect((await pool.query('select cost_price from line where id=$1',[other])).rows[0].cost_price).toBe('10.01');
+  expect((await supplierDetail(id))!.bills[0]!.amount).toBe('215.02');
+  expect(await html()).not.toContain('data-full-order checked');
+});
+
+test('Подсказка цены из прошлого заказа этого поставщика не изменяет строку до сохранения',async()=>{
+  await prepare();
+  const part=crypto.randomUUID(),prior=crypto.randomUUID();
+  await pool.query("insert into nomenclature(id,name,kind,price) values($1,'Деталь','good',500)",[part]);
+  await pool.query('update line set nomenclature_id=$2,cost_price=null,supplier_offer_id=null where id=$1',[lineId,part]);
+  expect((await supplierDetail(id))!.items[0]!.cost_price).toBeNull();
+  await pool.query(`insert into supplier_order(id,number,status,operation,counterparty_id,date)
+    values($1,'ЗП-ДЕМО-ТЕСТ','received','purchase',$2,now()-interval '1 day')`,[prior,supplierId]);
+  await pool.query(`insert into line(operation,supplier_order_id,nomenclature_id,quantity,cost_price,status,supplier_id)
+    values('purchase',$1,$2,3,125.50,'to_stock',$3)`,[prior,part,supplierId]);
+  const page=await html();
+  expect(page).toContain('По заказу ЗП-ДЕМО-ТЕСТ');
+  expect(page).toContain('data-demo-prices');
+  expect((await supplierDetail(id))!.items[0]!.cost_price).toBe('125.50');
+  expect((await pool.query('select cost_price from line where id=$1',[lineId])).rows[0].cost_price).toBeNull();
+});
+
+test('Ссылка из P1 раскрывает добавление счёта только для доступных ролей',async()=>{
+  await prepare();
+  const url='/documents/supplier-orders/'+id+'?addInvoice=1#billing';
+  for (const role of ['manager','admin']) {
+    const page=await (await request(url,{},role)).text();
+    expect(page).toContain('id="billing"');
+    expect(page).toContain('<details class="bill-add" open>');
+  }
+  expect(await html()).not.toContain('class="bill-add" open');
+  expect(await (await request(url,{},'storekeeper')).text()).not.toContain('class="bill-form"');
+});
+
+test('Из карточки P1 на M7 переходят продажа и закупка с уже переданным счётом',async()=>{
+  await prepare();
+  const read=async(role='manager')=>(await (await request('/ui/lines/'+lineId+'/card',{},role)).json() as any);
+  expect((await read()).supplierOrder.preview.snapshot).toBeNull();
+  expect((await billing('add',2,invoiceData)).status).toBe(200);
+  await pool.query("update invoice set status='sent' where supplier_order_id=$1",[id]);
+  expect((await read('storekeeper')).supplierOrder).toBeNull();
+  const old=(await read()).supplierOrder;
+  expect(old.preview.bills[0].status).toBe('sent');
+  const send=(order:any)=>request('/ui/supplier-orders/'+order.id+'/billing',{
+    method:'POST',headers:{'if-match':String(order.version)},
+    body:new URLSearchParams({action:'send',confirmed:'true',snapshot:order.preview.snapshot}),
+  },'manager');
+  await pool.query(`insert into line(operation,process_id,process_step,status,supplier_order_id,parent_line_id,quantity)
+    values('purchase','cancel_supplier',5,'ordered',$1,$2,1)`,[id,lineId]);
+  expect((await send(old)).status).toBe(409);
+  expect((await stage()).process_step).toBe(5);
+  const order=(await read()).supplierOrder;
+  expect(order.preview.positions.map((l:any)=>l.operation).sort()).toEqual(['purchase','sale']);
+  expect((await send(order)).status).toBe(200);
+  expect((await send(order)).status).toBe(409);
+  const done=await read();
+  expect(done.billing).toBe('M7');
+  expect(done.supplierOrder.preview.snapshot).toBeNull();
+  expect(done.supplierOrder.preview.bills[0].status).toBe('sent');
+  expect((await pool.query("select id from line where supplier_order_id=$1 and process_step=6 and status='ordered'",[id])).rowCount).toBe(2);
+});
+
+test('Смешанный заказ · M7 → P2 из карточки для продажи и закупки только после оплаты',async()=>{
+  await prepare();
+  await pool.query("update line set process_id='mixed_order',process_step=6,quantity=2,cost_price=800 where id=$1",[lineId]);
+  await pool.query(`insert into line(operation,process_id,process_step,status,supplier_order_id,parent_line_id,quantity,cost_price,supplier_id,nomenclature_id)
+    select 'purchase',process_id,process_step,status,supplier_order_id,id,1,800,supplier_id,nomenclature_id from line where id=$1`,[lineId]);
+  const preview=async()=> (await (await request('/ui/lines/'+lineId+'/card',{},'manager')).json() as any).supplierOrder.preview;
+  expect((await billing('add',2,{...invoiceData,amount:'800'})).status).toBe(200);
+  expect((await billing('send',3)).status).toBe(200);
+  const unpaid=await preview();
+  expect(unpaid.next).toBeNull();
+  expect((await billing('pay',4,{invoice:unpaid.bills[0].id})).status).toBe(200);
+  for (const role of ['admin','manager']) {
+    const page=(await html(role)).split('id="billing"')[1]!;
+    expect(page.split('<table>')[0]).toContain('Следующий шаг → P2');
+  }
+  const paid=await preview();
+  expect(paid.positions).toHaveLength(2);
+  expect(paid.next.title).toBe('P2');
+  await pool.query("update line set version=version+1 where parent_line_id=$1",[lineId]);
+  expect((await billing('next',5,{snapshot:paid.next.snapshot})).status).toBe(409);
+  const snapshot=(await preview()).next.snapshot;
+  expect((await billing('next',5,{snapshot},'admin')).status).toBe(200);
+  expect((await billing('next',5,{snapshot})).status).toBe(409);
+  expect((await pool.query("select id from line where supplier_order_id=$1 and process_step=8 and status='in_transit'",[id])).rowCount).toBe(2);
+});
+
+test('Дашборд менеджера показывает срок и убирает напоминание после фактической оплаты',async()=>{
+  await prepare();
+  const dashboard=async()=>{
+    const r=await request('/manager',{headers:{accept:'text/html'}},'manager');
+    expect(r.status).toBe(200);
+    return r.text();
+  };
+  expect((await billing('add',2,invoiceData)).status).toBe(200);
+  const {rows:[bill]}=await pool.query('select id from invoice where supplier_order_id=$1',[id]);
+  const marker='data-testid="reminder-'+bill.id+'"';
+  expect(await dashboard()).not.toContain(marker);
+  await pool.query("update invoice set status='sent' where id=$1",[bill.id]);
+  expect(await dashboard()).toContain('href="/line?card='+lineId+'">Передать на M7');
+  expect((await billing('send',3)).status).toBe(200);
+  for (const [delta,key] of [[-1,'late'],[0,'today'],[2,'later'],[null,'unknown']]) {
+    await pool.query("update invoice set due_date=(now() at time zone 'Europe/Moscow')::date+$2::int where id=$1",[bill.id,delta]);
+    const page=await dashboard();
+    expect(page).toContain('data-period="'+key+'" '+marker);
+    expect(page).toContain('href="/documents/supplier-orders/'+id+'#invoice-'+bill.id+'">Проверить оплату');
+    expect(await html('manager')).toContain('id="invoice-'+bill.id+'"');
+    expect(page).toContain('#invoice-'+bill.id);
+  }
+  expect((await billing('pay',4,{invoice:bill.id})).status).toBe(200);
+  expect(await dashboard()).not.toContain(marker);
+});
 
 test('P1 → M7 → M15. Счёт, PDF, оплата и журнал',async()=>{
   await prepare();

@@ -52,6 +52,7 @@ export async function lockShipmentCandidateLines(
     `select l.id, l.status
        from line l join line_mark m on m.id = l.id and m.marked
       where not l.deleted and l.shipment_doc_id is null and l.status = any($1::text[])
+        and not exists (select 1 from zone_task t where t.line_id=l.id and t.done_at is null)
         and (l.supplier_order_id is null
              or not exists (select 1 from supplier_order so where so.id = l.supplier_order_id and so.deleted_at is not null))
       order by l.order_date, l.id

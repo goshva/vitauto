@@ -38,7 +38,7 @@ test('Черновик отгрузки, выбор из списка, две с
   expect((await pool.query('select id from line where shipment_doc_id=$1',[doc.id])).rowCount).toBe(2);
   expect((await pool.query('select id from shipment')).rowCount).toBe(1);
   expect((await pool.query('select id from stock_move where line_id=$1',[id])).rowCount).toBe(0);
-  const ship=await request('/shipments/'+doc.id+'/ship',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+  const ship=await request('/shipments/'+doc.id+'/ship',{method:'POST',headers:{'content-type':'application/json'},body:'{}'},'storekeeper');
   expect(ship.status).toBe(409);
   expect(await ship.json()).toMatchObject({code:'insufficient_stock'});
   expect((await pool.query("select id from audit_log where entity_id=$1 and user_id=$2 and details->>'confirmed'='true'",[doc.id,USERS.admin])).rowCount).toBe(2);

@@ -30,13 +30,34 @@ const lineWarnings = (() => {
   window.addEventListener('storage', e => { if (!e.key || e.key === storageKey) refresh(); });
   refresh();
 
-  function ask(button, title, before, after, effect, context) {
+  function ask(button, title, before, after, effect, context,
+    {field='Этап', item='', extra=[], action=button.dataset.actionLabel || 'Подтвердить'} = {}) {
     const key = button.dataset.warningKey;
     if (read().has(key)) return Promise.resolve(true);
     if (dialog.open) return Promise.resolve(false);
     dialog.querySelector('h2').textContent = title;
-    dialog.querySelector('[data-before]').textContent = before;
-    dialog.querySelector('[data-after]').textContent = after;
+    const description = dialog.querySelector('#warning-item');
+    description.hidden = !item;
+    description.textContent = item;
+    const body = dialog.querySelector('tbody');
+    body.replaceChildren();
+    for (const [name, from, to] of [[field, before, after], ...extra]) {
+      const row = body.insertRow();
+      const heading = document.createElement('th');
+      heading.scope = 'row';
+      heading.textContent = name;
+      row.append(heading);
+      const oldValue = row.insertCell();
+      const newValue = row.insertCell();
+      oldValue.textContent = from;
+      newValue.textContent = to;
+      if (row.sectionRowIndex === 0) {
+        oldValue.dataset.before = '';
+        newValue.dataset.after = '';
+      }
+      if (from !== to) newValue.className = 'changed';
+    }
+    dialog.querySelector('[data-choice="apply"]').textContent = action;
     dialog.querySelector('#warning-effect').textContent = effect;
     dialog.querySelector('#warning-context').textContent = context + ' Действие будет записано в журнал под вашим именем.';
     checkbox.checked = false;
@@ -88,5 +109,6 @@ function confirmLineEdit(button, field, title, before, after, status) {
   const show = v => v == null || v === '' ? 'Не заполнено' : v === true ? 'Да' : v === false ? 'Нет' : String(v);
   return lineWarnings.ask(button, 'Изменить поле «' + title + '»?', show(before), show(after),
     consequences[field] || 'Изменение увидят все пользователи с доступом к строке.',
-    (status ? 'Статус строки — «' + status + '». ' : '') + 'Связанные документы и складские движения автоматически не исправятся.');
+    (status ? 'Статус строки — «' + status + '». ' : '') + 'Связанные документы и складские движения автоматически не исправятся.',
+    {field:title, action:'Сохранить'});
 }

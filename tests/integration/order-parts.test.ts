@@ -3,7 +3,7 @@ import { request, USERS, htmlRequest } from '../helpers/request.ts';
 import { pool } from '../../src/db.ts';
 import { seedRefs,resetTo } from '../../db/seed.ts';
 
-test('Одинаковые номера не смешивают заказы. Частичный переход закрепляет отдельный подзаказ',async()=>{
+test('Одинаковые номера не смешивают заказы. Частичный переход сохраняет единый заказ',async()=>{
   await seedRefs();
   await resetTo('happy');
   const actor = USERS.admin;
@@ -41,28 +41,38 @@ test('Одинаковые номера не смешивают заказы. Ч
   expect(blocked).toContain('Статус строки расходится с картой');
   expect(blocked).toMatch(/data-testid="step-next"[^>]+ disabled/);
   await pool.query("update line set status='new' where id=$1",[a[0]]);
-  expect(await (await advance(a.slice(0,2),key+'/0/2')).text()).toContain('order_changed');
-  const result = await advance(a.slice(0,2),key+'/0/3');
+  expect(await (await advance(a.slice(0,2),key+'/2')).text()).toContain('order_changed');
+  const result = await advance(a.slice(0,2),key+'/3');
   const body = await result.text();
   expect(result.status,body).toBe(200);
-  const part=JSON.parse(body).part;
-  expect(part.split).toBe(true);
-  expect((await htmlRequest('/lines?tasks=all&orderKey='+key+'&part='+part.number)).body).toContain('data-rows="2"');
-  expect((await select([a[2]!])).status).toBe(409);
-  await clear();
+  expect(JSON.parse(body).orderKey).toBe(key);
+  expect((await pool.query('select 1 from line_order_part where line_id=any($1)',[a])).rowCount).toBe(0);
   expect((await select(b)).status).toBe(200);
-  const all=await advance(b);
-  expect(await all.text()).toContain('"split":false');
+  expect((await advance(b)).status).toBe(200);
   const final=(await pool.query('select id,process_step from line where id=any($1)',[[...a,...b]])).rows;
   for (const l of final) expect(l.process_step).toBe(l.id===a[2]?1:3);
+  // Старый номер части больше не влияет на отбор или группировку.
+  await pool.query('insert into line_order_part(line_id,part_no) values($1,42)',[a[0]]);
+  const oldLink = await htmlRequest('/lines?tasks=all&orderKey='+key+'&part=42');
+  expect(oldLink.body).toContain('data-rows="3"');
   const list=(await htmlRequest('/lines?mode=orders&number=TEST-X')).body;
-  expect(list).toContain('Подзаказ №'+part.number);
+  expect(list).not.toContain('Подзаказ');
   expect(list).toContain('--pct:8%');
-  expect(list).toContain('--pct:13%');
-  expect(list).toContain('--pct:0%');
-
-  // Вернём тестовые позиции на исходный узел, сохранив два разных подзаказа.
-  await pool.query("update line set process_step=1 where id=any($1)",[a]);
+  expect(list).toContain('Разные этапы (2)');
+  expect((await select(a)).status).toBe(200);
+  expect(await (await advance(a)).text()).toContain('selection_changed');
+  await clear();
+  expect((await select([a[2]!])).status).toBe(200);
+  expect((await advance([a[2]!])).status).toBe(200);
+  await pool.query("update line set nomenclature_id='77777777-7777-7777-7777-777777777701' where id=any($1)",[a]);
+  expect((await select(a)).status).toBe(200);
+  expect(await review()).toContain('data-testid="step-next"');
+  const together=await request('/lines/step',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({dir:'next',confirmed:true,selection:{process:'happy',step:3,ids:a,orderScope:key+'/3'}})});
+  expect(await together.json()).toMatchObject({processed:3,step:4});
+  // Повторяем общий переход с N1 через список заказов.
+  await pool.query("update line set process_step=1,status='new' where id=any($1)",[a]);
+  expect((await select(b)).status).toBe(200);
   const preview=async()=> (await htmlRequest('/lines?mode=orders&number=TEST-X')).body;
   const tokens=(html:string)=>[...html.matchAll(/name="group" value="([a-f0-9]+)"/g)].map(m=>m[1]!);
   const post=async(groups:string[])=>{
@@ -72,7 +82,7 @@ test('Одинаковые номера не смешивают заказы. Ч
   };
   const page=await preview();
   expect(page).toContain('Готово 3 из 3');
-  expect(tokens(page)).toHaveLength(2);
+  expect(tokens(page)).toHaveLength(1);
   await pool.query('update line set version=version+1 where id=$1',[a[0]]);
   expect(await post(tokens(page))).toContain('Ничего не отправлено');
   const current=tokens(await preview());
@@ -81,4 +91,9 @@ test('Одинаковые номера не смешивают заказы. Ч
   expect((await pool.query('select id from line where id=any($1) and process_step=3',[a])).rowCount).toBe(3);
   const selection=await pool.query('select line_id from line_selection where actor_id=$1',[actor]);
   expect(selection.rows.map(r=>r.line_id).sort()).toEqual([...b].sort());
+  await clear();
+  const large = await create(orders[1].id,501);
+  expect((await select(large)).status).toBe(200);
+  expect((await pool.query('select count(*)::int n from line_selection where actor_id=$1',[actor])).rows[0].n).toBe(501);
+  await clear();
 });

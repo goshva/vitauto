@@ -1,6 +1,8 @@
+import { customerReceiptStep } from './domain/step-move.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
-import { guard } from './auth.ts';
+import { guard, roleOf, userIdOf } from './auth.ts';
+import { dispatchStep, checkDispatch, completeDispatch, needsHandoff } from './shipment-dispatch.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { shipStock } from './doc-stock.ts';
 import { createApi } from './api.ts';
@@ -50,6 +52,9 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
     },
   }), async (c) => {
     const { id } = c.req.valid('param');
+    const actor=userIdOf(c);
+    if (to==='shipped' && (!actor || roleOf(c)!=='storekeeper'))
+      return problemResponse(c,new Problem(403,'step_role','Фактическую отгрузку подтверждает кладовщик.'));
 
     let head: ShipmentHead;
     try {
@@ -72,7 +77,7 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
       // Защита — предусловие в самом UPDATE (находка B4 аудита).
       const claimed = await client.query(
         `update shipment set status = $2, version = version + 1, updated_at = now()
-          where id = $1 and status = $3
+          where id = $1 and status = $3 and deleted_at is null
           returning id`,
         [id, to, head.status],
       );
@@ -83,16 +88,32 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
           + 'Перечитайте документ и повторите.'));
       }
 
+      if (to==='closed') {
+        const {rows}=await client.query('select process_id,process_step from line where shipment_doc_id=$1 and not deleted order by id for update',[id]);
+        if (rows.some(l=>customerReceiptStep(l.process_id,l.process_step)))
+          throw new Problem(409,'receipt_pending','Менеджер должен отметить получение клиентом по каждой строке ведомости.');
+      }
       const lineStatus = SHIPMENT_STATES[to].lineStatus;
 
       // ОТГРУЗКА СПИСЫВАЕТ ТОВАР (K5) — через общий модуль: до правки движение не
       // создавалось вовсе, и остаток не менялся (находка D6).
       if (to === 'shipped') {
-        const stock = await shipStock(client, id, head.number ?? '');
+        const {rows}=await client.query(`select id,version,process_id,process_step from line
+          where shipment_doc_id=$1 and not deleted order by id for update`,[id]);
+        const expected=c.req.header('if-match');
+        if (!rows.length || (expected && (rows.length!==1 || expected!==rows[0].id+'/'+rows[0].version)))
+          throw new Problem(409,'shipment_changed','Состав ведомости изменился. Проверьте документ заново.');
+        const routed=rows.some(l=>dispatchStep(l.process_id,l.process_step)==='K5' ||
+          needsHandoff(l.process_id,l.process_step));
+        if (routed) await checkDispatch(client,rows.map(l=>l.id),'K5');
+        const stock = await shipStock(client, id, head.number ?? '',actor);
         if (stock.denial) {
           await client.query('rollback');
           return problemResponse(c, new Problem(409, 'insufficient_stock', stock.denial, 'id'));
         }
+        if (routed) await completeDispatch(c,client,id,actor!,rows);
+        await record(c,{entity:'shipment',entityId:id,action:'transition',field:'status',
+          oldValue:head.status,newValue:to,details:{lines:rows.map(l=>l.id),confirmed:true}},client,{strict:true});
       }
       const lines = lineStatus
         ? await client.query(
@@ -105,6 +126,7 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
       return c.json({ id, status: to, lines: lines.rowCount ?? 0 }, 200);
     } catch (e) {
       await client.query('rollback');
+      if (e instanceof Problem) return problemResponse(c,e);
       throw e;
     } finally {
       client.release();
@@ -157,6 +179,12 @@ shipmentsFlow.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    const locked=await client.query("select 1 from shipment where id=$1 and status='new' and deleted_at is null for update",[id]);
+    const sent=await client.query("select process_id,process_step from line where shipment_doc_id=$1 and not deleted order by id for update",[id]);
+    if (!locked.rowCount || sent.rows.some(l=>dispatchStep(l.process_id,l.process_step)==='K5')) {
+      await client.query('rollback');
+      return problemResponse(c,new Problem(409,'shipment_sent','Нельзя отменить переданную или проведённую ведомость.'));
+    }
     // Строки отвязываются и возвращаются в «Собрано»: товар остался на складе,
     // и отгрузить его можно заново.
     const lines = await client.query(

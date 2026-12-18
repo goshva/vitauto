@@ -2,6 +2,8 @@ import {beforeEach,expect,test} from 'bun:test';
 import {request} from '../helpers/request.ts';
 import {resetTo,seedRefs} from '../../db/seed.ts';
 import {pool} from '../../src/db.ts';
+import {processLoad} from '../../src/process-load.ts';
+import {repairMixedTransfer} from '../../src/repair-mixed-transfer.ts';
 
 const id='b0000000-0000-0000-0000-000000000001';
 const root='/ui/lines/'+id;
@@ -19,6 +21,65 @@ beforeEach(async()=>{
     update line set supplier_order_id=so.id,process_step=8,status='acceptance',quantity=3,
       warehouse_id='44444444-4444-4444-4444-444444444401'
     from so where line.id=$1`,[id]);
+});
+
+test('Смешанный заказ · резерв 1 + закупка 1, один УПД, размещение в K-01, общее задание',async()=>{
+  const post=(url:string,data:object,role:string)=>request(url,{method:'POST',
+    headers:{'content-type':'application/json'},body:JSON.stringify(data)},role);
+  const advance=async(role:string)=>{
+    const {version,process,step}=await card();
+    const r=await post('/lines/step',{dir:'next',confirmed:true,line:{id,version,process,step}},role);
+    if(!r.ok) throw Error(await r.text());
+  };
+  await pool.query(`update line set process_id='mixed_order',status='in_transit',quantity=2,cost_price=800,
+    cell_id=(select id from storage_cell where code='K-01' and warehouse_id=line.warehouse_id) where id=$1`,[id]);
+  await pool.query(`insert into stock_move(nomenclature_id,warehouse_id,cell_id,kind,quantity,line_id)
+    select nomenclature_id,warehouse_id,cell_id,k,1,id from line cross join (values('receipt'),('reserve')) m(k) where id=$1`,[id]);
+  const {rows:[child]}=await pool.query(`insert into line(operation,parent_line_id,supplier_order_id,supplier_id,
+    process_id,process_step,status,nomenclature_id,quantity,cost_price)
+    select 'purchase',id,supplier_order_id,supplier_id,process_id,process_step,status,nomenclature_id,1,800
+    from line where id=$1 returning id`,[id]);
+  const state=async()=> (await processLoad()).find(l=>l.id===id)!;
+  expect((await state()).kind).toBe('waiting');
+  await advance('manager');
+  expect((await card()).transfer).toBeNull();
+  // Старое задание: закупка осталась на P2, продажу пытаются целиком вернуть в приёмку.
+  await pool.query("update line set process_step=8,status='in_transit' where id=$1",[child.id]);
+  const {rows:[old]}=await pool.query(`insert into zone_task(line_id,process_id,process_step,nomenclature_id,
+    quantity,warehouse_id,source_cell,target_cell,target_zone,seen_at)
+    select l.id,l.process_id,l.process_step,l.nomenclature_id,l.quantity,l.warehouse_id,l.cell_id,c.id,c.zone_id,now()
+    from line l join storage_cell c on c.warehouse_id=l.warehouse_id and c.code='P-01' where l.id=$1 returning id`,[id]);
+  expect((await state()).kind).toBe('blocked');
+  await repairMixedTransfer(old.id);
+  expect((await pool.query("select id from audit_log where details->'cancelledTask'->>'id'=$1 and new_value='Отменено'",[old.id])).rowCount).toBe(1);
+  expect(await moves()).toHaveLength(2);
+  const c=await card();
+  expect(c.transfer).toBeNull();
+  expect(Number(c.receiving.quantity)).toBe(1);
+  expect((await state()).kind).toBe('waiting');
+  const data={...upd,quantity:'1',version:c.version};
+  expect((await receive({...data,quantity:'2'})).status).toBe(409);
+  const response=await receive(data);
+  if(!response.ok) throw Error(await response.text());
+  expect((await receive(data)).status).toBe(409);
+  const k=await card();
+  expect(k.transfer.source).toContain('P-01');
+  expect(k.transfer.destination).toContain('K-01');
+  expect(Number(k.transfer.quantity)).toBe(1);
+  for(const action of ['seen','done']) {
+    const r=await post(root+'/transfer',{version:k.version,taskId:k.transfer.id,confirmed:true,action},'storekeeper');
+    if(!r.ok) throw Error(await r.text());
+  }
+  expect(Number((await card()).transfer.held)).toBe(2);
+  await advance('storekeeper');
+  expect((await card()).step).toBe(11);
+  expect((await pool.query('select process_step from line where id=$1',[child.id])).rows[0].process_step).toBe(11);
+  await advance('manager');
+  expect((await card()).step).toBe(12);
+  expect((await pool.query("select id from stock_move where line_id=$1 and kind='unreserve'",[id])).rowCount).toBe(0);
+  await pool.query(`insert into stock_move(nomenclature_id,warehouse_id,cell_id,kind,quantity,line_id)
+    select nomenclature_id,warehouse_id,cell_id,'unreserve',1,id from line where id=$1`,[id]);
+  await expect(advance('manager')).rejects.toThrow('полный резерв');
 });
 
 test('K1 проверяет роль, версию, подтверждение, количество и формат файла до проведения',async()=>{

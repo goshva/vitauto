@@ -13,12 +13,21 @@ export interface ActionsContext {
 export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): string {
   const count = lines.length;
   const hidden = ctx.hiddenMarkedIds?.length ?? 0;
+  const excluded=new Set(ctx.hiddenMarkedIds);
+  const warehouse=ctx.role==='storekeeper' && lines.some(l=>l.pending);
+  const transfers=warehouse ? lines.filter(l=>!excluded.has(l.id) && l.unseenTask) : [];
+  const review=transfers.length && new Set(transfers.map(l=>l.orderKey)).size===1
+    ? `<button type="button" class="open-line-card" data-testid="review-transfers" data-line="${esc(transfers[0]!.id)}">Открыть задание № ${esc(transfers[0]!.position ?? '')} · Осталось просмотреть ${transfers.length}</button>` : '';
+  const clearHidden=warehouse && hidden ? `<button type="button" hx-post="/ui/lines/select-page"
+    hx-target="#lines-panel" hx-swap="outerHTML" hx-include="#lines-filter"
+    hx-vals="${esc(JSON.stringify({selected:'false',ids:ctx.hiddenMarkedIds!.join(',')}))}">Снять выбор со скрытых (${hidden})</button>` : '';
   let hint = '';
   let steps = '';
   if (!count) hint = 'Отметьте строки';
-  else if (new Set(lines.map(l=>l.orderKey+'/'+l.part)).size>1)
-    hint = 'Выбраны разные заказы. Снимите выбор и отметьте строки одного заказа или подзаказа.';
-  else if (hidden) hint = `Скрыто · ${hidden}`;
+  else if (new Set(lines.map(l=>l.orderKey)).size>1)
+    hint = 'Выбраны разные заказы. Снимите выбор и отметьте строки одного заказа.';
+  else if (hidden) hint = `Скрыто · ${hidden}` + (warehouse ? ' · № '+lines.filter(l=>excluded.has(l.id)).map(l=>l.position).join(', ') : '');
+  else if (warehouse) hint = 'Выполнение перемещения подтверждается в карточке строки.';
   else if (lines.some(l=>!l.processId || !l.processStep))
     hint = 'Есть строки без процесса. Откройте карточку и назначьте маршрут или исключите эти строки.';
   else if (lines.some(l=>['closed','cancelled','refused'].includes(l.status)))
@@ -26,23 +35,28 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
   else {
     steps = stepsPanel(lines,false,ctx.role);
     if (steps && lines[0]?.activeCount && count < lines[0].activeCount)
-      hint = `В подзаказ · ${count} из ${lines[0].activeCount}`;
+      hint = `Активных строк выбрано · ${count} из ${lines[0].activeCount}`;
     if (!steps) hint = 'Для совместного действия выберите строки одного процесса на одном шаге.';
   }
   const checked = lines.filter(l=>l.checks);
   const eligible = checked.filter(l=>!l.checks!.length && !l.attachmentNeeded);
   const ready = eligible.length;
+  const issuing=checked.length>0 && checked.every(l=>l.issueId);
+  const purchasing=checked.some(l=>l.purchaseReady!==undefined);
+  const drafting=checked.some(l=>l.draftReady!==undefined);
+  const draftCount=checked.filter(l=>l.draftReady).length;
   const groups = new Map<string,MarkedLine[]>();
-  if (!hidden && new Set(lines.map(l=>l.orderKey+'/'+l.part)).size===1) {
+  if (!hidden && new Set(lines.map(l=>l.orderKey)).size===1) {
     for (const l of eligible) {
-      const key=l.processId+'/'+l.processStep;
+      const key=JSON.stringify([l.processId,l.processStep,l.result,!!l.intake]);
       if (!groups.has(key)) groups.set(key,[]);
       groups.get(key)!.push(l);
     }
   }
   const pick = [...groups.values()].filter(g=>g.length<count).map(g=>{
     const first=g[0]!;
-    const label=groups.size>1?' · '+stepAt(first.processId!,first.processStep!)?.nodes.join('+'):'';
+    const label=first.issueId?' · № '+first.issueNumber:first.purchaseReady?' для закупки':first.draftReady?' для ведомости':first.draftId?' для передачи на K5':
+      groups.size>1?' · '+stepAt(first.processId!,first.processStep!)?.nodes.join('+'):'';
     const params={ids:lines.filter(l=>!g.includes(l)).map(l=>l.id).join(','),selected:'false'};
     return `<button type="button" class="pick-ready" data-testid="pick-ready"
       title="Снять отметки с остальных строк. Переход подтверждается отдельно."
@@ -53,16 +67,19 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
     hint = 'Остальные строки останутся на текущем шаге.';
   }
   const report = checked.length ? `<details class="batch-review order-commands">
-    <summary>Готовы к переходу · ${ready} из ${checked.length}</summary>
+    <summary>${issuing ? 'Строки к выдаче · '+checked.length : warehouse ? 'Задания по строкам · '+checked.length : purchasing ? 'Готовы к закупке · '+eligible.filter(l=>l.purchaseReady).length+' из '+checked.length : drafting ? 'Готовы к оформлению ведомости · '+draftCount+' из '+checked.length : 'Готовы к переходу · '+ready+' из '+checked.length}</summary>
     <ul class="command-list">${checked.map((l,i)=>`<li>
-      <button type="button" class="open-line-card" data-line="${esc(l.id)}">${i+1}. ${esc(l.label||l.id.slice(0,8))}</button>
+      <button type="button" class="open-line-card" data-line="${esc(l.id)}">${warehouse ? '№ '+esc(l.position??'')+(excluded.has(l.id)?' (скрыта)':'') : i+1}. ${esc(l.label||l.id.slice(0,8))}</button>
       ${l.checks!.length ? `<span class="blocked">${esc(l.checks!.join(' '))}</span>`
+        : l.issueId ? '<span class="ready">Ведомость № '+esc(l.issueNumber??'')+'</span>'
+        : l.purchaseReady ? '<span class="ready">✓ Готова к закупке</span>'
+        : l.draftReady ? '<span class="ready">✓ Готова к оформлению ведомости</span>'
         : l.attachmentNeeded ? '<span>Приложите документ для перехода.</span>' : '<span class="ready">✓ Готова к переходу</span>'}
     </li>`).join('')}</ul></details>` : '';
   return `<div data-testid="actions-panel" data-count="${count}" data-selected-ids="${esc(lines.map(l=>l.id).join(','))}" data-hidden-count="${hidden}">
     <div class="selection-tools">
       <span>Выбрано <strong class="marked-count" data-testid="mark-count">${count}</strong></span>
-      ${report} ${pick}
+      ${review} ${report} ${pick} ${clearHidden}
       ${steps}
       <span class="hint" role="status" data-testid="actions-hint">${esc(hint)}</span>
       ${hidden ? `<a data-testid="reveal-selection" href="/lines?view=${ctx.view==='purchase'?'purchases':'sales'}&amp;tasks=all&amp;marked=true">Показать</a>` : ''}

@@ -35,6 +35,7 @@ function row(kind: string, doc: DocumentRow): string {
   const buttons = card ? `<a href="${card}">Открыть заказ</a>` : doc.next
     .map(
       (n) => `<button type="button" data-testid="doc-action-${esc(doc.id)}-${esc(n.to)}"
+        ${kind==='shipments' && n.to==='shipped'?'hx-confirm="Подтвердить выдачу и списание всех строк этой ведомости?"':''}
         hx-post="/ui/documents/${esc(kind)}/${esc(doc.id)}/${esc(n.to)}"
         hx-target="body" hx-swap="innerHTML">${esc(n.title)}</button>`,
     )

@@ -1,3 +1,4 @@
+import { createSupplierDraft } from './supplier-draft.ts';
 import { purchasePoint } from './card-purchase.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
@@ -144,22 +145,7 @@ supplierOrders.openapi(createRoute({
       }
     }
 
-    const seq = await client.query<{ n: string }>(
-      `select (coalesce(max(nullif(regexp_replace(number, '\\D', '', 'g'), '')::bigint), 0) + 1)::text as n
-         from supplier_order where number like 'ЗП-%' and deleted_at is null`,
-    );
-    const number = `ЗП-${String(seq.rows[0]!.n).padStart(4, '0')}`;
-
-    const head = await client.query<{ id: string }>(
-      `insert into supplier_order (number, status, operation, counterparty_id, customer_order_id,
-                                   organization_id, receipt_date, author_id)
-       values ($1, 'new', 'purchase', $2,
-               (select customer_order_id from line where id = $3 and not deleted),
-               '55555555-5555-5555-5555-555555555501', $4, $5)
-       returning id`,
-      [number, supplierId ?? ready[0]!.supplier_id, ready[0]!.id, receiptDate ?? null, userIdOf(c)],
-    );
-    const orderId = head.rows[0]!.id;
+    const {number,orderId}=await createSupplierDraft(client,ready[0]!.id,supplierId??ready[0]!.supplier_id,userIdOf(c),receiptDate);
 
     for (const line of ready) {
       // Статус не меняем: задание (M4) уже перевело строки в «Заказан».

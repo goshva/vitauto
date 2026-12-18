@@ -5,6 +5,7 @@ import { icon } from './icons.ts';
 export const NAV = ([
   { key: 'dashboard', href: '/', title: 'Сводка', icon: 'summary', testId: 'nav-dashboard' },
   { key: 'lines', href: '/lines', title: 'Строки', icon: 'lines', testId: 'nav-lines' },
+  { key: 'tasks', href: '/tasks', title: 'Задачи', icon: 'tasks', testId: 'nav-tasks' },
   { key: 'client-import', href: '/ui/lines/paste-form', title: 'Новый заказ', icon: 'documents', testId: 'nav-client-import' },
   { key: 'supply', href: '/supply', title: 'Снабжение', icon: 'supply', testId: 'nav-supply' },
   { key: 'documents', href: '/documents/returns', title: 'Документы', icon: 'documents',
@@ -16,6 +17,7 @@ export const NAV = ([
   { key: 'invoices', href: '/invoices', title: 'Счета', icon: 'invoices', testId: 'nav-invoices' },
   { key: 'processes', href: '/processes', title: 'Карта процессов', icon: 'processes',
     testId: 'nav-process' },
+  { key: 'audit', href: '/audit', title: 'Журнал действий', icon: 'audit', testId: 'nav-audit' },
 ] as const).map(item => ({ ...item, roles: sectionRoles[item.key] }));
 
 export function navItems(active?: string, role = ""): string {

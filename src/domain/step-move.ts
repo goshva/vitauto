@@ -110,3 +110,14 @@ export function neighbours(processId: string | null, step: number | null): Neigh
 export function canMove(processId: string | null, step: number | null): StepInfo | null {
   return neighbours(processId, step).forward;
 }
+
+/** Получение после выдачи. N2a → N3 относится к отказу клиента. */
+export function customerReceiptStep(process:string|null|undefined,n:number|null|undefined):boolean {
+  return !!(process && n && stepAt(process,n)?.nodes.includes('N2a') &&
+    stepAt(process,n+1)?.nodes.includes('M15'));
+}
+
+// У клиента и поставщика нет учётной записи. P1 подтверждается через счета поставщика.
+export function managerRecords(nodes:string[]) {
+  return nodes.some(n=>['N1','P2','N2a','N3','N4','P3'].includes(n));
+}

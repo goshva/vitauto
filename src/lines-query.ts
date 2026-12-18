@@ -18,8 +18,8 @@ const listSql = (task = 'null::text', extended = false) => `
            f.client_order_number as "clientOrderNumber", l.version, l.author_id as "authorId",
            l.process_id as "processId", l.process_step as "processStep",
            row_number() over(order by l.order_date,l.id) as "order",
-           grp.order_key as "orderKey",grp.part_no as "part",
-           concat(grp.order_key,'/',grp.part_no) as "orderGroup", count(*) over (partition by grp.order_key,grp.part_no) as "orderSize",
+           grp.order_key as "orderKey",
+           grp.order_key as "orderGroup", count(*) over (partition by grp.order_key) as "orderSize",
            ${task} as "taskLabel"
     from line l left join line_fact f on f.id=l.id
     join line_order_scope grp on grp.id=l.id
@@ -30,7 +30,7 @@ const listSql = (task = 'null::text', extended = false) => `
            -- Список идёт от САМОГО БОЛЬШЕГО «№ п/п» (сначала новые): ключ группы — max,
            -- иначе группы заказов разошлись бы по возрастанию.
            max(v."order") over (partition by v."orderGroup") as first_row
-    from ${extended ? `(select base.*,g."orderKey",g."part",g."orderGroup",g."orderSize",g.version,g."authorId",g."processId",g."processStep",g."taskLabel"
+    from ${extended ? `(select base.*,g."orderKey",g."orderGroup",g."orderSize",g.version,g."authorId",g."processId",g."processStep",g."taskLabel"
       from grouped g join line_view base on base.id=g.id)` : 'grouped'} v
     %WHERE%
     order by priority desc,first_row desc,v."order" desc
@@ -86,10 +86,11 @@ export const LIST_SQL = listSql();
 // prepared statement requires N». Возвращаемое значение помощника проверяется
 // тестом tests/lines/query-param-consistency (матрица ветвей + падающая реплика
 // исходной версии).
-export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string): { sql: string; params: unknown[] } {
+export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string, queueIds?:string[]): { sql: string; params: unknown[] } {
   const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
   const filter = buildFilter(all);
   const params = filter.params;
+  if (filters.queue) filter.where+=' and v.id=any($'+params.push(queueIds ?? [])+'::uuid[])';
   let where = actorId && filters.marked !== undefined
     ? filter.where.replace(/marked = (true|false)/, 'exists (select 1 from line_selection chosen where chosen.line_id=v.id and chosen.actor_id=$ACTOR) = $1')
     : filter.where;
@@ -99,24 +100,23 @@ export function composeListQuery(operation: string, filters: FilterValues = {}, 
   // «нумеровать в конце, класть в начало»).
   if (filters.orderKey) {
     where += ' and v."orderKey"=$'+params.push(filters.orderKey);
-    if (filters.part) where += ' and v."part"=$'+params.push(filters.part);
   }
   const task = taskRole ? taskExpression(taskRole,params) : undefined;
   const limitSlot = params.length + 1;
   const dollar = '$';
   const actorSql = actorId != null ? `${dollar}${limitSlot + 1}` : 'null';
-  const extended = Object.keys(filters).some(key => !['view','tasks','orderKey','part','number','clientNumber','status'].includes(key));
+  const extended = Object.keys(filters).some(key => !['view','tasks','queue','orderKey','number','clientNumber','status'].includes(key));
   const sql = listSql(task, extended)
     .replace('%WHERE%', task ? where + ' and v."taskLabel" is not null' : where)
     .replace('%LIMIT%', `$${limitSlot}`)
     .replaceAll('$ACTOR', actorSql);
-  params.push(limit);
+  params.push(filters.orderKey || filters.marked==='true' ? null : limit);
   if (actorId != null) params.push(actorId);
   return { sql, params };
 }
 
-export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string): Promise<Record<string, unknown>[]> {
-  const { sql, params } = composeListQuery(operation, filters, limit, actorId, taskRole);
+export async function canonLoadRows(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string, queueIds?:string[]): Promise<Record<string, unknown>[]> {
+  const { sql, params } = composeListQuery(operation, filters, limit, actorId, taskRole,queueIds);
   const r = await pool.query<Record<string, unknown>>(sql, params);
   return r.rows;
 }

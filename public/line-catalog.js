@@ -80,8 +80,9 @@ function renderLineCatalog(panel, card, send) {
   input.oninput = () => search(250);
   button.onclick = async () => {
     const selected = chosen;
-    if (!selected || !await lineWarnings.ask(button,'Привязать номенклатуру?',original,
-      describe(selected.article,selected.name),'Исходная заявка сохранится. Строка останется на M2 до завершения подбора.',card.number)) return;
+    if (!selected || !await lineWarnings.ask(button,'Привязать номенклатуру?','Не привязана',
+      describe(selected.article,selected.name),'Исходная заявка сохранится. Строка останется на M2 до завершения подбора.',card.number,
+      {field:'Номенклатура',item:'Заявка клиента · '+original,action:'Привязать'})) return;
     if (!box.isConnected || selected!==chosen) return;
     button.disabled = true;
     try {

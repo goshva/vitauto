@@ -13,6 +13,7 @@ import { actorOfId } from './selection.ts';
 import type { FilterValues } from './views/filters.ts';
 import { startScheduler, stopScheduler } from './scheduler.ts';
 import { pool } from './db.ts';
+import { uuid } from './domain/uuid.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { requestId } from './request-id.ts';
 import { idempotency } from './idempotency.ts';
@@ -88,7 +89,16 @@ app.onError((err, c) => {
 
 // `GET /lines` — адрес ЭКРАНА: браузер получает HTML, агент — JSON. Регистрируется ДО
 // JSON-маршрута: иначе JSON перехватил бы браузер.
-app.get('/line', c => c.redirect('/lines' + new URL(c.req.url).search));
+app.get('/line', async c => {
+  const card=uuid.safeParse(c.req.query('card'));
+  if (!card.success) return c.redirect('/lines'+new URL(c.req.url).search);
+  // Номер строки и этап меняются. Раздел и текущий заказ определяем при открытии.
+  const {rows:[row]}=await pool.query('select operation,order_key from line_order_scope where id=$1',[card.data]);
+  const query=new URLSearchParams({view:row?.operation==='purchase'?'purchases':'sales',tasks:'all'});
+  if (row?.order_key) query.set('orderKey',row.order_key);
+  query.set('card',card.data);
+  return c.redirect('/lines?'+query);
+});
 app.get('/lines', async (c, next) => {
   if (!wantsHtml(c)) return next();
   const view = c.req.query('view');

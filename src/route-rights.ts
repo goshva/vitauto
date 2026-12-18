@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { guard } from './auth.ts';
+import { guard,roleOf } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import type { Action } from './domain/access.ts';
 
@@ -67,7 +67,8 @@ export const routeRights: MiddlewareHandler = async (c, next) => {
   const action = actionFor(c.req.method, c.req.path);
   if (!action) return next();
 
-  const denial = guard(c, action);
+  const workStep=c.req.path==='/lines/step' && roleOf(c)==='mechanic';
+  const denial = guard(c, workStep?'work.execute':action);
   // 403 с тем же форматом ошибки, что и всё API: право — не «бизнес-логика отказывает»,
   // и оператор должен видеть причину «нет права», а не «недопустимый переход».
   if (denial) return problemResponse(c, denial);

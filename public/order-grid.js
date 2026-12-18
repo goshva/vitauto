@@ -16,6 +16,17 @@ function showReadiness(event) {
 function hideReadiness() { readinessTip.hidden=true; }
 for (const name of ['pointerover','focusin']) document.addEventListener(name,showReadiness);
 for (const name of ['pointerout','focusout','scroll','htmx:beforeSwap']) document.addEventListener(name,hideReadiness,true);
+
+document.addEventListener('htmx:responseError',event=>{
+  const button=event.detail.elt;
+  if (!button?.matches('[data-testid="prepare-shipment"],[data-testid="prepare-purchase"]')) return;
+  const hint=button.closest('.selection-tools')?.querySelector('[data-testid="actions-hint"]');
+  if (!hint) return;
+  let reason;
+  try { reason=JSON.parse(event.detail.xhr.responseText).message; } catch {}
+  hint.textContent=reason || 'Не удалось выполнить действие. Обновите список заданий.';
+  hint.setAttribute('role','alert');
+});
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') hideReadiness(); });
 function countOrderSend(dialog) {
   const count=[...dialog.querySelectorAll('input[name=group]:checked')].reduce((n,box)=>n+Number(box.dataset.count),0);
@@ -27,10 +38,10 @@ document.addEventListener('click', event=>{
   const button=event.target.closest('button');
   if (!button) return;
   if (button.hasAttribute('data-cancel-send')) return button.closest('dialog').close();
-  if (!button.matches('[data-send-part],[data-all-ready]')) return;
+  if (!button.matches('[data-send-order],[data-all-ready]')) return;
   const dialog=button.closest('tr').querySelector('.send-dialog');
   for (const box of dialog.querySelectorAll('input[name=group]'))
-    box.checked=!button.dataset.sendPart || box.dataset.part===button.dataset.sendPart;
+    box.checked=true;
   countOrderSend(dialog);
   if (!dialog.open) dialog.showModal();
 });

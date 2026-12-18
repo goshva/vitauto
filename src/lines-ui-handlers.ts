@@ -1,3 +1,4 @@
+import { prepareShipment,preparePurchase } from './prepare-shipment.ts';
 // Обработчики действий экрана АРМ (POST /ui/lines/*): отметка, снятие, шаги процесса,
 // переход по отмеченным. Выделены из lines-ui.ts по лимиту размера (200 строк, архитектурное
 // правило): сама панель + GET-маршрут остались в lines-ui.ts.
@@ -7,6 +8,10 @@
 // перерисовывает панель, сохраняя действующий отбор (E5). Никакой второй копии переходов.
 import { sendOrderGroups } from './order-send.ts';
 import { selectInOrder } from './order-scope.ts';
+import { processLoad } from './process-load.ts';
+import { queueFilter } from './process-filter.ts';
+import { canonLoadRows } from './lines-query.ts';
+import type { FilterValues } from './views/filters.ts';
 import { cloneSelection } from './line-clone.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -17,6 +22,16 @@ import { linesPanel, filtersOfBody } from './lines-ui.ts';
 import { sessionHeaders } from './internal-call.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { MAX_FILE_BYTES } from './step-evidence.ts';
+
+async function selectRows(actor:string,ids:string[],op:string,filters:FilterValues,role:string) {
+  let visible:Set<string>|undefined;
+  if (filters.queue) {
+    const queueIds=(await processLoad()).filter(queueFilter(filters.queue).matches).map(l=>l.id);
+    const rows=await canonLoadRows(op,filters,queueIds.length,actor,filters.tasks==='mine'?role:undefined,queueIds);
+    visible=new Set(rows.map(r=>String(r.id)));
+  }
+  await selectInOrder(actor,ids,op,filters.orderKey,visible);
+}
 
 export function registerLinesUiActions(ui: Hono): void {
   const operation = (view: string | undefined): string => (view === 'purchases' ? 'purchase' : 'sale');
@@ -41,19 +56,21 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
   const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   ui.post('/ui/lines/send-order',sendOrderGroups);
+  ui.post('/ui/lines/prepare-purchase',preparePurchase);
+  ui.post('/ui/lines/prepare-shipment',prepareShipment);
 
   ui.post('/ui/lines/select-page', async (c) => {
     const form = await c.req.parseBody();
     const ids = typeof form.ids === 'string' ? form.ids.split(',') : [];
     const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-    if (!ids.length || ids.length > 500 || !ids.every(id => uuid.test(id)) ||
+    if (!ids.length || !ids.every(id => uuid.test(id)) ||
         (form.selected !== 'true' && form.selected !== 'false')) {
       return problemResponse(c, new Problem(400, 'bad_request', 'Некорректный выбор строк.'));
     }
     const op = operation(typeof form.view === 'string' ? form.view : undefined);
     const actor = actorFor(c);
     if (form.selected === 'true') {
-      await selectInOrder(actor,ids,op);
+      await selectRows(actor,ids,op,filtersOfBody(form),roleOf(c));
     } else {
       await pool.query('delete from line_selection where actor_id = $2 and line_id = any($1::uuid[])', [ids, actor]);
     }
@@ -90,7 +107,7 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
       return problemResponse(c, new Problem(400, 'bad_request', 'Отсутствует или некорректно selected: требуется true|false'));
     }
     if (wantSelected === true) {
-      await selectInOrder(actorId,[id],op);
+      await selectRows(actorId,[id],op,filters,roleOf(c));
     } else {
       await pool.query(`delete from line_selection where line_id = $1 and actor_id = $2`, [id, actorId]);
     }
@@ -120,8 +137,8 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const op = operation(String(form.view));
     try {
       const result = await cloneSelection(c,form,op);
-      return c.html(await linesPanel(op,{tasks:'all',marked:'true',orderKey:result.part.key,part:result.part.number},roleOf(c),actorFor(c),
-        `${result.part.split?'Создан подзаказ №'+result.part.number+'. ':''}Завершено процессов — ${result.count}. Выбраны новые строки — ${result.count}, шаг ${result.step}.`));
+      return c.html(await linesPanel(op,{tasks:'all',marked:'true',orderKey:result.orderKey},roleOf(c),actorFor(c),
+        `Завершено процессов — ${result.count}. Выбраны новые строки — ${result.count}, шаг ${result.step}.`));
     } catch (e) {
       if (e instanceof Problem) return problemResponse(c,e);
       throw e;
@@ -152,12 +169,11 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
       const problem = await res.json() as { message?: string };
       return c.json({ message: problem.message ?? 'Не удалось переместить строку.' }, res.status as 409);
     }
-    const result = await res.json() as { step: number; files: string[]; part:{number:string;key:string;split:boolean} };
-    const nextFilters = result.part.split ? {orderKey:result.part.key,part:result.part.number,tasks:'all' as const} : filters;
-    const panel = await linesPanel(op, nextFilters, roleOf(c), actorId);
+    const result = await res.json() as { step: number; files: string[]; };
+    const panel = await linesPanel(op, filters, roleOf(c), actorId);
     const links = result.files.map(id => `<a href="/lines/step/evidence/${esc(id)}">Скачать приложенный документ</a>`);
     return c.html(panel.replace('<div class="sheet-toolbar">',
-      `<p role="status">Выполнен переход на шаг ${result.step}. ${result.part.split?'Создан подзаказ №'+result.part.number+'.':''} ${links.join(' ')}</p><div class="sheet-toolbar">`));
+      `<p role="status">Выполнен переход на шаг ${result.step}.  ${links.join(' ')}</p><div class="sheet-toolbar">`));
   });
 
   // --- POST /ui/lines/transition — переход по отмеченным ------------------------------

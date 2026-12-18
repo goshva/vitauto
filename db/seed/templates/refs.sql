@@ -100,6 +100,11 @@ on conflict (id) do update set code = excluded.code, name = excluded.name,
   full_name = excluded.full_name, inn = excluded.inn, is_customer = excluded.is_customer,
   is_supplier = excluded.is_supplier;
 
+insert into counterparty (id, code, name, is_customer, is_supplier)
+select 'fcdb85f4-6fb2-40f5-b595-0748c4ee8651','VIRTUAL-BUY','ВиртПоставка',false,true
+where not exists (select 1 from counterparty where code='VIRTUAL-BUY' or lower(name)=lower('ВиртПоставка'))
+on conflict do nothing;
+
 -- Договоры
 insert into supplier_offer (id, nomenclature_id, supplier_id, price, delivery_days, article, comment) values
   ('aa000000-0000-0000-0000-000000000001', '77777777-7777-7777-7777-777777777702',

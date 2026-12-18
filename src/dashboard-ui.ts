@@ -2,10 +2,13 @@ import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { layout } from './views/html.ts';
 import { wantsHtml } from './negotiate.ts';
-import { guard } from './auth.ts';
-import { problemResponse } from './problem.ts';
+import { guard,roleOf } from './auth.ts';
+import { Problem,problemResponse } from './problem.ts';
 import { LIST_SQL, toItem, type CarRow } from './fleet-query.ts';
 import { dashboardPeriod, periodSummary, type Period } from './dashboard-period.ts';
+import { taskDashboard,taskRoles } from './manager-dashboard.ts';
+import { roleTitle } from './domain/roles.ts';
+import { tasksView } from './views/manager.ts';
 
 // Дашборд администратора (P1): один экран, по которому видно состояние работы.
 //
@@ -16,6 +19,18 @@ import { dashboardPeriod, periodSummary, type Period } from './dashboard-period.
 // меняются руками, и «сводка вчерашнего дня» выглядела бы как поломка.
 
 export const dashboardUi = new Hono();
+
+dashboardUi.on('GET',['/tasks','/manager'],async c=>{
+  const viewer=roleOf(c);
+  const requested=c.req.path==='/manager'?'manager':c.req.query('role') ?? (viewer==='admin'?'manager':viewer);
+  const role=taskRoles.find(r=>r===requested);
+  if (!role || (viewer!=='admin' && role!==viewer))
+    return problemResponse(c,new Problem(403,'forbidden','Задачи этой роли недоступны.'));
+  c.header('Cache-Control','private, no-store');
+  const {rows,bills,counts,parts}=await taskDashboard(role);
+  return c.html(layout({active:'tasks',title:'Задачи · '+roleTitle(role),
+    testId:'page-'+role,body:tasksView(rows,bills,role,viewer==='admin'?counts:[],parts)}));
+});
 
 interface Counters {
   lines: number;

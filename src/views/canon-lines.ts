@@ -11,6 +11,7 @@ import { daysLabel, type SupplyOffer } from './lines.ts';
 import { CANON_COLUMNS } from '../domain/canon-columns.ts';
 import { projectCanonLine } from '../domain/canon-projection.ts';
 import { effectiveCell } from '../domain/cell-policy.ts';
+import { finalLine } from '../domain/final-line.ts';
 import { manualLineField } from '../domain/manual-line-fields.ts';
 
 export interface CanonRowInput { id: string; [k: string]: unknown; }
@@ -36,10 +37,10 @@ const offerCellHtml = (rowId: string, offers: SupplyOffer[], chosen: unknown, ad
 
 // E1: флажок выбора строки — в СУЩЕСТВУЮЩЕЙ канон-колонке cell_select (НЕ 59-я). hx-include
 // сохраняет действующий отбор (E5); нативный checkbox даёт Tab/Space/Enter (E1 «клавиатура»).
-function readinessAttrs(checks?:string[]) {
+function readinessAttrs(checks?:string[],readyLabel='Готова к переходу') {
   if (!checks) return '';
   const blocked=checks.length>0;
-  const title=esc(blocked?checks.join(' '):'Готова к переходу');
+  const title=esc(blocked?checks.join(' '):readyLabel);
   return ` data-ready="${!blocked}" title="${title}" aria-description="${title}"`;
 }
 
@@ -53,11 +54,13 @@ function routeProgress(processId?:string, step?:number) {
     aria-valuetext="${label}" title="${label}" style="--step-height:${percent}%"></span>`;
 }
 
-const markCellHtml = (lineId: string, marked: boolean, checks:string[]|undefined, indicator:string): string => {
+const markCellHtml = (lineId: string, marked: boolean, checks:string[]|undefined, indicator:string,finished:boolean,readyLabel?:string): string => {
+  if (finished) return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc(lineId)}" title="Процесс завершён">
+    <input type="checkbox" class="row-mark row-final" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}" disabled aria-label="Процесс завершён">${indicator}</td>`;
   const checked = marked ? ' checked' : '';
   // После каждого подтверждённого изменения сервер заново рисует чекбокс и его следующее значение.
   return `<td class="c-cell-select" data-column-id="cell_select" data-row-id="${esc(lineId)}">
-    <input type="checkbox" class="row-mark"${readinessAttrs(checks)} data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
+    <input type="checkbox" class="row-mark"${readinessAttrs(checks,readyLabel)} data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
       hx-post="/ui/lines/${esc(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
       hx-trigger="change" hx-vals='{"selected":"${marked ? 'false' : 'true'}"}' hx-disabled-elt=".row-mark, .page-mark" role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
     ${indicator}
@@ -110,7 +113,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   const choices = CANON_COLUMNS.map(c => c.id === 'cell_select'
     ? choice(c.id, 'Выбор строк') + choice(opts.tasks ? 'line_task' : 'line_card', opts.tasks ? 'Задача' : 'Карточка')
     : choice(c.id, columnTitle(c))).join('');
-  const active = rows.filter(r=>!['closed','cancelled','refused'].includes(String(r.status)));
+  const active = rows.filter(r=>!finalLine(r.status,r.processId,r.processStep));
   const readyGroups = new Map<string,typeof rows>();
   for (const r of active) {
     if (r.checks?.length!==0 || !r.orderGroup || !r.processId || !r.processStep) continue;
@@ -121,7 +124,6 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   const quickPick = [...readyGroups.values()].map(group=>{
     const r=group[0];
     const label=[r.internalOrderNumber || r.clientOrderNumber || r.id.slice(0,8),
-      r.orderGroup.split('/')[1]!=='0' && 'Подзаказ №'+r.orderGroup.split('/')[1],
       'Шаг '+r.processStep,r.factArticle || r.nomenclatureArticle].filter(Boolean).join(' · ');
     const params={ids:group.map(row=>row.id).join(','),selected:'true'};
     return `<button type="button" class="pick-ready" data-testid="select-visible-ready"
@@ -132,7 +134,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   const selectedCount = active.filter(row => row.actorMarked === true).length;
   const allSelected = active.length > 0 && selectedCount === active.length;
   const mixed = new Set(active.map(r=>r.orderGroup)).size>1;
-  const title = mixed ? 'Откройте один заказ или подзаказ для выбора всех строк'
+  const title = mixed ? 'Откройте один заказ для выбора всех строк'
     : allSelected ? 'Снять выбор с активных строк' : 'Выбрать все активные строки на экране';
   const pageMark = `<input type="checkbox" class="page-mark" aria-label="${title}" title="${title}"
     ${allSelected ? 'checked' : ''} ${active.length && !mixed ? '' : 'disabled'} ${selectedCount && !allSelected ? 'data-mixed' : ''}
@@ -145,9 +147,10 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     const stripe = stripeFor(r.orderGroup, r.orderSize);
     const line = projectCanonLine(r, opts.role);
     const markedCell = line.cells.find((c) => c.id === 'cell_select');
-    const isMarked = markedCell ? markedCell.value === true : false;
+    const finished=finalLine(r.status,r.processId,r.processStep);
+    const isMarked = !finished && markedCell?.value === true;
     const tds = line.cells.map((cell) => {
-      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked, r.checks, routeProgress(r.processId,r.processStep)) + (opts.tasks ?
+      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked, r.checks, routeProgress(r.processId,r.processStep),finished,r.result==='purchase'?'Готова к закупке':undefined) + (opts.tasks ?
         `<td><button type="button" class="open-line-card task-label" data-line="${esc(line.id)}" aria-haspopup="dialog">${esc(r.taskLabel)}</button>${inlineCatalog(r,opts.role)}</td>` :
         `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button>${inlineCatalog(r,opts.role)}</td>`);
       if (opts.role === 'admin' && r.operation === 'sale' && cell.state === 'NULL_VALUE' &&

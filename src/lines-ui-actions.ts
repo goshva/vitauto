@@ -74,6 +74,7 @@ linesUiActions.post('/ui/lines/supply', async (c) => {
     const changed = await pool.query(
       `update line l set status = $2, version = version + 1, updated_at = now() where id = $1
          and not exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)
+         and l.process_id is distinct from 'virtual_buy'
          and (supplier_order_id is null or (${paymentStage}) is null or $2 not in ('paid','in_transit'))`,
       [l.id, rule.to],
     );

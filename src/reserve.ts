@@ -45,6 +45,7 @@ export async function reserveAvailable(
   client: PoolClient,
   rows: ReserveRow[],
   authorId: string | null,
+  maxPerRow?: number,
 ): Promise<ReserveResult> {
   const out: ReserveResult = { reserved: 0, reservedQty: 0, backordered: 0, backorderIds: [], skipped: [] };
 
@@ -63,7 +64,7 @@ export async function reserveAvailable(
     }
 
     const free = await availableFor(client, line.nomenclature_id);
-    const take = Math.max(0, Math.min(want, free));
+    const take = Math.max(0, Math.min(want, free, maxPerRow ?? want));
 
     if (take > 0) {
       await addMove(client, {

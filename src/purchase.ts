@@ -1,3 +1,4 @@
+import { physicalSupplier } from './supplier-draft.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -158,7 +159,7 @@ purchase.openapi(createRoute({
             (select count(*) from line l
               where l.supplier_id = cp.id and not l.deleted)::text as purchases
        from counterparty cp
-      where cp.deleted_at is null and cp.is_supplier and not cp.inactive
+      where ${physicalSupplier}
       order by cp.name`,
   );
   return c.json({

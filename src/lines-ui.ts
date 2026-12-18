@@ -11,7 +11,9 @@ import { canonTableHtml } from './views/canon-lines.ts';
 export type { FilterValues } from './views/filters.ts';
 import { actionsPanel, type ActionsContext, type MarkedLine } from './views/actions.ts';
 import { filterChips, filtersPanel, type FilterValues } from './views/filters.ts';
-import { filterCount, filtersOf, type LineFilters } from './lines-filters.ts';
+import { filterCount, filtersOf, validQueue, type LineFilters } from './lines-filters.ts';
+import { processLoad } from './process-load.ts';
+import { queueFilter } from './process-filter.ts';
 import { STATUSES } from './domain/status.ts';
 import { canonLoadRows } from './lines-query.ts';
 
@@ -67,20 +69,28 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   // Ссылки из карточек документов с готовым отбором открывают нужный заказ независимо от роли.
   const mine = supportsTasks && (filters.tasks === 'mine' || (!filters.tasks && !Object.keys(filters).length));
   filters = { ...filters, tasks:mine ? 'mine' : 'all' };
-  const limit = filters.orderKey || mine || filters.number || filters.marked==='true' ? 500 : 100;
-  const [rows, marked, counts] = await Promise.all([
-    canonLoadRows(operation, filters, limit, actorId, mine ? role : undefined),
-    selectedLinesOf(actorId), mine ? taskCounts(role) : null,
+  const queue=filters.queue ? (await processLoad()).filter(queueFilter(filters.queue).matches) : undefined;
+  const queueIds=queue?.map(l=>l.id);
+  const limit = queue ? Math.max(1,queue.length) : mine || filters.number ? 500 : 100;
+  const baseQueue=!mine && Object.keys(filters).every(k=>['queue','status','tasks'].includes(k));
+  const scoped=baseQueue ? queue?.filter(l=>!filters.status || l.status===filters.status) : undefined;
+  const queueCounts=scoped && {sale:scoped.filter(l=>l.operation==='sale').length,
+    purchase:scoped.filter(l=>l.operation==='purchase').length};
+  const [rows, saved, counts] = await Promise.all([
+    canonLoadRows(operation, filters, limit, actorId, mine ? role : undefined,queueIds),
+    selectedLinesOf(actorId,filters.orderKey), queueCounts ?? (mine && !queue ? taskCounts(role) : null),
   ]);
+  const visibleIds = new Set(rows.map(r=>String(r.id)));
+  // При частичном пересечении сохраняем предупреждение о скрытых строках.
+  const marked = queue && !saved.some(l=>visibleIds.has(l.id)) ? [] : saved;
   await Promise.all([checkSelected(marked,role),checkSelected(rows as unknown as MarkedLine[],role,true)]);
   const other = operation === 'sale' ? 'purchase' : 'sale';
   const foundElsewhere = !rows.length && (filters.clientNumber || filters.number)
-    && (await canonLoadRows(other,filters,1,actorId,mine ? role : undefined)).length > 0;
+    && (await canonLoadRows(other,filters,1,actorId,mine ? role : undefined,queueIds)).length > 0;
   const otherView = other === 'sale' ? 'sales' : 'purchases';
   const otherLink = new URLSearchParams({view:otherView});
   for (const [k,v] of Object.entries(filters)) if (v != null) otherLink.set(k,String(v));
   const markedIds = new Set(marked.map((m) => m.id));
-  const visibleIds = new Set(rows.map((r) => String((r as { id?: unknown })?.id)));
   const hiddenMarkedIds = marked.filter((m) => !visibleIds.has(m.id)).map((m) => m.id);
   const active = filterCount({ ...filters, view: operation === 'purchase' ? 'purchases' : 'sales' } as Record<string, unknown> as LineFilters);
 
@@ -130,9 +140,9 @@ const escAttr = (v: string): string =>
 /** Значения отбора из тела POST-формы (действующие операции должны их сохранять, E1/E5). */
 export function filtersOfBody(form: Record<string, unknown>): FilterValues {
   const out: Record<string, unknown> = {};
+  if (validQueue(form.queue)) out.queue=form.queue;
   if (typeof form.orderKey==='string' && /^[a-f0-9]{32}$/.test(form.orderKey)) {
     out.orderKey=form.orderKey;
-    if (typeof form.part==='string' && /^\d{1,18}$/.test(form.part)) out.part=form.part;
   }
   if (form.tasks === 'mine' || form.tasks === 'all') out.tasks = form.tasks;
   for (const k of ['status', 'number', 'name', 'article', 'clientNumber', 'customer', 'supplier',
@@ -171,7 +181,11 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
         aria-labelledby="warning-title" aria-describedby="warning-effect warning-context">
         <header><h2 id="warning-title"></h2>
           <button type="button" class="dialog-close" aria-label="Закрыть" data-choice="close">×</button></header>
-        <dl><div><dt>Было</dt><dd data-before></dd></div><div><dt>Станет</dt><dd data-after></dd></div></dl>
+        <p id="warning-item" hidden></p>
+        <table aria-labelledby="warning-title">
+          <thead><tr><th scope="col">Параметр</th><th scope="col">Было</th><th scope="col">Станет</th></tr></thead>
+          <tbody></tbody>
+        </table>
         <p id="warning-effect"></p>
         <p id="warning-context" class="hint"></p>
         <label><input type="checkbox" name="mute"> Больше не предупреждать</label>
@@ -179,10 +193,19 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
         <footer><button type="button" autofocus data-choice="cancel">Отмена</button>
           <button type="button" class="modal-primary" data-choice="apply">Подтвердить</button></footer>
       </dialog>
-      <dialog id="line-card" aria-labelledby="line-card-title"><header><h2 id="line-card-title">Карточка строки</h2>
+      <dialog id="line-card" aria-labelledby="line-card-title"><header>
+      <div><h2 id="line-card-title">Карточка строки</h2><div class="card-item"></div>
+        <button type="button" data-copy-card hidden>Скопировать ссылку</button></div>
       <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>
       <button type="button" class="dialog-close" data-card-close aria-label="Закрыть" title="Закрыть">×</button></header>
-      <ul id="card-parts" aria-label="Детали заказа" hidden></ul>
+      <dialog id="card-parts" aria-labelledby="card-parts-title">
+        <h3 id="card-parts-title">Состав заказа</h3>
+        <p role="status"></p>
+        <div class="parts-list" tabindex="0" role="region" aria-labelledby="card-parts-title">
+          <table hidden><thead><tr><th>№ п/п</th><th>Наименование</th><th>Артикул</th><th>Кол-во</th></tr></thead><tbody></tbody></table>
+          <div class="parts-end" aria-hidden="true"></div>
+        </div>
+      </dialog>
       <p role="status" class="card-message"></p><section class="card-comparison" aria-label="Сопоставление детали" hidden></section><section class="card-process" aria-label="Движение по процессу" hidden></section><div class="card-fields"></div></dialog>`,
   });
 }

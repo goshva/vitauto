@@ -10,6 +10,25 @@ function renderTransfer(panel,card,send) {
     return el;
   };
   const time=value=>new Date(value).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+  if (t.waitingForKeeper) {
+    box.classList.add('keeper-wait');
+    box.setAttribute('aria-live','polite');
+    add('strong','Ожидание кладовщика');
+    add('div',t.seen_at?'Задание просмотрено '+time(t.seen_at):'Кладовщик ещё не просмотрел задание.');
+    add('div','Ожидается перемещение '+[Number(t.quantity).toLocaleString('ru-RU'),card.item.unit].filter(Boolean).join(' ')+
+      ' · '+t.warehouse+' · '+t.source+' → '+t.destination);
+    if (Number(t.balance)<Number(t.quantity)) add('strong','Недостаточный остаток в исходной ячейке.');
+    if (card.route?.next?.nodes.includes('M9')) {
+      add('div','После перемещения передайте заказ на комплектацию.');
+      const button=add('button','🔒 Передать на комплектацию → M9');
+      button.type='button';
+      button.disabled=true;
+      button.dataset.testid='waiting-m9';
+    }
+    add('small','Карточка обновится автоматически.').dataset.transferStatus='';
+    panel.append(box);
+    return;
+  }
   add('strong','Перемещение · '+(t.done_at?'Выполнено':t.seen_at?'Просмотрено':'Новое задание кладовщику'));
   add('div',t.warehouse+' · '+t.source+' → '+t.destination);
   add('div',[t.name,t.article,t.batch].filter(Boolean).join(' · ')+' · Переместить '+Number(t.quantity));
@@ -18,25 +37,24 @@ function renderTransfer(panel,card,send) {
     if (Number(t.balance)<Number(t.quantity)) add('strong','Недостаточный остаток. Сверьте исходную ячейку.');
   }
   if (t.seen_at) add('small','Просмотрено '+time(t.seen_at)+(t.done_at?' · Выполнено '+time(t.done_at):''));
-  if (!t.done_at && t.canAct) {
-    const action=t.seen_at?'done':'seen';
-    const button=add('button',t.seen_at?'Подтвердить выполнение':'Подтвердить просмотр');
+  if (!t.done_at && t.canAct && !t.seen_at) {
+    add('small','Просмотр отметится автоматически, когда вы увидите конец состава заказа.');
+  } else if (!t.done_at && t.canAct) {
+    const button=add('button','Подтвердить выполнение');
     button.type='button';
     button.className='primary';
-    button.dataset.testid='transfer-'+action;
-    if (t.seen_at) {
-      const label=document.createElement('label');
-      const check=document.createElement('input');
-      check.type='checkbox';
-      check.onchange=()=>{button.disabled=!check.checked;};
-      label.append(check,' Товар перемещён, ячейка и количество проверены');
-      button.before(label);
-      button.disabled=true;
-    }
+    button.dataset.testid='transfer-done';
+    const label=document.createElement('label');
+    const check=document.createElement('input');
+    check.type='checkbox';
+    check.onchange=()=>{button.disabled=!check.checked;};
+    label.append(check,' Товар перемещён, ячейка и количество проверены');
+    button.before(label);
+    button.disabled=true;
     button.onclick=async()=>{
       button.disabled=true;
-      try { await send('/ui/lines/'+card.id+'/transfer',{taskId:t.id,version:card.version,action,confirmed:true}); }
-      finally {button.disabled=false;}
+      try { await send('/ui/lines/'+card.id+'/transfer',{taskId:t.id,version:card.version,action:'done',confirmed:true}); }
+      finally {button.disabled=!check.checked;}
     };
   } else if (!t.done_at) add('div',t.seen_at?'Задание принято кладовщиком. Ожидается выполнение.':'Ожидается подтверждение кладовщика.');
   panel.append(box);
@@ -55,6 +73,24 @@ function readStepFile(file) {
 function renderReceipt(panel,card,send) {
   const item=card.receiving;
   drawTimeline(panel,card.timeline,card.step);
+  if (item.process_id==='mixed_order') {
+    const info=document.createElement('strong');
+    info.textContent='Заказ клиента · '+Number(item.qty)+' · В резерве · '+Number(item.held)+' · Ожидается от поставщика · '+Number(item.quantity);
+    panel.append(info);
+    if(item.issue) {
+      const issue=document.createElement('p');
+      issue.textContent='Заблокировано из-за ошибки · '+item.issue;
+      panel.append(issue);
+      return;
+    }
+  }
+  if (item.canAct && item.supplier_order_id) {
+    const link=document.createElement('a');
+    link.href='/documents/supplier-orders/'+item.supplier_order_id;
+    link.target='_blank';
+    link.textContent='Сверить поставку с заказом поставщику';
+    panel.append(link);
+  }
   const form=document.createElement('form');
   form.className='zone-task';
   panel.append(form);
@@ -86,11 +122,370 @@ function renderReceipt(panel,card,send) {
   };
 }
 
-function renderLineProcess(panel, card, send) {
+function renderVirtualBuy(panel, card, send) {
+  const v=card.virtualBuy;
+  drawTimeline(panel,card.timeline,card.step);
+  const add=(tag,text,parent=panel)=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    parent.append(el);
+    return el;
+  };
+  const money=value=>value==null?'—':Number(value).toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
+  if (card.step===5) {
+    panel.dataset.level='safe';
+    add('strong','✓ Виртуальная закупка завершена');
+    add('p','A3 · Оплачен. Дополнительных действий не требуется.');
+    const payments=add('a','Счета и оплата');
+    payments.href='/directories?kind=billing&type=virtual&q='+encodeURIComponent(card.number||'');
+    if (v.file) add('br','');
+    if (v.file) add('a','Скачать подтверждённый чек').href='/lines/step/evidence/'+v.file;
+    return;
+  }
+  const returned=v.decision==='return';
+  const waiting=v.decision==='submit';
+  add('strong',returned?'Возвращено менеджеру':'Виртуальная закупка · Ожидает подтверждения');
+  if (v.comment) add('p',(returned?'Причина возврата — ':'Комментарий менеджера — ')+v.comment);
+  add('p',[v.article,v.name,!v.suppliers && (v.supplier || 'Поставщик не указан')].filter(Boolean).join(' · '));
+  let supplier,price;
+  if (v.suppliers) {
+    const editor=add('div','');
+    editor.className='virtual-purchase';
+    supplier=add('select','',add('label','Поставщик',editor));
+    supplier.name='virtualSupplier';
+    supplier.add(new Option('Выберите поставщика',''));
+    for (const s of v.suppliers) supplier.add(new Option(s.name+(s.virtual?' · виртуальный':''),s.id));
+    supplier.value=v.supplier_id || '';
+    price=add('input','',add('label','Цена за единицу, ₽',editor));
+    price.name='virtualPrice';
+    price.inputMode='decimal';
+    price.placeholder='0,00';
+    price.maxLength=16;
+    price.value=v.cost_price ?? '';
+  }
+  const summary=add('strong','');
+  summary.setAttribute('aria-live','polite');
+  summary.textContent=Number(v.quantity)+' × '+money(v.cost_price)+' = '+money(v.total);
+  if (v.status!=='ordered') return void add('p','Сверьте статус строки перед подтверждением.');
+  if (v.admin && returned) return void add('p','Дождитесь повторной передачи от менеджера.');
+  if (!v.admin && waiting) return void add('p','Передано администратору. Ожидайте подтверждения закупки.');
+  let file;
+  if (v.admin) {
+    file=add('input','',add('label','Прикрепить чек (необязательно) · PDF, JPEG, PNG или WebP до 5 МБ'));
+    file.type='file';
+    file.accept='application/pdf,image/jpeg,image/png,image/webp';
+  }
+  const comment=add('input','',add('label',v.admin?'Комментарий · обязателен для возврата':'Комментарий администратору'));
+  comment.maxLength=500;
+  const actions=add('div','');
+  actions.className='virtual-actions';
+  const error=add('p','');
+  error.setAttribute('role','alert');
+  const amount=()=>price ? price.value.trim().replace(',','.') : String(v.cost_price ?? '');
+  const validPrice=()=>/^\d{1,13}(\.\d{1,2})?$/.test(amount()) && Number(amount())>0;
+  const selected=()=>supplier ? v.suppliers.find(s=>s.id===supplier.value)?.name : v.supplier;
+  function update(button) {
+    const problems=[];
+    if (!v.name) problems.push('Привяжите товар.');
+    if (!(Number(v.quantity)>0)) problems.push('Проверьте количество.');
+    if (!selected()) problems.push('Выберите поставщика.');
+    if (!validPrice()) problems.push('Укажите цену больше нуля с точностью до копеек.');
+    const total=validPrice()?Math.round(Number(v.quantity)*Number(amount())*100)/100:null;
+    if (validPrice() && total===0) problems.push('Сумма закупки должна быть больше нуля.');
+    summary.textContent=Number(v.quantity)+' × '+money(validPrice()?amount():null)+' = '+money(total);
+    error.textContent=problems.join(' ');
+    button.disabled=problems.length>0;
+  }
+  const action=(decision,label)=>{
+    const button=add('button',label,actions);
+    button.type='button';
+    lineWarnings.label(button,'virtual.'+decision,label);
+    if (decision!=='return') {
+      update(button);
+      if (supplier) {
+        supplier.onchange=()=>{
+          price.value=supplier.value===v.supplier_id ? v.cost_price ?? '' : '';
+          update(button);
+        };
+        price.oninput=()=>update(button);
+      }
+    }
+    button.onclick=async()=>{
+      if (decision!=='return') {
+        update(button);
+        if (button.disabled) return;
+      }
+      const attachment=decision==='approve'?file.files[0]:null;
+      const note=comment.value.trim();
+      if (decision==='return' && !note) {
+        error.textContent='Укажите причину возврата.';
+        return comment.focus();
+      }
+      const approve=decision==='approve';
+      const effect=approve?(attachment?'Чек сохранится в карточке. ':'')+'Статус изменится на «Оплачен».'
+        : decision==='return'?'Причина возврата — '+note:'Закупка появится в задачах администратора.';
+      const review=returned?'Возвращено менеджеру':waiting?'Передано администратору':'Ожидает подтверждения';
+      const result=approve?'Подтверждено':decision==='return'?'Возвращено менеджеру':'Передано администратору';
+      const purchase=supplier && decision!=='return' ? {supplierId:supplier.value,price:amount()} : undefined;
+      const changes=purchase ? [['Поставщик',v.supplier || 'Не указан',selected()],
+        ['Цена за единицу',money(v.cost_price),money(purchase.price)]] : [];
+      if (!await lineWarnings.ask(button,label+'?',review,result,effect,card.number,{
+        field:'Согласование',item:[v.article,v.name,decision==='return'?'Изменения цены и поставщика не сохранятся.':summary.textContent].filter(Boolean).join(' · '),
+        extra:[...changes,['Статус',card.statusTitle,approve?'Оплачен':card.statusTitle],['Этап','M13',approve?'A3':'M13']]
+      })) return;
+      if (button.isConnected) await send('/ui/lines/'+card.id+'/virtual-buy',
+        {decision,version:card.version,comment:note,confirmed:true,purchase},attachment);
+    };
+  };
+  if (v.admin) {
+    action('approve','Подтвердить закупку и провести');
+    action('return','Вернуть менеджеру');
+  } else action('submit',returned?'Передать повторно':'Передать администратору');
+}
+
+function renderDispatch(panel,card,send) {
+  const {stage,document:doc,prepare,issue}=card.dispatch;
+  drawTimeline(panel,card.timeline,card.step);
+  const add=(tag,text)=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    panel.append(el);
+    return el;
+  };
+  if (doc) {
+    add('strong','Отгрузочная ведомость № '+doc.number+' · строк '+doc.affected);
+    for (const [title,suffix] of [['Открыть ведомость',''],['Печать','/print']]) {
+      const link=add('a',title);
+      link.href='/documents/shipments/'+doc.id+suffix;
+      link.target='_blank';
+      link.rel='noopener';
+    }
+  }
+  if (stage==='M12') {
+    if (!prepare) return add('p','Менеджер оформляет ведомость и передаёт её кладовщику.');
+    if (!doc || !doc.number?.trim()) return add('p','Укажите дату и сформируйте ведомость в данных этапа. В неё войдёт только эта строка.');
+    if (card.route.blocks.length) return add('p',card.route.blocks.join(' '));
+  } else {
+    if (!issue) return add('p','Ведомость у кладовщика. Списание произойдёт после подтверждения выдачи.');
+    if (!doc || doc.status!=='new') return add('p','Нет открытой ведомости. Проверьте документ с менеджером.');
+    if (doc.affected!==1) {
+      const link=add('a','Проверить и отгрузить все строки ведомости');
+      link.href='/documents/shipments?document='+doc.id;
+      return;
+    }
+  }
+  const summary=[card.item.article,card.item.name,Number(card.item.quantity)+' '+(card.item.unit || '')].filter(Boolean).join(' · ');
+  add('p',summary);
+  const button=add('button',issue?'Подтвердить отгрузку и списать товар':'Передать кладовщику → K5');
+  button.type='button';
+  button.dataset.testid=issue?'confirm-dispatch':'handoff-dispatch';
+  button.dataset.warningKey=issue?'shipment.issue':'shipment.handoff';
+  button.onclick=async()=>{
+    if (!await lineWarnings.ask(button,issue?'Подтвердить фактическую выдачу товара?':'Передать строку кладовщику?',
+      issue?card.statusTitle:stage,issue?'Отгружен':'K5',issue?'Товар будет списан со склада, резерв снят.':
+      'Строка перейдёт на K5 без списания. Выдачу подтвердит кладовщик.',card.number,
+      {field:issue?'Статус':'Этап',item:'Ведомость № '+doc.number+' · '+summary})) return;
+    if (!button.isConnected) return;
+    if (issue) await send('/shipments/'+doc.id+'/ship',{confirmed:true});
+    else await send('/lines/step',{dir:'next',confirmed:true,line:{id:card.id,version:card.version,process:card.process,step:card.step}});
+  };
+}
+
+function renderCustomerReceipt(panel,card,send) {
+  drawTimeline(panel,card.timeline,card.step);
+  const box=document.createElement('section');
+  box.className='zone-task';
+  panel.append(box);
+  const add=(tag,text,parent=box)=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    parent.append(el);
+    return el;
+  };
+  add('strong','Получение товара клиентом');
+  if (!card.customerReceipt.canConfirm || !card.route)
+    return add('p','Получение по этой строке отмечает менеджер после ответа клиента.');
+  if (card.route.blocks.length) return add('p',card.route.blocks.join(' '));
+  const item=card.item;
+  add('p','Отгрузка № '+card.customerReceipt.number+' · '+item.article+' · '+Number(item.quantity)+' '+item.unit);
+  add('p','Свяжитесь с клиентом. Если ответа нет или есть расхождения, оставьте строку на N2a.');
+  const method=add('select','',add('label','Как клиент подтвердил получение '));
+  add('option','Не указано',method).value='';
+  for (const name of ['Телефон','Электронная почта','Мессенджер','Лично','Подписанный документ'])
+    add('option',name,method);
+  const comment=add('textarea','',add('label','Комментарий (необязательно) '));
+  comment.maxLength=500;
+  comment.rows=2;
+  const label=add('label','');
+  const check=add('input','',label);
+  check.type='checkbox';
+  label.append(' Клиент подтвердил получение всего количества по строке №'+card.position);
+  const button=add('button','Подтвердить получение → M15 + K7');
+  button.type='button';
+  button.className='primary';
+  button.dataset.testid='confirm-customer-receipt';
+  button.disabled=true;
+  check.onchange=()=>{ button.disabled=!check.checked; };
+  button.onclick=async()=>{
+    if (!check.checked || button.disabled) return;
+    button.disabled=true;
+    try {
+      await send('/lines/step',{dir:'next',confirmed:true,
+        customerReceipt:{received:true,method:method.value||undefined,comment:comment.value.trim()||undefined},
+        line:{id:card.id,version:card.version,process:card.process,step:card.step}});
+    } finally { button.disabled=!check.checked; }
+  };
+}
+
+function billingUrl(order,addInvoice=false) {
+  return '/documents/supplier-orders/'+encodeURIComponent(order.id)+(addInvoice?'?addInvoice=1':'')+'#billing';
+}
+
+function renderBilling(panel,card,send) {
+  const order=card.supplierOrder;
+  const add=(tag,text)=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    panel.append(el);
+    return el;
+  };
+  function hint(before,after,addInvoice=false) {
+    const row=add('p',before);
+    const link=document.createElement('a');
+    link.href=billingUrl(order,addInvoice);
+    link.target='_blank';
+    link.rel='noopener';
+    link.textContent='Счета и оплата';
+    link.title='Открыть '+order.number+' в новой вкладке';
+    row.append('«',link,'»',after);
+  }
+  const preview=order.preview;
+  if (!preview) return hint('Откройте раздел ',' в заказе поставщику.');
+  const {bills,positions,snapshot,next}=preview;
+  const money=amount=>Number(amount).toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
+  const states={draft:'Черновик',sent:'На оплате',paid:'Оплачен'};
+  const confirmed=order.status==='confirmed';
+  add('strong',confirmed?'✓ Заказ поставщику подтверждён':order.status==='new'?'Заказ ожидает подтверждения':
+    order.status==='received'?'Заказ получен':'Заказ отменён');
+  for (const b of bills) {
+    const row=add('p','✓ ');
+    const link=document.createElement('a');
+    link.href='/invoices?number='+encodeURIComponent(b.number)+'#invoice-'+encodeURIComponent(b.id);
+    link.target='_blank';
+    link.rel='noopener';
+    link.title='Открыть счёт в новой вкладке';
+    link.textContent='Счёт № '+b.number;
+    row.append(link,' · '+[b.date,b.amount==null?'Сумма не указана':money(b.amount),states[b.status]||b.status].filter(Boolean).join(' · '));
+  }
+  if (!confirmed) return add('p',order.status==='new'?
+    'После согласования с поставщиком откройте заказ и нажмите «Подтвердить заказ».':'Проверьте состояние заказа у поставщика.');
+  if (!bills.length) return hint('Откройте ',' и заполните форму «Добавить счёт».',true);
+  if (bills.some(b=>!(Number(b.amount)>0))) return hint('Проверьте суммы входящих счетов в разделе ','.');
+  const advancing=card.billing==='M7';
+  if (advancing) {
+    if (preview.hasP1 || bills.some(b=>b.status==='draft'))
+      return hint('В заказе ещё есть строки на P1 или черновики счетов. Откройте ',' для проверки.');
+    if (!bills.every(b=>b.status==='paid'))
+      return hint('После фактической оплаты откройте ',' и нажмите «Подтвердить оплату».');
+  }
+  if (advancing ? !next : !snapshot) return hint('Обновите карточку и проверьте связанные строки в разделе ','.');
+  panel.dataset.level='safe';
+  add('p',advancing?'Оплата подтверждена. На следующий этап перейдут связанные строки заказа на M7.':
+    bills.some(b=>b.status==='draft')?'Передайте счета и строки заказа на контроль оплаты.':
+    'Счета уже переданы. Осталось перевести строки заказа на контроль оплаты.');
+  const scope=positions.map(l=>(l.operation==='purchase'?'Закупка':'Продажа')+' №'+l.position).join(', ');
+  add('small',scope);
+  const button=add('button',advancing?'Следующий шаг → '+next.title:'Передать на оплату → M7');
+  button.type='button';
+  const action=advancing?'next':'send';
+  lineWarnings.label(button,'billing.'+action,button.textContent);
+  button.onclick=async()=>{
+    const total=money(bills.reduce((sum,b)=>sum+Number(b.amount),0));
+    if (!await lineWarnings.ask(button,advancing?'Завершить контроль оплаты?':'Передать на оплату?',
+      advancing?'M7 · Контроль оплаты':'P1 · Обработка заказа',advancing?next.title:'M7 · Контроль оплаты',
+      scope+(advancing?'. Строки перейдут на следующий этап. Повторной оплаты не будет.':
+        '. Денежный перевод не выполняется. Факт оплаты подтверждается отдельно.'),
+      order.number+' · Сумма счетов '+total+'.')) return;
+    if (button.isConnected) await send('/ui/supplier-orders/'+order.id+'/billing',
+      {action,confirmed:'true',snapshot:advancing?next.snapshot:snapshot});
+  };
+}
+
+function renderMixedPurchase(panel,card,send,refreshStock) {
+  const {stock,buy}=card.route.mixed;
+  const qty=n=>[n.toLocaleString('ru-RU'),card.item.unit].filter(Boolean).join(' ');
+  const money=n=>n.toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
+  const add=(tag,text,parent=panel)=>{
+    const node=document.createElement(tag);
+    node.textContent=text;
+    parent.append(node);
+    return node;
+  };
+  add('strong',stock?'Частичный резерв и закупка':'Требуется закупка');
+  add('p',stock?'На M3 зарезервируем '+qty(stock)+'. Для оставшихся '+qty(buy)+' создадим отдельную строку на M4.':
+    'Свободного остатка нет. На M4 оформим заказ на '+qty(buy)+' без резерва.');
+  const vendors=card.vendors || [];
+  if (vendors.length) {
+    const row=add('div','');
+    row.className='virtual-purchase';
+    const select=add('select','',add('label','Поставщик и срок поставки',row));
+    for (const [i,v] of vendors.entries()) select.add(new Option(v.name+(v.offerId?' · '+money(Number(v.price))+
+      (v.days==null?'':' · '+v.days+' дн.'):' · указать цену'),String(i)));
+    const price=add('input','',add('label','Цена за единицу, ₽',row));
+    price.inputMode='decimal';
+    price.maxLength=16;
+    const summary=add('p','');
+    summary.setAttribute('aria-live','polite');
+    const action=stock?'Зарезервировать и закупить остаток':'Создать закупку → M4';
+    const button=add('button',action);
+    button.type='button';
+    button.dataset.testid='mixed-buy';
+    lineWarnings.label(button,'mixed.buy.'+(stock?'partial':'all'),action);
+    const amount=()=>price.value.trim().replace(',','.');
+    const update=()=>{
+      button.disabled=!/^\d{1,13}(\.\d{1,2})?$/.test(amount()) || !(Number(amount())>0);
+      summary.textContent=button.disabled?'Укажите закупочную цену.':qty(buy)+' × '+money(Number(amount()))+' = '+money(buy*Number(amount()));
+    };
+    select.onchange=()=>{
+      const v=vendors[select.selectedIndex];
+      price.readOnly=!!v.offerId;
+      price.value=v.price ?? '';
+      update();
+    };
+    price.oninput=update;
+    select.onchange();
+    button.onclick=async()=>{
+      const v=vendors[select.selectedIndex];
+      const mixedBuy={stock,buy,supplierId:v.id,offerId:v.offerId,days:v.days,price:amount()};
+      if (!await lineWarnings.ask(button,'Создать закупку?', 'M2',stock?'M3 и новая строка M4':'M4',
+        'Будет создан черновик заказа поставщику. Переход на P1 выполняется отдельно.',card.number,{
+          item:[card.item.article,card.item.name,summary.textContent].filter(Boolean).join(' · '),
+          extra:[['Резерв',qty(0),qty(stock)],['В закупку',qty(0),qty(buy)],
+            ['Поставщик закупки','Не выбран',v.name],['Заказ поставщику','Не создан','Черновик']]
+        })) return;
+      if (button.isConnected) await send('/lines/step',{dir:'next',confirmed:true,reserve:stock>0,mixedBuy,
+        line:{id:card.id,version:card.version,process:card.process,step:card.step}});
+    };
+  } else add('p','Нет действующих поставщиков.');
+  const supply=add('a','Проверить снабжение');
+  supply.href='/supply?filter=all#supply-'+card.id;
+  supply.target='_blank';
+  const refresh=add('button','Обновить остаток');
+  refresh.type='button';
+  refresh.onclick=refreshStock;
+}
+
+function renderLineProcess(panel, card, send, refreshStock) {
   const r = card.route;
   panel.replaceChildren();
   panel.hidden = false;
   panel.dataset.level = 'idle';
+  if (card.received) {
+    const note=document.createElement('p');
+    note.textContent=['Получение клиентом подтверждено',new Date(card.received.at).toLocaleString('ru-RU'),
+      card.received.login,card.received.method,card.received.comment].filter(Boolean).join(' · ');
+    panel.append(note);
+  }
   for (const link of card.links || []) {
     const closed = link.field==='process_clone';
     const note = document.createElement('p');
@@ -122,13 +517,29 @@ function renderLineProcess(panel, card, send) {
     if (card.receipt.file) doc.href='/lines/step/evidence/'+card.receipt.file;
     panel.append(doc);
   }
+  if (card.pairedSale) {
+    const link=document.createElement('a');
+    link.href='/line?card='+encodeURIComponent(card.pairedSale);
+    link.textContent='Открыть связанную продажу для приёмки и размещения';
+    panel.append(link);
+    drawTimeline(panel,card.timeline,card.step);
+    return;
+  }
   if (card.transfer) {
     renderTransfer(panel,card,send);
     if (!card.transfer.done_at) {
-      if (card.timeline) drawTimeline(panel,card.timeline,card.step);
+      if (r?.waitingLine) {
+        const link=document.createElement('a');
+        link.href='/line?card='+encodeURIComponent(r.waitingLine);
+        link.textContent='Открыть закупочную часть заказа';
+        panel.append(link);
+      }
+      if (card.timeline) drawTimeline(panel,card.timeline,card.step,r?.next?.n);
       return;
     }
   }
+  if (card.customerReceipt) return renderCustomerReceipt(panel,card,send);
+  if (card.virtualBuy) return renderVirtualBuy(panel,card,send);
   if (card.receiving) return renderReceipt(panel,card,send);
   if (card.task) {
     const link = document.createElement('a');
@@ -139,19 +550,18 @@ function renderLineProcess(panel, card, send) {
   }
   if (card.supplierOrder) {
     const link = document.createElement('a');
-    link.href = '/documents/supplier-orders/'+card.supplierOrder.id+(card.billing?'#billing':'');
+    const order=card.supplierOrder;
+    link.href = card.billing ? billingUrl(order,order.status==='confirmed' && order.preview?.bills.length===0)
+      : '/documents/supplier-orders/'+order.id;
     link.textContent = (card.billing ? 'Счета и оплата · ' : 'Заказ поставщику · ')+(card.supplierOrder.number || 'Открыть');
     panel.append(link);
   }
+  if (card.dispatch && (card.dispatch.stage==='M12' || card.dispatch.document?.status!=='shipped'))
+    return renderDispatch(panel,card,send);
   if (!r || card.intake || (card.billing && card.supplierOrder)) {
     if (card.timeline) drawTimeline(panel,card.timeline,card.step);
     else panel.textContent = card.statusTitle + ' · Процесс не назначен';
-    if (card.billing && card.supplierOrder) {
-      const note = document.createElement('p');
-      note.textContent = card.billing==='P1' ? 'В заказе поставщику подтвердите заказ, добавьте счёт и передайте его на оплату.'
-        : 'Откройте заказ поставщику, чтобы проверить оплату и перейти на следующий шаг.';
-      panel.append(note);
-    }
+    if (card.billing && card.supplierOrder) renderBilling(panel,card,send);
     if (card.catalog) renderLineCatalog(panel,card,send);
     if (card.intake) {
       const button = document.createElement('button');
@@ -205,19 +615,34 @@ function renderLineProcess(panel, card, send) {
       if (choice) lineWarnings.label(button,'assign.'+choice.id,'Назначить процесс');
     };
     button.onclick = async () => {
-      if (await lineWarnings.ask(button,'Назначить процесс?', 'Без процесса',select.selectedOptions[0].text+' · '+label(r.choices.find(x=>x.id===select.value).first),effect,context))
+      if (await lineWarnings.ask(button,'Назначить процесс?', 'Без процесса',select.selectedOptions[0].text,effect,context,
+        {field:'Процесс',extra:[['Этап','Не назначен',label(r.choices.find(x=>x.id===select.value).first)]]}))
         await send('/lines/'+card.id+'/process',{processId:select.value,version:card.version,confirmed:true});
     };
     return;
   }
-  drawTimeline(panel,card.timeline,card.step);
+  drawTimeline(panel,card.timeline,card.step,r.next?.n);
   add('small',r.current.note + ' Статус строки — «'+card.statusTitle+'».');
   if (!r.next) {
+    if (card.documentControl) {
+      add('p','Проверьте подписанный оригинал для каждой строки ведомости и отметьте подпись в данных этапа.');
+      const link=add('a','Открыть ведомость для закрытия');
+      link.href='/documents/shipments?document='+card.documentControl;
+      return;
+    }
     add('p','Последний узел маршрута. Следующего шага нет.');
     return;
   }
 
   if (card.catalog) renderLineCatalog(panel,card,send);
+  if (r.mixed && !r.mixed.existing && !r.blocks.length) return renderMixedPurchase(panel,card,send,refreshStock);
+  if (r.waitingLine) {
+    const link=add('a','Открыть закупочную часть заказа');
+    link.href='/line?card='+encodeURIComponent(r.waitingLine);
+    const refresh=add('button','Обновить состояние');
+    refresh.type='button';
+    refresh.onclick=refreshStock;
+  }
   if (card.purchase) {
     const p = card.purchase;
     if (p.error) { add('p',p.error); return; }
@@ -240,8 +665,20 @@ function renderLineProcess(panel, card, send) {
       refresh();
       button.onclick = async () => {
         const supplierId = select.value;
-        if (!supplierId || !await lineWarnings.ask(button,'Создать закупку?',part,select.selectedOptions[0].text,
-          'Будет создан заказ поставщику только для этой строки. Переход на P1 выполняется отдельно.',context)) return;
+        if (!supplierId) return;
+        const quantity = [Number(p.quantity).toLocaleString('ru-RU'),card.item.unit].filter(Boolean).join(' ');
+        const money = value => Number(value).toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
+        const price = p.costPrice == null ? 'Не указана' : money(p.costPrice);
+        const total = p.costSum == null ? 'Не рассчитана' : money(p.costSum);
+        const stage = card.nodes.join(' + ');
+        if (!await lineWarnings.ask(button,'Создать закупку?',p.supplierName || 'Не назначен',select.selectedOptions[0].text,
+          'Заказ будет создан только для этой строки. Цена берётся из строки. Переход на P1 выполняется отдельно.',
+          card.number || 'Строка заказа',{
+            field:'Поставщик',item:[p.article,p.name].filter(Boolean).join(' · '),action:'Создать закупку',
+            extra:[['Заказ поставщику','Не создан','Будет создан'],['Количество',quantity,quantity],
+              ['Цена за единицу',price,price],['Сумма закупки',total,total],
+              ['Статус',card.statusTitle,card.statusTitle],['Этап',stage,stage]]
+          })) return;
         button.disabled = true;
         try { await send('/supplier-orders',{lineId:card.id,supplierId,cardVersion:card.version,confirmed:true}); }
         finally { refresh(); }
@@ -255,8 +692,18 @@ function renderLineProcess(panel, card, send) {
     if (!card.supplierOrder) add('strong','Заказ поставщику · '+p.number);
   }
   const level = {blocked:'Требуется связанная операция',warning:'Требуется подтверждение',safe:'Без изменения статуса и остатков'};
-  add('strong',level[r.level]);
+  add('strong',r.shortage?'Недостаточно свободного остатка':level[r.level]);
   for (const text of [...r.blocks,...r.warnings]) add('p',text);
+  if (r.shortage) {
+    const link=add('a','Проверить снабжение');
+    link.href='/supply?filter=all#supply-'+card.id;
+    link.target='_blank';
+    link.rel='noopener';
+    add('br','');
+    const retry=add('button','Обновить остаток');
+    retry.type='button';
+    retry.onclick=refreshStock;
+  }
   for (const doc of r.docs) add('small',doc.title + (doc.linked ? ' · документ найден' : ' · требуется подтверждение'));
   if (r.blocks.length && card.process==='happy' && (r.current.nodes.includes('M12') || r.current.nodes.includes('N2a'))) {
     if (r.current.nodes.includes('M12') && !r.docs.some(d=>d.linked))
@@ -275,17 +722,24 @@ function renderLineProcess(panel, card, send) {
     upload.setAttribute('aria-label',photo ? 'Фото комплектации (необязательно)' : 'Подтверждающий документ до 5 МБ');
     add('small',photo ? 'Фото необязательно · JPEG, PNG или WebP до 5 МБ' : 'Приложите документ до 5 МБ.');
   }
-  const action = photo ? 'Подтвердить комплектацию' : r.current.nodes.includes('M9') ? 'Сформировать задание → K3'
+  const readiness = r.current.nodes.includes('M11') && r.next.nodes.includes('M12');
+  const action = readiness ? 'Готовность подтверждена → Оформить отгрузочную ведомость'
+    : r.next.nodes.includes('M9') ? 'Передать на комплектацию → M9'
+    : photo ? 'Подтвердить комплектацию' : r.current.nodes.includes('M9') ? 'Сформировать задание → K3'
+    : r.mixed?.existing ? 'Перейти на M4 с существующим заказом'
     : r.current.nodes.includes('M2') && r.next.nodes.includes('M4') ? 'Завершить подбор → M4'
     : card.purchase ? 'Перейти на P1' : r.reserve ? 'Зарезервировать и перейти на M3' : 'Перейти на следующий шаг';
   const button = add('button',action);
+  button.type = 'button';
+  if (readiness) button.dataset.testid = 'confirm-readiness';
   if (upload && !photo) {
     button.disabled = true;
     upload.onchange = () => { button.disabled = !upload.files.length; };
   }
-  if (r.warnings.length) lineWarnings.label(button,'step.'+card.process+'.'+card.step+(r.reserve?'.reserve':''),action);
+  const confirmation = readiness ? 'Строка перейдёт на M12. Ведомость оформляется отдельно. Списания товара не будет.' : r.warnings.join(' ');
+  if (confirmation) lineWarnings.label(button,'step.'+card.process+'.'+card.step+(r.reserve?'.reserve':''),action);
   button.onclick = async () => {
-    if (r.warnings.length && !await lineWarnings.ask(button,action+'?',label(r.current),label(r.next),r.warnings.join(' '),context)) return;
+    if (confirmation && !await lineWarnings.ask(button,readiness?'Подтвердить готовность к отгрузке?':action+'?',label(r.current),label(r.next),confirmation,context)) return;
     await send('/lines/step',{dir:'next',confirmed:true,reserve:r.reserve,
       line:{id:card.id,version:card.version,process:card.process,step:card.step}},upload?.files[0]);
   };
@@ -305,14 +759,13 @@ document.addEventListener('htmx:confirm',async event => {
   const params = JSON.parse(button.getAttribute('hx-vals'));
   if (!await lineWarnings.ask(button,button.dataset.prompt || 'Перевести выбранные строки?',button.dataset.from,button.dataset.to,
     'Шаг и статус будут сверены с документами. Если одна строка не пройдёт проверку, вся группа останется на месте.',
-    'Выбрано строк — '+params.ids.split(',').length+'.'+
-    (Number(params.orderScope?.split('/')[2])>params.ids.split(',').length?' Они перейдут в отдельный подзаказ.':''))) return;
+    'Выбрано строк — '+params.ids.split(',').length+'.')) return;
   if (!button.isConnected) return;
   button.setAttribute('hx-vals',JSON.stringify({...params,confirmed:true}));
   event.detail.issueRequest(true);
 });
 
-function drawTimeline(host, timeline, current) {
+function drawTimeline(host, timeline, current, next) {
   const {title,steps} = timeline;
   const stepTitle = step => [...new Set(step.title.split(' / '))].join(' / ');
   const total = steps.length;
@@ -335,9 +788,9 @@ function drawTimeline(host, timeline, current) {
     const n = step.n;
     const labels = [];
     if (n === 1) labels.push('Старт');
-    if (at && n === at-1) labels.push('Предыдущий');
+    if (at && n === (timeline.previous ?? at-1)) labels.push('Предыдущий');
     if (at && n === at) labels.push('Сейчас');
-    if (n === (at ?? 1)+1) labels.push('Далее');
+    if (n === (next ?? (at ?? 1)+1)) labels.push('Далее');
     if (n === total) labels.push('Финиш');
     if (!labels.length) continue;
     const item = node(list,'li');

@@ -136,6 +136,7 @@ describe('сиды процессов', () => {
     await resetTo('return');
     const shipped = await linesOf();
     expect(shipped.length).toBe(1);
+    expect((await pool.query('select sum(on_hand)::int as qty from stock_balance')).rows[0].qty).toBe(0);
 
     await resetTo('happy');
     const happyLines = await linesOf();

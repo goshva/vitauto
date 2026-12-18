@@ -60,6 +60,31 @@ test('Безопасный шаг не сбрасывает выбор, уста
   expect((await step(b)).status).toBe(409);
 });
 
+test('Менеджер на M2 видит нехватку и после поступления резервирует ровно 2 единицы на M3',async()=>{
+  await pool.query("update line set process_id='stock',process_step=3,quantity=2,cell_id=null,batch_id=null where id=$1",[id]);
+  const {rows:[l]}=await pool.query('select nomenclature_id from line where id=$1',[id]);
+  const receive=()=>pool.query(`insert into stock_move(nomenclature_id,warehouse_id,cell_id,kind,quantity,line_id)
+    values($1,'44444444-4444-4444-4444-444444444401','88888888-8888-8888-8888-888888888802','receipt',1,$2)`,[l.nomenclature_id,id]);
+  const empty=await card('manager');
+  expect(empty.route.shortage).toBe(true);
+  expect(empty.route.current.note).toContain('Свободно на складе · 0');
+  expect(empty.route.warnings).toHaveLength(0);
+  await receive();
+  const partial=await card('manager');
+  expect(partial.route.blocks.join(' ')).toContain('Не хватает 1 ед.');
+  expect((await step(partial,{reserve:true},'manager')).status).toBe(409);
+  await receive();
+  const ready=await card('manager');
+  expect(ready.route.shortage).toBe(false);
+  expect(ready.route.blocks).toHaveLength(0);
+  expect((await step(ready,{reserve:true},'manager')).status).toBe(200);
+  expect((await step(ready,{reserve:true},'manager')).status).toBe(409);
+  expect((await card('manager')).step).toBe(4);
+  const {rows:[balance]}=await pool.query('select sum(on_hand) qty,sum(reserved) held from stock_balance where nomenclature_id=$1',[l.nomenclature_id]);
+  expect(Number(balance.qty)).toBe(2);
+  expect(Number(balance.held)).toBe(2);
+});
+
 test('M3 требует явного резерва, при нехватке товара шаг не меняется и повтор не списывает дважды',async()=>{
   const part='77777777-7777-7777-7777-777777777701';
   await pool.query("update line set process_id='stock',process_step=3,nomenclature_id=$2,quantity=10000 where id=$1",[id,part]);

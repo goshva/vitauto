@@ -23,7 +23,7 @@ const call = async (method: string, path: string, init: { role?: string; body?: 
     method,
     headers: { accept: 'application/json', 'content-type': 'application/json' },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-  });
+  },path.endsWith('/ship')?'storekeeper':'admin');
   const text = await r.text();
   let body: Record<string, unknown> = {};
   try { body = JSON.parse(text) as Record<string, unknown>; } catch { body = {}; }

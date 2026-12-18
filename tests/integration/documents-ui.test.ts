@@ -11,8 +11,8 @@ import { pool } from '../../src/db.ts';
 
 const RETURN_LINE = 'b0000000-0000-0000-0000-000000000008';
 
-const html = async (url: string, init?: RequestInit) => {
-  const r = await request(url, { ...init, headers: { accept: 'text/html', ...(init?.headers ?? {}) } });
+const html = async (url: string, init?: RequestInit,role='admin') => {
+  const r = await request(url, { ...init, headers: { accept: 'text/html', ...(init?.headers ?? {}) } },role);
   return { status: r.status, body: await r.text() };
 };
 
@@ -140,15 +140,16 @@ describe('документ на экране и его действия', () => 
     expect(created.status).toBe(201);
     const id = String(((await created.json()) as { id: string }).id);
 
-    const list = await html('/documents/shipments');
+    const list = await html('/documents/shipments',{},'storekeeper');
     expect(list.body).toContain('Создана');
+    expect((await html('/documents/shipments',{},'manager')).body).not.toContain('doc-action-'+id+'-shipped');
     expect(list.body).toContain(`data-testid="doc-action-${id}-shipped"`);
 
     expect(list.body).toContain('class="doc-eye" href="/documents/shipments/'+id+'"');
     const preview = await html('/documents/shipments/'+id);
     expect(preview.status).toBe(200);
     expect(preview.body).toContain('Артикул');
-    const done = await html(`/ui/documents/shipments/${id}/shipped`, { method: 'POST' });
+    const done = await html(`/ui/documents/shipments/${id}/shipped`, { method: 'POST' },'storekeeper');
     expect(done.body).toContain('data-testid="doc-'+id+'" data-status="shipped"');
   });
 });

@@ -6,6 +6,7 @@
 // что показывает панель — без второй копии правила перехода состояний.
 import { incomingRequest } from './line-tasks.ts';
 import { pool } from './db.ts';
+import { finalSql } from './domain/final-line.ts';
 
 // Служебный актор для пути без сессии (демо X-Role): пустые сеансы не смешиваются с вошедшими.
 const PROTO_ACTOR = '00000000-0000-0000-0000-000000000001';
@@ -27,20 +28,25 @@ export async function toggleSelection(actorId: string, lineId: string): Promise<
 }
 
 /** Полный состав выбора действующего лица (панель действий, счётчик, проверка состава операции). */
-export async function selectedLinesOf(actorId: string): Promise<MarkedLine[]> {
+export async function selectedLinesOf(actorId: string,orderKey?:string): Promise<MarkedLine[]> {
   const params:unknown[] = [actorId];
   const r = await pool.query<MarkedLine>(
-    `select l.id, l.status, l.version, o.order_key as "orderKey",o.part_no as part,
+    `select l.id, l.status, l.version, o.order_key as "orderKey",
        concat_ws(' · ',coalesce(f.fact_article,n.article),coalesce(f.fact_name,n.name)) as label,
-       exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null) as pending,
-       o."activeCount", ${incomingRequest(params)} as intake, l.process_id as "processId", l.process_step as "processStep"
+       t.id is not null as pending, o."activeCount",o.position,
+       case when l.shipment_doc_id is not null then
+         (select count(*)::int from line member where member.shipment_doc_id=l.shipment_doc_id and not member.deleted)
+       end as "shipmentSize",
+       case when t.seen_at is null then t.id end as "unseenTask",
+       ${incomingRequest(params)} as intake, l.process_id as "processId", l.process_step as "processStep"
        from line_selection s
        join line l on l.id = s.line_id and not l.deleted
        left join line_fact f on f.id=l.id
        left join nomenclature n on n.id=l.nomenclature_id
-       join (select id,order_key,part_no,(count(*) filter(where active) over(partition by order_key,part_no))::int as "activeCount"
-         from line_order_scope) o on o.id=l.id
-      where s.actor_id = $1 order by l.order_date,l.id`,
+       left join zone_task t on t.line_id=l.id and t.done_at is null
+       join (select os.id,os.order_key,row_number() over(order by base.order_date,base.id) as position,(count(*) filter(where not ${finalSql('base')}) over(partition by order_key))::int as "activeCount"
+         from line_order_scope os join line base on base.id=os.id where not base.deleted) o on o.id=l.id
+      where s.actor_id = $1 and not ${finalSql()} ${orderKey ? 'and o.order_key=$'+params.push(orderKey) : ''} order by l.order_date,l.id`,
     params,
   );
   return r.rows;

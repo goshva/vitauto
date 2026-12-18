@@ -2,6 +2,8 @@ import {beforeEach,expect,test} from 'bun:test';
 import {request,USERS} from '../helpers/request.ts';
 import {resetTo,seedRefs} from '../../db/seed.ts';
 import {pool} from '../../src/db.ts';
+import {processLoad} from '../../src/process-load.ts';
+import {queueFilter} from '../../src/process-filter.ts';
 
 const id='b0000000-0000-0000-0000-000000000001';
 const root='/ui/lines/'+id;
@@ -62,6 +64,18 @@ test('Чужой резерв после просмотра блокирует �
   expect(await balances()).toEqual([{code:'A-01',qty:6,held:6}]);
 });
 
+test('При неполном адресном резерве сохраняется проверка общего свободного остатка',async()=>{
+  expect((await advance('manager')).status).toBe(200);
+  const c=await card();
+  expect((await act(c,'seen')).status).toBe(200);
+  await pool.query(`insert into stock_move(nomenclature_id,kind,quantity)
+    select nomenclature_id,'reserve',1 from line where id=$1`,[id]);
+  const r=await act(c,'done');
+  expect(r.status).toBe(409);
+  expect(await r.text()).toContain('свободного остатка по артикулу');
+  expect(await balances()).toEqual([{code:'A-01',qty:6,held:5}]);
+});
+
 test('M3 переносит безадресный резерв в партию и не выдаёт повторного задания на M9',async()=>{
   await pool.query("delete from stock_move where kind='reserve'");
   await pool.query("update line set process_id='stock',process_step=3,status='new',cell_id=null,warehouse_id=null where id=$1",[id]);
@@ -69,10 +83,33 @@ test('M3 переносит безадресный резерв в партию 
   expect((await post('/lines/step',{dir:'next',confirmed:true,reserve:true,line:{id,version,process,step}},'admin')).status).toBe(200);
   const c=await card();
   expect(c.transfer.source).toContain('A-01');
+  const managerCard=async()=>await (await request(root+'/card',{},'manager')).json() as any;
+  const progress=async()=>await (await request(root+'/transfer',{},'manager')).json() as any;
+  const waiting=await managerCard();
+  expect(waiting.transfer.waitingForKeeper).toBe(true);
+  expect(c.transfer.waitingForKeeper).toBeUndefined();
+  expect(waiting.route.next.nodes).toContain('M9');
+  expect((await progress()).seen_at).toBeNull();
+  const pending=(await processLoad()).find(l=>l.id===id)!;
+  expect(queueFilter('stock.4.waiting.manager').matches(pending)).toBe(true);
+  expect(queueFilter('stock.4.ready.manager').matches(pending)).toBe(false);
+  expect(queueFilter('stock.4.ready.storekeeper').matches(pending)).toBe(true);
+  expect(queueFilter('stock.4.ready.admin').matches(pending)).toBe(true);
+  const dashboard=await (await request('/manager',{headers:{accept:'text/html'}},'manager')).text();
+  expect(dashboard).toContain('Ожидание кладовщика');
+  expect(dashboard).toContain('stock.4.waiting.manager');
   expect((await act(c,'seen')).status).toBe(200);
+  expect((await progress()).seen_at).toBeTruthy();
+  expect((await advance('manager')).status).toBe(409);
   expect((await act(c,'done')).status).toBe(200);
+  expect((await progress()).done_at).toBeTruthy();
+  expect((await managerCard()).transfer.waitingForKeeper).toBeUndefined();
+  const ready=(await processLoad()).find(l=>l.id===id)!;
+  expect(queueFilter('stock.4.waiting.manager').matches(ready)).toBe(false);
+  expect(queueFilter('stock.4.ready.manager').matches(ready)).toBe(true);
   expect(await balances()).toEqual([{code:'A-01',qty:3,held:0},{code:'K-01',qty:3,held:3}]);
-  expect((await advance('admin')).status).toBe(200);
+  expect((await advance('manager')).status).toBe(200);
+  expect((await managerCard()).nodes).toContain('M9');
   expect((await card()).transfer.done_at).toBeTruthy();
   expect((await pool.query('select * from zone_task where line_id=$1',[id])).rowCount).toBe(1);
 });

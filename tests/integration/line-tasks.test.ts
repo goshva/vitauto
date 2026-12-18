@@ -14,6 +14,25 @@ const place=(process:string|null,n:number|null,status:string)=>pool.query(
   'update line set process_id=$1,process_step=$2,status=$3 where id=$4',[process,n,status,id]);
 beforeEach(async()=>{ await seedRefs(); await resetTo('happy'); });
 
+test('Со склада — менеджер подтверждает готовность M11 в карточке и переходит на M12',async()=>{
+  await place('stock',7,'ready_to_ship');
+  const card=await (await request('/ui/lines/'+id+'/card',{},'manager')).json() as any;
+  expect(card.route.current.nodes).toEqual(['M11']);
+  expect(card.route.next.nodes).toEqual(['M12']);
+  expect(card.route.blocks).toEqual([]);
+  const move=(role:string,confirmed:boolean)=>request('/lines/step',{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({dir:'next',confirmed,line:{id,version:card.version,process:'stock',step:7}}),
+  },role);
+  expect((await move('storekeeper',true)).status).toBe(403);
+  expect((await move('manager',false)).status).toBe(409);
+  const result=await move('manager',true);
+  expect(await result.json()).toMatchObject({step:8,status:'ready_to_ship',processed:1});
+  expect((await move('manager',true)).status).toBe(409);
+  expect(await html('manager')).toContain('M12 · Отгрузочная ведомость');
+  expect((await pool.query('select shipment_doc_id from line where id=$1',[id])).rows[0].shipment_doc_id).toBeNull();
+});
+
 test('Задачи зависят от узла и роли сессии, а не только от статуса',async()=>{
   await place('happy',8,'acceptance');
   expect(await html('storekeeper')).toContain('K1 · Приёмка');
@@ -23,7 +42,19 @@ test('Задачи зависят от узла и роли сессии, а н�
   expect(visible(await html('storekeeper'))).toBe(false);
   expect(visible(await html('manager'))).toBe(true);
   await place('virtual_buy',5,'paid');
-  expect(await html('admin')).toContain('A3 · Подтверждение');
+  expect(visible(await html('admin'))).toBe(false);
+  const all=await html('admin','/lines?tasks=all');
+  expect(visible(all)).toBe(true);
+  expect(all).toContain('class="row-mark row-final"');
+  expect(all).not.toContain('/ui/lines/'+id+'/toggle');
+  const mark=()=>request('/ui/lines/'+id+'/toggle',{method:'POST',body:new URLSearchParams({selected:'true',tasks:'all'})});
+  expect((await mark()).status).toBe(409);
+  const payments='/directories?kind=billing&type=virtual';
+  expect(await html('manager',payments)).toContain('href="/line?card='+id+'"');
+  expect((await request(payments,{},'mechanic')).status).toBe(403);
+  await place('happy',6,'paid');
+  expect((await mark()).status).toBe(200);
+  expect(await html('manager','/lines?tasks=all')).toContain('/ui/lines/'+id+'/toggle');
   expect(visible(await html('storekeeper'))).toBe(false);
 });
 

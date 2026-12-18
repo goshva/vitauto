@@ -28,10 +28,10 @@ async function openFor(role: string, url: string): Promise<number> {
 await seedRefs();
 
 const expected: Record<string,string[]> = {
-  admin: ['dashboard','lines','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
-  manager: ['lines','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
-  storekeeper: ['lines','documents','stock','unidentified','processes'],
-  mechanic: ['lines','documents','directories','processes'],
+  admin: ['dashboard','lines','tasks','client-import','supply','documents','directories','stock','unidentified','invoices','processes','audit'],
+  manager: ['lines','tasks','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
+  storekeeper: ['lines','tasks','documents','stock','unidentified','processes'],
+  mechanic: ['lines','tasks','documents','directories','processes'],
   municipality: ['lines','client-import'],
 };
 const docs: Record<string,string[]> = {
@@ -71,8 +71,18 @@ for (const role of ROLES) {
 
 
 describe('вкладки: заявлено в разметке', () => {
-  test('в панели 10 разделов', () => {
-    expect(NAV).toHaveLength(10);
+  test('в панели 12 разделов, задачи сразу после строк', () => {
+    expect(NAV).toHaveLength(12);
+    expect(NAV[NAV.findIndex(n=>n.key==='lines')+1]?.title).toBe('Задачи');
+  });
+
+  test('Переключение ролей в задачах доступно администратору', async()=>{
+    for (const role of ['manager','storekeeper','mechanic']) {
+      expect(await openFor('admin','/tasks?role='+role)).toBe(200);
+      expect(await openFor(role,'/tasks?role='+role)).toBe(200);
+      expect(await openFor(role,'/tasks?role='+(role==='manager'?'mechanic':'manager'))).toBe(403);
+    }
+    for (const role of ['storekeeper','mechanic']) expect(await openFor(role,'/manager')).toBe(403);
   });
 
   test('у каждого раздела есть адрес, подпись и идентификатор для проверки', () => {

@@ -1,3 +1,4 @@
+import { physicalSupplier } from './supplier-draft.ts';
 import { actorOfId } from './selection.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
@@ -53,7 +54,7 @@ export async function purchaseForm(actorId: string): Promise<string> {
     `select cp.id, cp.name,
             (select count(*) from line l where l.supplier_id = cp.id and not l.deleted)::text as purchases
        from counterparty cp
-      where cp.deleted_at is null and cp.is_supplier and not cp.inactive
+      where ${physicalSupplier}
       order by cp.name`,
   );
 

@@ -5,6 +5,7 @@ export interface Delivery {
   remaining: number; transit: boolean; receipt: string | null;
 }
 export interface Demand {
+  mixedBranch?: boolean;
   id: string; number: string; customer: string; name: string; article: string; status: string;
   part: string | null; quantity: number; reserved: number; free: number; selected: boolean;
   supplier: string | null; deliveries: Delivery[]; missing: number; buy: number; uncertain: boolean;
@@ -16,6 +17,7 @@ export async function supplyData(actor: string, lineId?: string) {
     pool.query<Demand>(`select l.id, coalesce(f.client_order_number,co.number,l.internal_order_number,'—') as number,
       cp.name as customer, coalesce(n.name,f.fact_name,'Без названия') as name, coalesce(n.article,f.fact_article) as article,
       l.status,l.nomenclature_id as part,l.quantity::float8 as quantity,l.supplier_id as supplier,
+      (l.process_id='mixed_order' and l.process_step in (3,4)) as "mixedBranch",
       exists(select 1 from line_selection where actor_id=$1 and line_id=l.id) as selected,
       (select coalesce(sum(case kind when 'reserve' then quantity when 'unreserve' then -quantity end),0)::float8
        from stock_move where line_id=l.id) as reserved,

@@ -1,3 +1,4 @@
+import { physicalSupplier } from './supplier-draft.ts';
 import { Hono, type Context } from 'hono';
 import { pool } from './db.ts';
 import { layout, esc } from './views/html.ts';
@@ -60,7 +61,7 @@ supplyUi.get('/ui/supply/:id/:detail', async c => {
       <button type="button" class="supply-action" data-action="buy" data-id="${r.id}" data-supplier="${o.supplierId}" data-offer="${o.id}" data-days="${o.deliveryDays??''}">Создать закупку</button>
     </details>`:''}`);
   if (canOrder && !offers.length) {
-    const suppliers = await pool.query('select id,name from counterparty where is_supplier and not inactive and deleted_at is null order by name');
+    const suppliers = await pool.query(`select id,name from counterparty cp where ${physicalSupplier} order by name`);
     return c.html(`<details><summary>Новая закупка</summary><p>${esc(r.name)} · ${r.buy}</p>
       <label>Поставщик <select class="supply-vendor"><option value="">Выберите</option>${suppliers.rows.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
       <button type="button" class="supply-action" data-action="buy" data-id="${r.id}">Создать закупку</button></details>`);

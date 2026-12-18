@@ -9,6 +9,7 @@ type Head = {
   organization:string; due:string; total:string|null; created:string;
 };
 type Item = {
+  id:string; version:number; price_source:string|null; estimated:boolean;
   article:string; name:string; unit:string; quantity:string|null; cost_price:string|null;
   amount:string|null; days:number|null; receipt:string|null; received:string|null;
 };
@@ -28,12 +29,35 @@ export async function supplierDetail(id:string) {
   if (!head) return null;
   const [items,customers,bills,events,stages] = await Promise.all([
     // Если закупка выделена отдельной дочерней строкой, её родителя второй раз не считаем.
-    pool.query<Item>(`select coalesce(n.name,f.fact_name) name,coalesce(n.article,f.fact_article) article,
-        coalesce(u.name,f.fact_unit) unit,l.quantity,l.cost_price,round(l.quantity*l.cost_price,2) amount,
+    pool.query<Item>(`select l.id,l.version,coalesce(n.name,f.fact_name) name,coalesce(n.article,f.fact_article) article,
+        coalesce(u.name,f.fact_unit) unit,l.quantity,prices.price cost_price,round(l.quantity*prices.price,2) amount,
+        l.cost_price is null estimated,
+        case when l.cost_price is not null then null
+          when offer.price>0 then 'Выбранное предложение'
+          when candidate.price>0 then 'Предложение поставщика'
+          when prior.price>0 then 'По заказу '||prior.number||' от '||prior.date end price_source,
         offer.delivery_days days,rc.number receipt,case when rc.posted then to_char(rc.date,'DD.MM.YYYY') end received
       from line l left join nomenclature n on n.id=l.nomenclature_id left join unit u on u.id=n.unit_id
+      join supplier_order so on so.id=l.supplier_order_id
       left join line_fact f on f.id=l.id left join supplier_offer offer on offer.id=l.supplier_offer_id
-        and offer.supplier_id=l.supplier_id and offer.deleted_at is null
+        and offer.supplier_id=so.counterparty_id and offer.nomenclature_id=l.nomenclature_id and offer.deleted_at is null
+      left join lateral (
+        select min(o.price) price from supplier_offer o
+        where o.nomenclature_id=l.nomenclature_id and o.supplier_id=so.counterparty_id
+          and o.deleted_at is null and o.price>0 having min(o.price)=max(o.price)
+      ) candidate on l.cost_price is null
+      left join lateral (
+        select b.cost_price price,s.number,to_char(s.date,'DD.MM.YYYY') date
+        from line b join supplier_order s on s.id=b.supplier_order_id
+        where s.counterparty_id=so.counterparty_id and s.id<>so.id and s.date<=so.date
+          and s.deleted_at is null and s.status in ('received','confirmed')
+          and b.nomenclature_id=l.nomenclature_id and b.cost_price>0 and not b.deleted
+          and (b.supplier_id is null or b.supplier_id=so.counterparty_id)
+          and b.status not in ('cancelled','refused')
+        order by s.date desc,s.created_at desc,s.number desc,b.operation='purchase' desc,b.id limit 1
+      ) prior on l.cost_price is null and candidate.price is null
+      cross join lateral (select coalesce(l.cost_price,case when offer.price>0 then offer.price end,
+        candidate.price,prior.price) price) prices
       left join receipt rc on rc.id=l.receipt_id and rc.deleted_at is null
       where l.supplier_order_id=$1 and not l.deleted and not exists
         (select 1 from line child where child.parent_line_id=l.id and child.supplier_order_id=$1
@@ -59,6 +83,13 @@ export async function supplierDetail(id:string) {
   const p1 = stages.rows.filter(l=>l.stage==='P1');
   const m7 = stages.rows.filter(l=>l.stage==='M7');
   const destinations = [...new Set(m7.map(l=>stepAt(l.process_id,l.process_step+1)?.nodes.join(' + ')))];
+  // Подсказки цен применимы только для первого входящего счёта.
+  if (head.status!=='confirmed' || !(p1.length || m7.length) || bills.rows.some(b=>b.kind==='incoming')) {
+    for (const item of items.rows) if (item.estimated) {
+      item.cost_price=item.amount=item.price_source=null;
+      item.estimated=false;
+    }
+  }
   return {head,p1:p1.length,m7:m7.length,destinations,items:items.rows,customers:customers.rows,bills:bills.rows,events:events.rows};
 }
 

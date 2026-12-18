@@ -16,6 +16,7 @@
     reset:'M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6',
     back:'M20 12H4m7-7-7 7 7 7',
     next:'M4 12h16m-7-7 7 7-7 7',
+    share:'M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z M7.68 10.66 16.32 6.34 M7.68 13.34 16.32 17.66',
     play:'M7 4v16l13-8z',
     filter:'M3 4h18l-7 9v6l-4 2v-8z',
     columns:'M3 4h18v16H3zM9 4v16M15 4v16',
@@ -70,9 +71,9 @@
     const aria=el.getAttribute('aria-label');
     const text=el.textContent.replace(/\s+/g,' ').trim();
     if (el.matches('.password button')) { el.title=aria; return; }
-    if (el.closest('.navbar, .pick-ready, .batch-review, .card-process, .order-browser, .selection-tools, .card-process .open-line-card')) return;
+    if (el.closest('#line-warning, .navbar, .pick-ready, .batch-review, .card-process, .order-browser, .selection-tools, .card-process .open-line-card')) return;
     // В этих кнопках текст является значением поля или результатом поиска.
-    if (el.matches('.edit-grid-value,.task-label,.catalog-options button,[data-testid^="match-apply-"],.card-parts-toggle')) {
+    if (el.matches('.edit-grid-value,.task-label,.catalog-options button,[data-testid^="match-apply-"],.card-parts-toggle,[data-testid="review-transfers"]')) {
       el.title=aria || text;
       return;
     }
@@ -80,7 +81,8 @@
       ['×','+','✎'].includes(text) ? aria || el.title || text : text;
     if (!label) return;
     const action=el.dataset.actionLabel || label;
-    const key=el.matches('.catalog-picker') ? 'link' : el.matches('.offer-add') ? 'add' :
+    const key=el.matches('[data-copy-card]') ? 'share' :
+      el.matches('.catalog-picker') ? 'link' : el.matches('.offer-add') ? 'add' :
       el.matches('.open-line-card:not(.fill-shipment)') ? (text==='✎'?'edit':'eye') :
       labels.find(([pattern])=>pattern.test(action))?.[1] || 'next';
     const title=label;

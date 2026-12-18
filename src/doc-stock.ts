@@ -14,7 +14,7 @@ import { addMove, availableFor, lockNomenclatures, placeFor, reservedOf } from '
 
 /** Списать товар по отгрузке. Возвращает число списанных строк или причину отказа. */
 export async function shipStock(
-  client: PoolClient, shipmentId: string, number: string,
+  client: PoolClient, shipmentId: string, number: string, authorId?: string|null,
 ): Promise<{ moved: number; denial: string | null }> {
   const rows = await client.query<{
     id: string; nomenclature_id: string | null; quantity: string | null;
@@ -80,11 +80,11 @@ export async function shipStock(
       // Товар уехал — держать его зарезервированным больше нечего.
       await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'unreserve',
         quantity: held, warehouseId: place?.warehouse_id, cellId: place?.cell_id,
-        batchId: place?.batch_id, lineId: line.id, comment: 'Резерв закрыт отгрузкой' });
+        batchId: place?.batch_id, lineId: line.id, authorId, comment: 'Резерв закрыт отгрузкой' });
     }
     await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'expense',
       quantity: line.quantity ?? 0, warehouseId: place?.warehouse_id, cellId: place?.cell_id,
-      batchId: place?.batch_id, lineId: line.id, comment: `Отгрузка ${number}` });
+      batchId: place?.batch_id, lineId: line.id, authorId, comment: `Отгрузка ${number}` });
   }
 
   return { moved: rows.rowCount ?? 0, denial: null };
