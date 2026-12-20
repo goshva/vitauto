@@ -125,7 +125,7 @@ describe('№16 · форма выбора поставщика', () => {
 
 describe('№16 · «у кого и по какой цене»', () => {
   test('история закупок показывает поставщика и цену', async () => {
-    // Заводим факт покупки: строка с поставщиком и ценой.
+    // Выбор поставщика сам по себе не подтверждает приёмку.
     const id = await markedSupplyLine();
     const supplier = String((await pool.query<{ id: string }>(
       `select id from counterparty where is_supplier and deleted_at is null limit 1`)).rows[0]!.id);
@@ -133,7 +133,20 @@ describe('№16 · «у кого и по какой цене»', () => {
       `update line set supplier_id = $2, cost_price = 1234.50, order_date = current_date
         where id = $1`, [id, supplier]);
 
-    const { status, body } = await json(`/nomenclature/${NOM}/purchase-history`);
+    const path='/nomenclature/'+NOM+'/purchase-history';
+    expect((await json(path)).body.history).toEqual([]);
+    const {rows:[r]}=await pool.query("insert into receipt(number,operation,counterparty_id,posted) values('W2-01','purchase',$1,false) returning id",[supplier]);
+    await pool.query('update line set receipt_id=$2 where id=$1',[id,r.id]);
+    await pool.query("insert into stock_move(nomenclature_id,line_id,kind,quantity) values($1,$2,'receipt',1)",[NOM,id]);
+    expect((await json(path)).body.history).toEqual([]);
+    await pool.query('update receipt set posted=true where id=$1',[r.id]);
+    expect((await json(path,'storekeeper')).status).toBe(403);
+    const { status, body } = await json(path);
+    expect(body.history).toMatchObject([{receiptId:r.id,receiptNumber:'W2-01'}]);
+    expect((await html('/ui/supply/'+id+'/offers','manager')).body).toContain('Приход № W2-01');
+    const {rows:[so]}=await pool.query("insert into supplier_order(number,operation,status) values('W2-CANCEL','purchase','cancelled') returning id");
+    await pool.query('update line set supplier_order_id=$2 where id=$1',[id,so.id]);
+    expect((await json(path)).body.history).toEqual([]);
     expect(status).toBe(200);
 
     const history = body.history as { supplier: string; price: string }[];
@@ -165,9 +178,11 @@ describe('№16 · «у кого и по какой цене»', () => {
 
 describe('№16 · блок «Аналоги»', () => {
   test('аналог показывается с остатком', async () => {
+    await pool.query("insert into stock_move(nomenclature_id,kind,quantity) values($1,'receipt',5),($1,'reserve',4)",[NOM_ANALOG]);
     const { body } = await json(`/nomenclature/${NOM}/purchase-history`);
     const analogs = body.analogs as { id: string; name: string; onHand: string }[];
 
+    expect(analogs.find(a=>a.id===NOM_ANALOG)).toMatchObject({available:'1.000',onHand:'5.000'});
     expect(analogs.length, 'аналогов нет').toBeGreaterThan(0);
     expect(analogs[0]!.id).toBe(NOM_ANALOG);
     expect(analogs[0], 'нет остатка аналога — непонятно, есть ли замена').toHaveProperty('onHand');

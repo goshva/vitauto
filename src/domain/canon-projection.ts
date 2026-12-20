@@ -9,8 +9,8 @@ export type CellState = 'VALUE' | 'NULL_VALUE' | 'ZERO_VALUE' | 'RESTRICTED_VALU
 export interface CanonCell { id: string; order: number; title: string; group: string; state: CellState; value: unknown; sourceStatus: string; writeOperation: string; editor: string; policyHint: string; }
 export interface CanonLine { id: string; row: Record<string, unknown>; cells: CanonCell[]; }
 
-const NOT_IMPLEMENTED_IDS = new Set(['assembly_sent_date','payment_form','paid_status','invoice_number','invoice_date','receipt_date','upd_date','upd_number','supplier_ship_territory','supplier_order_date','delivery_term','extra_flag']);
-const COST_FIELDS = new Set(['cost_price', 'cost_sum', 'price', 'total', 'costPrice', 'costSum']);
+const NOT_IMPLEMENTED_IDS = new Set(['payment_form','invoice_number','upd_number','supplier_ship_territory','delivery_term','extra_flag']);
+const COST_FIELDS = new Set(['cost_price', 'cost_sum', 'price', 'total', 'costPrice', 'costSum','paid_status','paidStatus']);
 
 const costVisible = (role: string): boolean => !COST_HIDDEN_ROLES.includes(role as any);
 
@@ -18,8 +18,10 @@ const rr = (c: CanonicalColumn, value: unknown, state: CellState, src: string, w
   ({ id: c.id, order: c.order, title: c.title, group: c.group, state, value, sourceStatus: src, writeOperation: wo, editor: ed, policyHint: c.policyHint ?? '' });
 
 export const stripRestrictedRow = (row: Record<string, unknown>, role: string): Record<string, unknown> => {
-  if (costVisible(role)) return { ...row };
+  if (costVisible(role) && ['admin','manager'].includes(role)) return { ...row };
   const out: Record<string, unknown> = { ...row };
+  delete out.customerPaid;delete out.supplierPaid;
+  if(costVisible(role))return out;
   for (const f of COST_FIELDS) delete out[f];
   if (Array.isArray(out.offers)) {
     out.offers = out.offers.map(({ id, supplier, days }) => ({ id, supplier, days }));
@@ -37,7 +39,11 @@ export const projectCanonLine = (row: Record<string, unknown>, role: string): Ca
     const vKey = c.id === 'cell_select'
       ? 'actorMarked'
       : (c.viewField ?? null);
-    const v = vKey ? safeRow[vKey] : safeRow[c.id];
+    let v = vKey ? safeRow[vKey] : safeRow[c.id];
+    if(c.id==='paid_status' && (safeRow.customerPaid || safeRow.supplierPaid)){
+      v=[v,Number(safeRow.customerPaid)>0?'По строке от клиента '+safeRow.customerPaid+' ₽':null,
+        Number(safeRow.supplierPaid)>0?'По строке поставщику '+safeRow.supplierPaid+' ₽':null].filter(Boolean).join(' · ');
+    }
     let state: CellState; let out: unknown = null;
     if (c.source === 'NOT_IMPLEMENTED' || NOT_IMPLEMENTED_IDS.has(c.id)) {
       const demo = role === 'admin' && row.demoExamples && typeof row.demoExamples === 'object'

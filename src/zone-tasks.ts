@@ -33,7 +33,7 @@ export async function createTransfer(db:PoolClient,id:string,route:string,step:n
   if (!node || !physical.has(node) || (only && !only.includes(node))) return;
   // На K1 ожидаем внешнюю поставку. Уже зарезервированное остаётся на месте.
   if (route==='mixed_order' && node==='K1') return;
-  const {rows:[l]}=await db.query(`select l.*,n.name from line l join nomenclature n on n.id=l.nomenclature_id
+  const {rows:[l]}=await db.query(`select l.*,n.name,(select quantity from return_item ri where ri.return_id=l.return_id and ri.line_id=l.id) return_qty from line l join nomenclature n on n.id=l.nomenclature_id
     where l.id=$1 and l.quantity>0 and n.kind='good' and not l.deleted`,[id]);
   if (!l || ['closed','cancelled','refused','shipped'].includes(l.status)) return;
   if (node==='K6' && route!=='return_mgr' && !(await db.query(
@@ -91,8 +91,8 @@ export async function createTransfer(db:PoolClient,id:string,route:string,step:n
   const {rows:[task]}=await db.query(`insert into zone_task
     (line_id,process_id,process_step,nomenclature_id,quantity,warehouse_id,batch_id,source_cell,target_cell,target_zone)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-    [id,route,step,l.nomenclature_id,placement?.quantity??l.quantity,source.warehouse_id,source.batch_id,source.cell_id,target.id,target.zone_id]);
-  return {task,target,node,quantity:placement?.quantity??l.quantity,source:source.cell_id};
+    [id,route,step,l.nomenclature_id,placement?.quantity??l.return_qty??l.quantity,source.warehouse_id,source.batch_id,source.cell_id,target.id,target.zone_id]);
+  return {task,target,node,quantity:placement?.quantity??l.return_qty??l.quantity,source:source.cell_id};
 }
 
 export async function transferCard(id:string,actor:string|null,role:string) {

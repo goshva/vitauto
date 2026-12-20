@@ -45,7 +45,7 @@ async function orderWithLines(): Promise<{ orderId: string; lines: string[] }> {
   // подлежат. Тест строит «заказ со строками» сам — доводим строки до годного к
   // резерву состояния (номенклатура + остаток), не трогая проверяемых утверждений.
   for (const id of lines) {
-    await pool.query(`update line set nomenclature_id = $2 where id = $1`, [id, NOM]);
+    await pool.query(`update line set nomenclature_id = $2,quantity=1 where id = $1`, [id, NOM]);
     await pool.query(
       `insert into stock_move (id, nomenclature_id, warehouse_id, cell_id, kind, quantity, line_id, comment)
        values (gen_random_uuid(), $2, '44444444-4444-4444-4444-444444444401',

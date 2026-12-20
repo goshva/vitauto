@@ -13,7 +13,7 @@ import { join } from 'node:path';
 // для программы. Разбирать человеческий текст значило бы сломаться от правки
 // формулировки.
 
-const DIR = 'backups';
+const DIR = process.env.VITAUTO_BACKUP_DIR || 'backups';
 
 // Окружение задания полностью наследует процесс приложения: DATABASE_URL (единственный источник
 // подключения), PGPASSWORD/PG_BIN. Пароль 'postgres' автоматически НЕ подставляется (Gate B).
@@ -47,7 +47,7 @@ export async function runVerify(): Promise<string> {
 /** Имя самой свежей описи: по времени в имени, а не по времени файла. */
 function latestManifest(): string {
   const { readdirSync } = require('node:fs') as typeof import('node:fs');
-  const names = readdirSync(DIR).filter((f) => f.endsWith('.json')).sort();
+  const names = readdirSync(DIR).filter((f) => /^vitauto-\d{8}-\d{6}\.json$/.test(f)).sort();
   const last = names[names.length - 1];
   if (!last) throw new Error('копий нет: снятие не удалось');
   return last;

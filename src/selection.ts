@@ -11,7 +11,7 @@ import { finalSql } from './domain/final-line.ts';
 // Служебный актор для пути без сессии (демо X-Role): пустые сеансы не смешиваются с вошедшими.
 const PROTO_ACTOR = '00000000-0000-0000-0000-000000000001';
 
-export interface MarkedLine { id: string; status: string; processId: string | null; processStep: number | null; }
+export interface MarkedLine { id: string; status: string; processId: string | null; processStep: number | null; vendorId?:string|null; vendorName?:string|null; }
 
 /** Кто действует: идентификатор пользователя; без сессии — служебный актор. */
 export const actorOfId = (userId: string | null): string => userId ?? PROTO_ACTOR;
@@ -38,9 +38,11 @@ export async function selectedLinesOf(actorId: string,orderKey?:string): Promise
          (select count(*)::int from line member where member.shipment_doc_id=l.shipment_doc_id and not member.deleted)
        end as "shipmentSize",
        case when t.seen_at is null then t.id end as "unseenTask",
-       ${incomingRequest(params)} as intake, l.process_id as "processId", l.process_step as "processStep"
+       ${incomingRequest(params)} as intake, l.process_id as "processId", l.process_step as "processStep",
+       l.supplier_id as "vendorId", cp.name as "vendorName"
        from line_selection s
        join line l on l.id = s.line_id and not l.deleted
+       left join counterparty cp on cp.id=l.supplier_id and cp.is_supplier and cp.deleted_at is null
        left join line_fact f on f.id=l.id
        left join nomenclature n on n.id=l.nomenclature_id
        left join zone_task t on t.line_id=l.id and t.done_at is null

@@ -51,11 +51,12 @@ export const mulMoney = (a: Numish, b: Numish): string | null => {
 /** sale_price = rrc × coefficient (OD-ARM-03). Недоказуемый операнд → null (не 0, не подмена). */
 export const salePriceFromRrc = (rrc: Numish, coefficient: Numish): string | null => mulMoney(rrc, coefficient);
 
-/** markup_percent = (coefficient − 1) × 100. «1.15» на масштабе 2 = 115 → (115−100)×100 = 1500 (scale2) → «15.00». */
+/** У множителя три знака после запятой. Сохраняем их до перевода в проценты. */
 export const markupPercent = (coefficient: Numish): string | null => {
-  const u = toCents(coefficient);
-  if (u === null) return null;
-  return fmt2((u - 100n) * 100n);
+  const m = /^(-?)(\d+)(?:[.,](\d{1,4})0*)?$/.exec(String(coefficient).trim());
+  if (!m) return null;
+  const units = BigInt(m[1]! + m[2]! + (m[3] ?? '').padEnd(4,'0'));
+  return fmt2(units - 10000n);
 };
 
 /** sale_sum товара = quantity × sale_price (OD-ARM-04). */

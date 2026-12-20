@@ -1,6 +1,9 @@
+import {actorOf} from './auth.ts';
+import {checkOrderAuthor} from './domain/document-rights.ts';
+import {releaseLogged} from './line-reservation.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
-import { Problem, problemResponse } from './problem.ts';
+import { Problem } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
 
@@ -53,40 +56,21 @@ ordersRefusal.openapi(createRoute({
   const { id } = c.req.valid('param');
   const { to, reason } = c.req.valid('json');
 
-  const order = await pool.query<{ status: string }>(
-    `select status from customer_order where id = $1 and deleted_at is null`, [id]);
-  if (order.rowCount === 0) {
-    return problemResponse(c, new Problem(404, 'not_found', `Заказ ${id} не найден`));
-  }
-
-  const current = order.rows[0]!.status;
-  if (current === 'closed') {
-    return problemResponse(c, new Problem(409, 'already_closed',
-      'Заказ закрыт: отказ по нему уже не оформить.'));
-  }
-  if (REFUSAL_STATES.includes(current as 'cancelled')) {
-    return problemResponse(c, new Problem(409, 'already_refused',
-      `Заказ уже в состоянии отказа («${current}»).`));
-  }
-
-  const lines = await pool.query<{ n: string }>(
-    `select count(*)::text n from line where customer_order_id = $1 and not deleted`, [id]);
-  const shipped = await pool.query<{ n: string }>(
-    `select count(*)::text n from line
-      where customer_order_id = $1 and not deleted and status in ('shipped', 'closed')`, [id]);
-
-  await pool.query(
-    `update customer_order
-        set status = $2, refused_at = now(), refusal_reason = $3,
-            version = version + 1, updated_at = now()
-      where id = $1`,
-    [id, to, reason ?? null],
-  );
-
-  return c.json({
-    id,
-    status: to,
-    lines: Number(lines.rows[0]!.n),
-    shipped: Number(shipped.rows[0]!.n),
-  }, 200);
+  const db=await pool.connect();
+  try {
+    await db.query('begin');
+    const {rows:[order]}=await db.query('select status,author_id from customer_order where id=$1 and deleted_at is null for update',[id]);
+    if(!order) throw new Problem(404,'not_found','Заказ не найден.');
+    const denied=checkOrderAuthor(actorOf(c),order.author_id);
+    if(denied) throw denied;
+    if(order.status==='closed') throw new Problem(409,'order_closed','Заказ закрыт.');
+    if(REFUSAL_STATES.includes(order.status)) throw new Problem(409,'already_refused','Заказ уже в состоянии отказа.');
+    const {rows}=await db.query('select id,status,nomenclature_id from line where customer_order_id=$1 and not deleted order by nomenclature_id,id for update',[id]);
+    for(const row of rows) if(row.nomenclature_id)
+      await releaseLogged(c,db,row.nomenclature_id,row.id,'Отказ от заказа');
+    await db.query(`update customer_order set status=$2,refused_at=now(),refusal_reason=$3,
+      version=version+1,updated_at=now() where id=$1`,[id,to,reason??null]);
+    await db.query('commit');
+    return c.json({id,status:to,lines:rows.length,shipped:rows.filter(r=>['shipped','closed'].includes(r.status)).length},200);
+  } catch(e) {await db.query('rollback');throw e;} finally {db.release();}
 });

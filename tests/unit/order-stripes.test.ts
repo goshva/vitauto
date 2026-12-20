@@ -15,10 +15,13 @@ test('Один цвет для всех деталей заказа, включ�
   }));
   const colors = (items: typeof rows) => {
     const html = canonTableHtml(items, { view: 'sales', role: 'manager', statuses: [] });
-    return Array.from(html.matchAll(/data-order-color="([^"]+)"/g), match => match[1]);
+    return Array.from(html.matchAll(/<tr\b[^>]*\bdata-order-color="([^"]+)"/g), match => match[1]);
   };
   const full = colors(rows);
   expect(full).toHaveLength(3);
+  const html = canonTableHtml(rows, { view:'sales', role:'manager', statuses:[] });
+  const header = /<th\b[^>]*\bdata-order-color="([^"]+)"/.exec(html);
+  expect(header?.[1]).toBe(full[0]);
   expect(full[0]).toBe(full[1]);
   expect(full[0]).not.toBe(full[2]);
   expect(colors(rows.slice(2, 3))).toEqual([full[2]]);

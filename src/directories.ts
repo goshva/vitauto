@@ -51,7 +51,7 @@ async function page(c:Context, d:Directory, error = '', values:Record<string,str
   const params: unknown[] = [];
   if (q) params.push('%'+q.toLowerCase().replace(/[\\%_]/g, ch=>'\\'+ch)+'%');
   const filter = q ? 'where '+terms.join(' or ') : '';
-  const focus = c.req.query('added');
+  const focus = c.req.query('focus') ?? c.req.query('added');
   if (d.fields.some(f=>f.key==='counterparty_id') && !error && !edit) values.counterparty_id=c.req.query('party') ?? '';
   const first = uuid.safeParse(focus).success ? '(v.id=$'+params.push(focus)+') desc,' : '';
   const result = await pool.query(`select * from (${sql}) v ${filter}

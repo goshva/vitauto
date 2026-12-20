@@ -1,4 +1,4 @@
-import {beforeEach,expect,test} from 'bun:test';
+import {afterEach,beforeEach,expect,test} from 'bun:test';
 import {pool} from '../../src/db.ts';
 import {resetTo,seedRefs} from '../../db/seed.ts';
 import {request} from '../helpers/request.ts';
@@ -16,13 +16,21 @@ const choice=(c:any)=>{
 };
 const receive=(qty:number)=>pool.query(`insert into stock_move(kind,nomenclature_id,quantity,line_id)
   select 'receipt',nomenclature_id,$2,id from line where id=$1`,[id,qty]);
+let createdOffer:string|undefined;
+afterEach(async()=>{
+  if(createdOffer) await pool.query('update supplier_offer set deleted_at=now() where id=$1',[createdOffer]);
+  createdOffer=undefined;
+});
 beforeEach(async()=>{
   await seedRefs();
   await resetTo('happy');
+  // W1: коммерческие изменения требуют реального автора клиентского заказа.
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
   await pool.query(`update line set process_id='mixed_order',process_step=3,quantity=2,
     supplier_id=null,cost_price=null where id=$1`,[id]);
-  await pool.query(`insert into supplier_offer(nomenclature_id,supplier_id,price,delivery_days)
-    select nomenclature_id,$2,800,2 from line where id=$1`,[id,supplierId]);
+  createdOffer=(await pool.query(`insert into supplier_offer(nomenclature_id,supplier_id,price,delivery_days)
+    select nomenclature_id,$2,800,2 from line where id=$1
+    on conflict do nothing returning id`,[id,supplierId])).rows[0]?.id;
 });
 
 test('Нет остатка — M2 → M4 с заказом на 2 шт. без фиктивного резерва',async()=>{

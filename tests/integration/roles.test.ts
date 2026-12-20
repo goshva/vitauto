@@ -77,6 +77,10 @@ async function openWorkOrder(): Promise<string> {
 beforeEach(async () => {
   await seedRefs();
   await seedExtra.clear();
+  // Сессии тестового клиента должен соответствовать реальный FK автора.
+  await pool.query(`insert into app_user(id,login,password_hash,full_name,role)
+    values ('11111111-aaaa-1111-1111-111111111105','test-municipality','disabled','Тестовый клиент','municipality')
+    on conflict(id) do nothing`);
 });
 
 // ═══ Пять положительных ════════════════════════════════════════════════════════════

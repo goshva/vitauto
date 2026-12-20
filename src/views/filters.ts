@@ -2,6 +2,7 @@ import { esc } from './html.ts';
 import { queueFilter } from '../process-filter.ts';
 import { icon } from './icons.ts';
 import { STATUS_TITLES } from '../domain/status.ts';
+import { roleTitle } from '../domain/roles.ts';
 
 // Панель отбора по КАЖДОМУ полю (ФТ v2 п. 14).
 //
@@ -17,7 +18,7 @@ export interface FilterValues {
   orderKey?: string;
   mode?: string;
   page?: string;
-  tasks?: 'mine' | 'all';
+  tasks?: 'mine' | 'all' | 'admin' | 'manager' | 'mechanic' | 'storekeeper';
   status?: string;
   number?: string;
   name?: string;
@@ -84,6 +85,9 @@ export function filtersPanel(v: FilterValues, options: {
   operation: string;
   /** Сколько условий задано — показываем, чтобы «пустой список» не выглядел поломкой. */
   active: number;
+  currentRole?: string;
+  taskRole?: string;
+  showTaskRoles?: boolean;
 }): string {
   const inputs = FIELDS.map((f) => {
     const value = v[f.name];
@@ -103,10 +107,9 @@ export function filtersPanel(v: FilterValues, options: {
 
   return `<form id="lines-filter" class="filters" data-testid="filters-panel"
       hx-get="/ui/lines/panel" hx-target="#lines-panel" hx-swap="outerHTML"
-      hx-trigger="submit">
+      hx-trigger="submit, change from:#task-role">
     ${v.orderKey ? `<input type="hidden" name="orderKey" value="${esc(v.orderKey)}">` : ''}
     ${v.queue ? `<input type="hidden" name="queue" value="${esc(v.queue)}">` : ''}
-    <input type="hidden" name="tasks" value="${v.tasks === 'mine' ? 'mine' : 'all'}">
     <input type="hidden" name="view" value="${options.operation === 'purchase' ? 'purchases' : 'sales'}">
 
     <details class="order-filters">
@@ -138,5 +141,13 @@ export function filtersPanel(v: FilterValues, options: {
         options.active === 0 ? 'Отбор не задан' : `Условий: ${options.active}`}</span>
     </div>
     </div></details>
+    ${options.showTaskRoles && options.currentRole ? `<label class="task-role-filter" data-testid="task-role-filter">
+      <select id="task-role" name="tasks" data-testid="task-role-select" title="Задачи по роли" aria-label="Задачи по роли"
+      >
+        <option value="${esc(options.currentRole)}"${options.taskRole === options.currentRole ? ' selected' : ''}>Мои задачи · ${esc(roleTitle(options.currentRole))}</option>
+        ${(['admin','manager','storekeeper','mechanic'] as const).filter(r=>r!==options.currentRole).map(r=>`<option value="${r}"${options.taskRole===r?' selected':''}>${esc(roleTitle(r))} · требуется действие</option>`).join('')}
+        <option value="all"${!options.taskRole?' selected':''}>Все строки</option>
+      </select>
+    </label>` : ''}
   </form>`;
 }

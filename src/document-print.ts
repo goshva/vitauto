@@ -55,10 +55,11 @@ export async function documentPrintPage(kind: string, id: string, role:string) {
   if (!doc) return null;
   const { rows } = await pool.query(
     `select n.name as nomenclature,n.article as "nomenclatureArticle",f.fact_name as "factName",f.fact_article as "factArticle",
-            coalesce(u.name,f.fact_unit) as unit, l.quantity, l.sale_price, l.cost_price
+            coalesce(u.name,f.fact_unit) as unit, ${kind==='returns'?'coalesce(ri.quantity,l.quantity)':'l.quantity'} as quantity, l.sale_price, l.cost_price
        from line l left join nomenclature n on n.id=l.nomenclature_id
        left join unit u on u.id=n.unit_id left join line_fact f on f.id=l.id
-      where l.${form.link}=$1 and not l.deleted
+      ${kind==='returns'?'left join return_item ri on ri.line_id=l.id and ri.return_id=$1':''}
+      where (l.${form.link}=$1 ${kind==='returns'?'or ri.line_id is not null':''}) and not l.deleted
       ${kind === 'supplier-orders' ? `and not exists (select 1 from line child
         where child.parent_line_id=l.id and child.supplier_order_id=$1 and child.operation='purchase' and not child.deleted)` : ''}
       order by l.order_date,l.id`, [id]);
@@ -66,6 +67,10 @@ export async function documentPrintPage(kind: string, id: string, role:string) {
   const purchase = kind === 'supplier-orders' || doc.operation === 'purchase' || doc.return_kind==='supplier';
   const client = !purchase && (kind==='shipments' || doc.return_kind==='client');
   const prices = !purchase || !checkAccess(role,'purchase.create');
+  if(kind==='returns' && prices && doc.total==null && rows.length &&
+      rows.every(r=>r.quantity!=null && (purchase?r.cost_price:r.sale_price)!=null)){
+    doc.total=rows.reduce((sum,r)=>sum+Math.round(Number(r.quantity)*Number(purchase?r.cost_price:r.sale_price)*100),0)/100;
+  }
   const cells = rows.map(r => {
     const part=partIdentity(r,client);
     const price = purchase ? r.cost_price : r.sale_price;

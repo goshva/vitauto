@@ -7,6 +7,7 @@ const id='b0000000-0000-0000-0000-000000000001';
 beforeEach(async()=>{
   await seedRefs();
   await resetTo('happy');
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
   await pool.query("update line set process_step=11,status='assembly' where id=$1",[id]);
 });
 const card = async(role:string) => (await request('/ui/lines/'+id+'/card',{},role)).json() as Promise<any>;

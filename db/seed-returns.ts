@@ -15,7 +15,7 @@ function documentState(process: Scenario, step: number): ReturnStatus | null {
   return passed('K6') ? 'accepted' : 'new';
 }
 
-export async function seedReturns(db: PoolClient) {
+export async function seedReturns(db: PoolClient,check=false) {
   await db.query("select pg_advisory_xact_lock(hashtext('full-grid-returns-v1'))");
   const { rows } = await db.query(`
     select l.*, co.number, co.organization_id, sh.id as source_shipment,
@@ -31,7 +31,9 @@ export async function seedReturns(db: PoolClient) {
   let count = 0;
   for (const row of rows) {
     const process = row.process_id as Scenario;
-    const status = documentState(process, row.process_step);
+    const status = check && process==='return_internal' && row.process_step===1 ? 'new'
+      : check && process==='return_mgr' && row.process_step===2 ? 'to_supplier'
+      : documentState(process, row.process_step);
     if (!status) continue;
     const physical = process !== 'cancel_supplier';
     const supplier = kinds[process] === 'supplier';

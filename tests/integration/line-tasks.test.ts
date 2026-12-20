@@ -12,7 +12,8 @@ const html=async(role:string,url='/lines')=>{
 const visible=(s:string)=>s.includes('data-testid="row-'+id+'"');
 const place=(process:string|null,n:number|null,status:string)=>pool.query(
   'update line set process_id=$1,process_step=$2,status=$3 where id=$4',[process,n,status,id]);
-beforeEach(async()=>{ await seedRefs(); await resetTo('happy'); });
+beforeEach(async()=>{ await seedRefs(); await resetTo('happy');
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'"); });
 
 test('Со склада — менеджер подтверждает готовность M11 в карточке и переходит на M12',async()=>{
   await place('stock',7,'ready_to_ship');
@@ -79,7 +80,10 @@ test('Назначение процесса, опознание и сохран�
   expect(visible(await html('storekeeper','/ui/lines/panel?tasks=mine&status=reserve'))).toBe(false);
   const response=await request('/ui/lines/'+id+'/toggle',{method:'POST',
     headers:{'content-type':'application/x-www-form-urlencoded'},body:'view=sales&selected=true&tasks=mine'},'storekeeper');
-  expect(await response.text()).toContain('name="tasks" value="mine"');
+  // В текущем селекторе «Мои задачи» сериализуется ролью вошедшего сотрудника.
+  const panel=await response.text();
+  expect(panel).toContain('id="task-role" name="tasks"');
+  expect(panel).toContain('<option value="storekeeper" selected>Мои задачи');
 });
 
 for (const actor of ['admin','manager']) test('Входящую заявку принимает один сотрудник — '+actor,async()=>{

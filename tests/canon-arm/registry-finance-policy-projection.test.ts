@@ -55,7 +55,8 @@ test('SV-E03/OD-ARM-06: ФАКТ и номенклатура РАЗДЕЛЬНО,
   expect(nameFact.state).toBe('VALUE'); expect(nameFact.value).toBe('Шкив ГАЗ-3302');
   expect(name.state).toBe('VALUE'); expect(name.value).toBe('Шкив ГАЗ-3302 24V'); // две разные ячейки
   expect(artFact.state).toBe('VALUE'); expect(artFact.value).toBe('4216.1005074');
-  const miss = p.cells.find((c) => c.id === 'assembly_sent_date')!;
+  expect(p.cells.find(c=>c.id==='assembly_sent_date')!.state).toBe('NULL_VALUE');
+  const miss = p.cells.find((c) => c.id === 'payment_form')!;
   expect(miss.state).toBe('SOURCE_NOT_IMPLEMENTED'); expect(miss.value).toBeNull();
   const zero = projectCanonLine({ id: 'L2', quantity: 0, stock_qty: 0, stockQty: 0 }, 'admin');
   expect(zero.cells.find((c) => c.id === 'qty')!.state).toBe('ZERO_VALUE');

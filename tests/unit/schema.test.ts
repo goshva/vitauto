@@ -64,7 +64,7 @@ const ADDITIONS: Record<string, string[]> = {
     // отвечают «что со строкой», но не «где она», а у одного состояния бывает
     // несколько шагов — «Новый» стоит на шагах 1, 2 и 3 почти каждого процесса.
     // Без шага строка могла бы «перейти из нового в новый», перескочив шаг.
-    'process_id', 'process_step'],
+    'process_id', 'process_step', 'assembly_sent_at', 'to_order'],
 };
 
 const documented = (table: string): string[] => ADDITIONS[table] ?? [];
@@ -84,9 +84,9 @@ describe('карта 82 столбцов', () => {
 });
 
 describe('line — столбцы по метке L плюс задокументированные добавления', () => {
-  test('36 из карты + 9 задокументированных + author_id из миграции 0036 = 46', () => {
+  test('36 из карты и 12 дополнений, включая 0051 и 0052', () => {
     expect(names(line).length).toBe(byMark('L').length + documented('line').length);
-    expect(names(line).length).toBe(46);
+    expect(names(line).length).toBe(48);
   });
 
   test('имена = метка L карты + ровно задокументированные добавления', () => {

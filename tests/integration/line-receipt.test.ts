@@ -16,6 +16,7 @@ const moves=async()=> (await pool.query("select kind,quantity::int from stock_mo
 beforeEach(async()=>{
   await seedRefs();
   await resetTo('happy');
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
   await pool.query(`with so as (insert into supplier_order(number,status,operation,counterparty_id)
     select 'TEST-K1','confirmed','purchase',supplier_id from line where id=$1 returning id)
     update line set supplier_order_id=so.id,process_step=8,status='acceptance',quantity=3,
@@ -33,8 +34,8 @@ test('Смешанный заказ · резерв 1 + закупка 1, оди
   };
   await pool.query(`update line set process_id='mixed_order',status='in_transit',quantity=2,cost_price=800,
     cell_id=(select id from storage_cell where code='K-01' and warehouse_id=line.warehouse_id) where id=$1`,[id]);
-  await pool.query(`insert into stock_move(nomenclature_id,warehouse_id,cell_id,kind,quantity,line_id)
-    select nomenclature_id,warehouse_id,cell_id,k,1,id from line cross join (values('receipt'),('reserve')) m(k) where id=$1`,[id]);
+  await pool.query(`insert into stock_move(nomenclature_id,warehouse_id,cell_id,kind,quantity,line_id,author_id)
+    select nomenclature_id,warehouse_id,cell_id,k,1,id,'11111111-aaaa-1111-1111-111111111102' from line cross join (values('receipt'),('reserve')) m(k) where id=$1`,[id]);
   const {rows:[child]}=await pool.query(`insert into line(operation,parent_line_id,supplier_order_id,supplier_id,
     process_id,process_step,status,nomenclature_id,quantity,cost_price)
     select 'purchase',id,supplier_order_id,supplier_id,process_id,process_step,status,nomenclature_id,1,800
@@ -71,6 +72,8 @@ test('Смешанный заказ · резерв 1 + закупка 1, оди
     if(!r.ok) throw Error(await r.text());
   }
   expect(Number((await card()).transfer.held)).toBe(2);
+  expect((await pool.query("select distinct author_id from stock_move where line_id=$1 and kind='reserve'",[id])).rows)
+    .toEqual([{author_id:'11111111-aaaa-1111-1111-111111111102'}]);
   await advance('storekeeper');
   expect((await card()).step).toBe(11);
   expect((await pool.query('select process_step from line where id=$1',[child.id])).rows[0].process_step).toBe(11);

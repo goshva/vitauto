@@ -1,4 +1,5 @@
 import { taskExpression } from './line-tasks.ts';
+import { lineStock } from './line-reservation.ts';
 import { pool } from './db.ts';
 import { buildFilter, type LineFilters } from './lines-filters.ts';
 import type { Row } from './views/lines.ts';
@@ -15,7 +16,7 @@ import type { FilterValues } from './views/filters.ts';
 const listSql = (task = 'null::text', extended = false) => `
   with grouped as materialized (
     select l.id, l.operation, l.status, l.internal_order_number as "internalOrderNumber",
-           f.client_order_number as "clientOrderNumber", l.version, l.author_id as "authorId",
+           f.client_order_number as "clientOrderNumber", l.version, (select co.author_id from customer_order co where co.id=l.customer_order_id and co.deleted_at is null) as "authorId",
            l.process_id as "processId", l.process_step as "processStep",
            row_number() over(order by l.order_date,l.id) as "order",
            grp.order_key as "orderKey",
@@ -36,7 +37,8 @@ const listSql = (task = 'null::text', extended = false) => `
     order by priority desc,first_row desc,v."order" desc
     limit %LIMIT%
   )
-  select base.*, v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
+  select base.*, a."customerPaid",a."supplierPaid", (select to_order from line where id=v.id) as "toOrder", v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
+         ${lineStock('base')},
          demo.examples as "demoExamples", part.analog_code as "analogCode",
          (l.operation='sale' and l.status in ('new','in_work','ordered') and l.supplier_order_id is null
            and part.kind='good' and not part.inactive and part.deleted_at is null) as "canAddOffer",
@@ -62,7 +64,7 @@ const listSql = (task = 'null::text', extended = false) => `
               and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
           (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
             where l.id = v."id" and not l.deleted) as "chosenOffer"
-     from page v join line_view base on base.id=v.id
+     from page v join line_view base on base.id=v.id left join line_allocations a on a.line_id=v.id
      join line l on l.id=v.id
      left join nomenclature part on part.id=l.nomenclature_id
      left join demo_line_examples demo on demo.line_id=v.id

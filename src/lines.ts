@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { createApi } from './api.ts';
 import { pool } from './db.ts';
+import {lineStock} from './line-reservation.ts';
 import { Problem, problemResponse, ProblemSchema } from './problem.ts';
 import { STATUSES } from './domain/status.ts';
 import { uuid } from './domain/uuid.ts';
@@ -28,6 +29,11 @@ export const LineRowSchema = z
     costSum: z.string().nullable(),
     stockQty: z.string(),
     reserveQty: z.string(),
+    customerPaid:z.string().optional(), supplierPaid:z.string().optional(),
+    receivedQty: z.string(),
+    shippedQty: z.string(),
+    returnedQty: z.string(),
+    paidStatus: z.string().nullable().optional().describe('Оплаченные / выставленные счета связанных заказов'),
     inTransitQty: z.string(),
     nomenclature: z.string().nullable(),
     nomenclatureArticle: z.string().nullable(),
@@ -99,7 +105,7 @@ lines.openapi(listRoute, async (c) => {
 
   params.push(limit, cursor);
   const rows = await pool.query(
-    `select * from line_view ${where} order by "order" limit $${params.length - 1} offset $${params.length}`,
+    `select v.*, (select ${lineStock('v')} from line l where l.id=v.id) as "stockQty", coalesce(a."customerPaid",0) as "customerPaid",coalesce(a."supplierPaid",0) as "supplierPaid", (select to_order from line where id=v.id) as "toOrder" from line_view v left join line_allocations a on a.line_id=v.id ${where} order by "order" limit $${params.length - 1} offset $${params.length}`,
     params,
   );
 
@@ -133,7 +139,7 @@ lines.openapi(getRoute, async (c) => {
   // Тип строки берём из схемы ответа: `as never` у одиночного объекта не проходит
   // проверку типов Hono — объединение с ошибкой вырождается, и маршрут не компилируется.
   const r = await pool.query<z.infer<typeof LineRowSchema>>(
-    `select * from line_view where "id" = $1`, [id],
+    `select v.*, (select ${lineStock('v')} from line l where l.id=v.id) as "stockQty", coalesce(a."customerPaid",0) as "customerPaid",coalesce(a."supplierPaid",0) as "supplierPaid", (select to_order from line where id=v.id) as "toOrder" from line_view v left join line_allocations a on a.line_id=v.id where "id" = $1`, [id],
   );
   if (r.rowCount === 0) {
     return problemResponse(c, new Problem(404, 'not_found', `Строка ${id} не найдена`));

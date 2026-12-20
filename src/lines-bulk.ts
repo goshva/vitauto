@@ -4,8 +4,9 @@ import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { hideColumns } from './domain/columns.ts';
-import { roleOf } from './auth.ts';
+import { roleOf, actorOf } from './auth.ts';
 import { record } from './audit.ts';
+import { checkLineOrderAuthor } from './domain/document-rights.ts';
 
 // Строки: свод, массовые операции, удаление и экспорт (6 операций).
 //
@@ -111,10 +112,10 @@ linesBulk.openapi(createRoute({
     // записи «что было» разбор невозможен (находка B3 аудита).
     const before = await client.query<{ id: string; old: string | null; status: string; version: number }>(
       `select l.id, l.status, l.version, l.${field}::text as old
-         from line l join line_mark m on m.id = l.id and m.marked
+         from line l join line_mark m on m.id = l.id and m.marked and m.marked_by_id=$1
         where not l.deleted
         order by l.id
-        for update of l`,
+        for update of l`,[actorOf(c).userId],
     );
 
     if (before.rowCount === 0) {
@@ -123,7 +124,16 @@ linesBulk.openapi(createRoute({
         'Нет отмеченных строк. Отметьте строки в списке и повторите.'));
     }
 
-    await oneOrder(client,before.rows.map(l=>l.id));
+
+    // Право ПО АВТОРУ ЗАКАЗА (W1-02): пакет правит коммерческие данные строк.
+    // Отказ по любой строке отклоняет ВЕСЬ пакет до первого изменения (ФТ §2).
+    for (const row of before.rows) {
+      const denial = await checkLineOrderAuthor(client, actorOf(c), row.id);
+      if (denial) {
+        await client.query('rollback');
+        return problemResponse(c, denial);
+      }
+    }
     if (before.rows.some(row => ['closed','shipped','return'].includes(row.status)) &&
         (!admin || field === 'warehouse_id' || field === 'zone_id')) {
       throw new Problem(409,'line_closed','Среди выбранных строк есть закрытые для этой операции.');
@@ -132,6 +142,9 @@ linesBulk.openapi(createRoute({
     // Правка и снятие отметок — В ОДНОЙ ТРАНЗАКЦИИ: сбой между ними оставил бы строки
     // изменёнными, а отметки стоящими, и следующее массовое действие ударило бы по ним
     // незаметно для оператора.
+    if(!admin && before.rows.some(row=>['closed','shipped','return'].includes(row.status)))
+      throw new Problem(409,'line_closed','В пакете есть закрытые строки.');
+    await oneOrder(client,before.rows.map(l=>l.id));
     await client.query(
       `update line set ${field} = $1, version = version + 1, updated_at = now()
         where id = any($2::uuid[]) and not deleted`,

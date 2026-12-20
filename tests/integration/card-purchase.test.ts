@@ -12,6 +12,7 @@ const move=(c:any,role='manager')=>post('/lines/step',{dir:'next',confirmed:true
 beforeEach(async()=>{
   await seedRefs();
   await resetTo('happy');
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
   await pool.query('update line set process_step=3 where id=$1',[id]);
 });
 

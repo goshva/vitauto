@@ -12,7 +12,20 @@ document.addEventListener('click', event => {
   const input = panel.querySelector('input');
   const status = panel.querySelector('small');
   const results = panel.querySelector('div');
-  const {fact,query,id,version,order} = button.dataset;
+  const actions = document.createElement('div');
+  const nameSearch = document.createElement('button');
+  nameSearch.type = 'button';
+  nameSearch.hidden = true;
+  actions.append(nameSearch);
+  const addPart = document.createElement('a');
+  addPart.href = '/directories?kind=nomenclature';
+  addPart.target = '_blank';
+  addPart.rel = 'noopener';
+  addPart.textContent = 'Добавить позицию в номенклатуру';
+  addPart.hidden = true;
+  actions.append(addPart);
+  panel.append(actions);
+  const {fact,query,name,id,version,order} = button.dataset;
   panel.querySelector('strong').textContent = fact || 'Подбор номенклатуры';
   let timer, controller;
   function place() {
@@ -24,6 +37,8 @@ document.addEventListener('click', event => {
     clearTimeout(timer);
     controller?.abort();
     results.replaceChildren();
+    nameSearch.hidden = true;
+    addPart.hidden = true;
     const q = input.value.trim();
     status.textContent = q.length < 3 ? 'Введите не менее трёх символов.' : 'Идёт поиск…';
     if (q.length < 3) return;
@@ -35,6 +50,10 @@ document.addEventListener('click', event => {
         const items = await res.json();
         if (signal.aborted) return;
         status.textContent = items.length ? 'Выберите позицию для привязки' : 'Совпадений нет. Измените запрос.';
+        const canSearchByName = !!name?.trim() && q.toLowerCase() !== name.trim().toLowerCase();
+        nameSearch.hidden = items.length > 0 || !canSearchByName;
+        nameSearch.textContent = 'Искать по названию заявки: '+name;
+        addPart.hidden = items.length > 0;
         for (const item of items) {
           const option = document.createElement('button');
           option.type = 'button';
@@ -69,6 +88,7 @@ document.addEventListener('click', event => {
       }
     },250);
   }
+  nameSearch.onclick = () => { input.value = name.trim(); search(); };
   input.oninput = search;
   input.onkeydown = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); results.firstElementChild?.focus(); }

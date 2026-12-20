@@ -358,6 +358,41 @@
       "when": 1797109600000,
       "tag": "0050_order_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797196000000,
+      "tag": "0051_line_document_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797753640401,
+      "tag": "0052_line_to_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797763600000,
+      "tag": "0053_line_movements",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797764600000,
+      "tag": "0054_order_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797774065000,
+      "tag": "0055_unique_active_offers",
+      "breakpoints": true
     }
   ]
 }

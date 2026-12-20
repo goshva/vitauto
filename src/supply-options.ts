@@ -1,3 +1,5 @@
+import {checkLineOrderAuthor} from './domain/document-rights.ts';
+import {actorOf} from './auth.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { guard, roleOf } from './auth.ts';
@@ -170,9 +172,15 @@ supplyOptions.openapi(createRoute({
       'offerId'));
   }
 
+  const db=await pool.connect();
+  try {
+    await db.query('begin');
+    await db.query('select id from line where id=$1 and not deleted for update',[id]);
+    const deny=await checkLineOrderAuthor(db,actorOf(c),id);
+    if(deny) throw deny;
   // Цена варианта едет в `cost_price`: снабженец выбрал не поставщика вообще, а
   // конкретную цену, и она должна быть видна в строке и в заказе поставщику.
-  await pool.query(
+  await db.query(
     `update line
         set supplier_offer_id = $2, supplier_id = $3, cost_price = $4::numeric,
             version = version + 1, updated_at = now()
@@ -180,6 +188,8 @@ supplyOptions.openapi(createRoute({
     [id, o.id, o.supplier_id, o.price],
   );
 
+    await db.query('commit');
+  }catch(e){await db.query('rollback');throw e;}finally{db.release();}
   const stripPrice2 = !costVisible(roleOf(c));
   return c.json({
     id: o.id, supplier: o.supplier, price: stripPrice2 ? null : o.price, deliveryDays: o.delivery_days,

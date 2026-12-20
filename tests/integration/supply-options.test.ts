@@ -55,6 +55,7 @@ beforeEach(async () => {
   await seedRefs();
   await seedExtra.clear();
   await seedProcess('happy');
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
 });
 
 test('Предложение из строки выбирается без создания закупки и без дублей',async()=>{

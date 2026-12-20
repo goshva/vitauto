@@ -1,3 +1,5 @@
+import {orderActions} from './order-actions.ts';
+import {orderActionUi} from './order-action-ui.ts';
 import { supplierBilling } from './supplier-billing.ts';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { health } from './health.ts';
@@ -102,6 +104,8 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>): void {
   app.use('*', routeRights);
 
   if (Bun.env.PROTO_TEST_HOOKS === '1') app.route('/', testHooks);
+  app.route('/',orderActions);
+  app.route('/',orderActionUi);
   app.route('/', lines);
   app.route('/', auditApi);
   app.route('/', fields);

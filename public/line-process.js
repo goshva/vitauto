@@ -1,3 +1,13 @@
+function documentZone(card,label,defaultName) {
+  const field=document.createElement('label');
+  field.textContent=label+' ';
+  const select=document.createElement('select');
+  select.name='zoneId';
+  select.add(new Option(defaultName,''));
+  for(const z of card.zones||[])select.add(new Option(z.name,z.id));
+  field.append(select);
+  return field;
+}
 function renderTransfer(panel,card,send) {
   const t=card.transfer;
   const box=document.createElement('section');
@@ -106,8 +116,9 @@ function renderReceipt(panel,card,send) {
     <label>УПД · PDF или фото до 5 МБ (необязательно)
       <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
     <label><input type="checkbox" required> Товар и количество сверены с УПД</label>
-    <small>Товар поступит в зону приёмки. На K2 появится задание на размещение.</small>
+    <small>После приёмки проверьте задание на размещение.</small>
     <button class="primary">Провести приёмку → K2</button>`;
+  form.querySelector('small').before(documentZone(card,'Зона приёмки','Зона приёмки по умолчанию'));
   form.querySelector('span').textContent=[item.name,item.article,'Ожидается '+Number(item.quantity)].filter(Boolean).join(' · ');
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -117,7 +128,7 @@ function renderReceipt(panel,card,send) {
     button.disabled=true;
     try {
       await send('/ui/lines/'+card.id+'/receive',{version:card.version,confirmed:true,
-        number:data.get('number'),date:data.get('date'),quantity:data.get('quantity')},form.querySelector('[name=file]').files[0]);
+        number:data.get('number'),date:data.get('date'),quantity:data.get('quantity'),zoneId:data.get('zoneId')||undefined},form.querySelector('[name=file]').files[0]);
     } finally {button.disabled=false;}
   };
 }
@@ -278,6 +289,8 @@ function renderDispatch(panel,card,send) {
   add('p',summary);
   const button=add('button',issue?'Подтвердить отгрузку и списать товар':'Передать кладовщику → K5');
   button.type='button';
+  const zone=issue?documentZone(card,'Зона выдачи','По ведомости и резервам'):null;
+  if(zone)button.before(zone);
   button.dataset.testid=issue?'confirm-dispatch':'handoff-dispatch';
   button.dataset.warningKey=issue?'shipment.issue':'shipment.handoff';
   button.onclick=async()=>{
@@ -286,7 +299,10 @@ function renderDispatch(panel,card,send) {
       'Строка перейдёт на K5 без списания. Выдачу подтвердит кладовщик.',card.number,
       {field:issue?'Статус':'Этап',item:'Ведомость № '+doc.number+' · '+summary})) return;
     if (!button.isConnected) return;
-    if (issue) await send('/shipments/'+doc.id+'/ship',{confirmed:true});
+    if (issue) {
+      const selected=zone.querySelector('select').value;
+      await send('/shipments/'+doc.id+'/ship'+(selected?'?zoneId='+encodeURIComponent(selected):''),{confirmed:true});
+    }
     else await send('/lines/step',{dir:'next',confirmed:true,line:{id:card.id,version:card.version,process:card.process,step:card.step}});
   };
 }
@@ -475,6 +491,70 @@ function renderMixedPurchase(panel,card,send,refreshStock) {
   refresh.onclick=refreshStock;
 }
 
+function renderReservation(panel,card,send,refreshStock) {
+  const r=card.reservation;
+  if(!r){
+    if(card.reserveHint){
+      const hint=document.createElement('small');
+      hint.textContent=card.reserveHint;
+      panel.append(hint);
+    }
+    return;
+  }
+  const box=document.createElement('section');
+  box.className='reservation-controls';
+  const add=(tag,text)=>{
+    const node=document.createElement(tag);
+    node.textContent=text;
+    box.append(node);
+    return node;
+  };
+  const act=(title,path,params,question)=>{
+    const btn=add('button',title);
+    btn.type='button';
+    btn.onclick=async()=>{
+      if(confirm([card.number,card.item.article,question()].filter(Boolean).join('\n')))
+        await send(path,{lineId:card.id,version:card.version,...params()});
+    };
+    return btn;
+  };
+  panel.append(box);
+  add('strong','Резерв по строке');
+  add('p','Нужно '+r.quantity+' · Свободно '+r.free+' · В резерве '+r.held);
+  if(r.held){
+    add('p','Владелец резерва · '+(r.owners.join(', ')||'не определён'));
+    if(r.canRelease)act('Снять резерв','/order-actions/release',()=>({}),()=>'Освободить весь резерв строки ('+r.held+')?');
+    else add('small','Снять резерв может только его владелец до начала складских операций.');
+    return;
+  }
+  if(!r.canEdit){add('small','Изменить строку может автор заказа или администратор.');return;}
+  if(r.canReturn){
+    add('small','Закупка ещё не оформлена. Для исправления детали или резерва вернитесь к подбору.');
+    act('Вернуться к подбору M2','/order-actions/reselect',()=>({}),()=>'Вернуть строку на M2 без закупки?');
+    return;
+  }
+  if(r.canReserve){
+    const select=add('select','');
+    select.setAttribute('aria-label','Выбрать зону резерва');
+    select.add(new Option('Все зоны · '+r.free,''));
+    for (const z of r.zones)select.add(new Option(z.name+' · '+z.free,z.id));
+    const take=()=>Math.min(r.quantity,r.free,r.zones.find(z=>z.id===select.value)?.free??r.free);
+    const rest=()=>Number((r.quantity-take()).toFixed(3));
+    const preview=add('p','');
+    const submit=act('Зарезервировать','/supply/available',
+      ()=>({zoneId:select.value||undefined,full:!rest(),expectedQty:take()}),
+      ()=>select.selectedOptions[0].text+'\n'+preview.textContent+' Подтвердить?');
+    select.onchange=()=>{
+      preview.textContent='В резерв '+take()+' · К дозаказу '+rest()+'.';
+      submit.textContent=rest()?'Зарезервировать доступное и создать дозаказ':'Зарезервировать';
+    };
+    select.onchange();
+  } else add('small','Свободного остатка нет. Резерв невозможен до поступления товара.');
+  const refresh=add('button','Обновить остаток');
+  refresh.type='button';
+  refresh.onclick=refreshStock;
+}
+
 function renderLineProcess(panel, card, send, refreshStock) {
   const r = card.route;
   panel.replaceChildren();
@@ -563,6 +643,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
     else panel.textContent = card.statusTitle + ' · Процесс не назначен';
     if (card.billing && card.supplierOrder) renderBilling(panel,card,send);
     if (card.catalog) renderLineCatalog(panel,card,send);
+
     if (card.intake) {
       const button = document.createElement('button');
       const ready = document.createElement('strong');
@@ -591,6 +672,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
   const context = (card.number || 'Строка заказа') + ' · ' + card.statusTitle + '.';
   panel.dataset.level = r.level;
   if (!r.current) {
+
     panel.dataset.level = 'idle';
     add('strong',card.statusTitle + ' · ' + (card.process ? 'Проверьте маршрут' : 'Процесс не назначен'));
     if (!r.choices.length) {
@@ -622,7 +704,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
     return;
   }
   drawTimeline(panel,card.timeline,card.step,r.next?.n);
-  add('small',r.current.note + ' Статус строки — «'+card.statusTitle+'».');
+  add('small',(card.reservation && r.current.nodes.includes('M2')?'Подбор номенклатуры.':r.current.note) + ' Статус строки — «'+card.statusTitle+'».');
   if (!r.next) {
     if (card.documentControl) {
       add('p','Проверьте подписанный оригинал для каждой строки ведомости и отметьте подпись в данных этапа.');
@@ -635,6 +717,8 @@ function renderLineProcess(panel, card, send, refreshStock) {
   }
 
   if (card.catalog) renderLineCatalog(panel,card,send);
+
+  if(card.reservation && r.current.nodes.includes('M2') && r.next.nodes.includes('M3'))return;
   if (card.serviceReserve) {
     add('strong','Резерв для услуги не требуется');
     for (const text of r.blocks) add('p',text);
@@ -773,7 +857,8 @@ document.addEventListener('htmx:confirm',async event => {
   const params = JSON.parse(button.getAttribute('hx-vals'));
   if (!await lineWarnings.ask(button,button.dataset.prompt || 'Перевести выбранные строки?',button.dataset.from,button.dataset.to,
     'Шаг и статус будут сверены с документами. Если одна строка не пройдёт проверку, вся группа останется на месте.',
-    'Выбрано строк — '+params.ids.split(',').length+'.')) return;
+    'Выбрано строк — '+params.ids.split(',').length+'.',
+    {beforeApply:()=>lineWarnings.foldRows(params.ids.split(','))})) return;
   if (!button.isConnected) return;
   button.setAttribute('hx-vals',JSON.stringify({...params,confirmed:true}));
   event.detail.issueRequest(true);

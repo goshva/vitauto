@@ -30,7 +30,7 @@ export function stampName(when: Date = new Date()): string {
 /** Копии в папке, от свежих к старым. */
 export function listBackups(dir: string): BackupFile[] {
   return readdirSync(dir)
-    .filter((f) => f.endsWith('.dump'))
+    .filter((f) => /^vitauto-\d{8}-\d{6}\.dump$/.test(f))
     .map((f) => {
       const dump = join(dir, f);
       return {

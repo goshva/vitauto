@@ -11,6 +11,8 @@ import { partForOrder, seedParts } from './seed-parts.ts';
 import { seedInvoices } from './seed-invoices.ts';
 import { seedReturns } from './seed-returns.ts';
 import { seedMultiOrders } from './seed-multi-orders.ts';
+import { seedHappyCsv } from './seed-happy-csv.ts';
+import { savePicking } from '../src/picking.ts';
 
 // Новое пространство идентификаторов. Повторный запуск сохраняет ручные изменения.
 const id = (key: string) => createHash('md5').update('vitauto-full-grid-v1/' + key).digest('hex')
@@ -37,7 +39,9 @@ try {
     });
   }
   const customers = await seedMoscowCustomers(db);
-  const parts = await seedParts(db);
+  const check=process.argv.includes('--check');
+  const today=check ? (await db.query("select current_date::text as today")).rows[0].today : null;
+  const parts = await seedParts(db,check ? PROCESSES.flatMap(p=>p.steps.map(s=>p.id+'/'+s.n)) : undefined);
   const supplier = '66666666-6666-6666-6666-666666666604';
   const warehouse = demoWarehouse, cellFor = await demoCells(db);
   const car = await insert('car','car',{name:'Демоавтомобиль FULL',vin:'XTA00000000000001'});
@@ -62,20 +66,25 @@ try {
       code:'ДЕМО-'+inn,name:'Демо-договор · '+name,kind:'customer',counterparty_id:customer,
     });
     const number = `ПОЛН-${process.id}-${String(step.n).padStart(2,'0')}`;
-    const date = `2026-12-${String(step.n).padStart(2,'0')}`;
+    const date = today ?? `2026-12-${String(step.n).padStart(2,'0')}`;
     const completed = new Set(process.steps.filter(s => s.n <= step.n).flatMap(s => s.nodes));
     const has = (node: string) => completed.has(node);
+    const at=(node:string)=>check && step.nodes.includes(node);
+    const issue=at('K5');
+    const closing=at('M12') && process.steps[step.n]?.nodes.includes('M15');
     const priorShipment = ['return','return_mgr','return_internal'].includes(process.id);
-    const openingStock = priorShipment || process.id === 'defect' || has('M3');
+    // Заявки с N1 и M1 тоже дойдут до резерва после подбора на M2.
+    const beforeReserve = check && process.steps.some(s=>s.n>step.n && s.nodes.includes('M3'));
+    const openingStock = priorShipment || process.id === 'defect' || has('M3') || beforeReserve;
     const hasPurchase = has('M4') || process.id === 'return_mgr';
-    const signed = has('M15') && (priorShipment || has('M12'));
+    const signed = !!closing || has('M15') && (priorShipment || has('M12'));
     const hasLabor = has('G4');
     const orderTotal = price*qty + (hasLabor ? 3000 : 0);
     const order = await insert('customer_order',key+'/order',{number,date,operation:'sale',counterparty_id:customer,
       contract_id:contract,total:orderTotal,status: signed || has('G9') ? 'closed' : step.n === 1 ? 'new' : 'in_work'});
     const shipment = priorShipment || has('M12') ? await insert('shipment',key+'/shipment',{
       number:'ОТ-'+number,date,operation:'shipment',car_id:car,customer_order_id:order,counterparty_id:customer,
-      contract_id:contract,warehouse_id:warehouse,total:price*qty,status:signed ? 'closed' : priorShipment || has('K5') ? 'shipped' : 'new',
+      contract_id:contract,warehouse_id:warehouse,total:price*qty,status:signed ? 'closed' : priorShipment || (has('K5') && !issue) ? 'shipped' : 'new',
     }) : null;
     const purchaseQty = reference ? 12 : process.id === 'mixed_order' || process.id === 'car_repair_in' ? 1 : 2;
     const purchase = hasPurchase ? await insert('supplier_order',key+'/purchase',{
@@ -85,7 +94,7 @@ try {
     const receipt = has('K1') ? await insert('receipt',key+'/receipt',{
       number:'УПД-'+number,date,operation:'receipt',counterparty_id:supplier,warehouse_id:warehouse,posted:true,total:cost*purchaseQty,
     }) : null;
-    const work = has('G1') ? await insert('work_order',key+'/work',{
+    const work = has('G1') || (at('N1') && process.steps[step.n]?.nodes.includes('G1')) ? await insert('work_order',key+'/work',{
       number:'ЗН-'+number,date,counterparty_id:customer,car_id:car,service_type_id:'22222222-2222-2222-2222-222222222202',
       total:orderTotal,status:has('G9') ? 'closed' : has('G3') ? 'in_work' : 'new',closed_at:has('G9') ? date : null,
     }) : null;
@@ -98,8 +107,8 @@ try {
     const keyLine = key+'/line';
     const line = await insert('line',keyLine,{customer_order_id:order,supplier_order_id:purchase,supplier_offer_id:hasPurchase ? offer : null,
       receipt_id:receipt,work_order_id:work,shipment_doc_id:shipment,process_id:process.id,process_step:step.n,
-      status:stepAt(process.id,step.n)!.status,operation:'sale',nomenclature_id:identified ? product : null,
-      customer_id:customer,supplier_id:hasPurchase ? supplier : null,contract_id:contract,batch_id:batch,
+      status:issue?'ready_to_ship':at('M7') && process.id==='delivery_split'?'shipped':stepAt(process.id,step.n)!.status,operation:'sale',nomenclature_id:identified ? product : null,
+      customer_id:customer,supplier_id:hasPurchase || at('M13') ? supplier : null,contract_id:contract,batch_id:batch,
       cell_id:cell,zone_id:place?.zone_id ?? null,warehouse_id:warehouse,order_date:date,internal_order_number:number,
       quantity:qty,cost_price:identified ? cost : null,rrc:retail,coefficient:multiplier,sale_price:price,signed_original:signed,
       urgency:'Плановая',territory:'Москва',comment:step.titles.join(' / '),comment2:'Полный пример · '+number});
@@ -107,12 +116,12 @@ try {
     const linked = {customer_order_id:order,customer_id:customer,internal_order_number:number,order_date:date};
     // У закупки свой этап. В возврате поставщику исходная закупка относится к основному маршруту.
     const buyRoute = process.id === 'return_mgr' ? PROCESSES.find(p => p.id === 'happy')! : process;
-    const buyNode = receipt ? 'K1' : has('P2') ? 'P2' : has('P1') ? 'P1' : 'M4';
+    const buyNode = at('M7') ? 'M7' : receipt ? 'K1' : has('P2') ? 'P2' : has('P1') ? 'P1' : 'M4';
     const bought = purchase ? await insert('line',key+'/buy',{...linked,operation:'purchase',parent_line_id:line,
       process_id:buyRoute.id,process_step:buyRoute.steps.find(s => s.nodes.includes(buyNode))!.n,
       supplier_order_id:purchase,supplier_offer_id:offer,receipt_id:receipt,supplier_id:supplier,nomenclature_id:product,
       warehouse_id:warehouse,batch_id:batch,cell_id:cell,zone_id:place?.zone_id ?? null,quantity:purchaseQty,cost_price:cost,
-      status:receipt ? 'to_stock' : has('P2') ? 'in_transit' : 'ordered'}) : null;
+      status:at('M7') ? (process.id==='delivery_split'?'shipped':'paid') : receipt ? 'to_stock' : has('P2') ? 'in_transit' : 'ordered'}) : null;
     if (hasLabor) {
       const hour = await insert('unit','labor-hour',{code:'FULL-H',name:'нормо-час'});
       const labor = await insert('nomenclature','labor',{code:'FULL-REPAIR',name:'Установка и проверка детали',kind:'service',unit_id:hour});
@@ -125,7 +134,7 @@ try {
       kind,quantity,line_id:event === 'receipt' ? bought : line,work_order_id:kind === 'write_off' ? work : null,nomenclature_id:product,warehouse_id:warehouse,cell_id:cell,batch_id:batch,created_at:date,comment:number,
     });
     const reserveInbound = Math.min(qty,purchaseQty);
-    const fromStock = process.id === 'mixed_order' || process.id === 'car_repair_in' ? 1 : 2;
+    const fromStock = at('M3') || beforeReserve ? qty : process.id === 'mixed_order' || process.id === 'car_repair_in' ? 1 : 2;
     if (openingStock) await move('opening','receipt',fromStock);
     // Излишек закупки остаётся в хранении, даже если заказ уже уехал.
     const extra = receipt && purchaseQty>qty && has('M9') ? purchaseQty-qty : 0;
@@ -137,12 +146,15 @@ try {
     if (priorShipment && !has('N3') && !has('M16')) await move('prior-shipment','expense',qty);
     if (has('M3')) await move('stock-reserve','reserve',fromStock);
     if (has('K2')) await move('inbound-reserve','reserve',reserveInbound);
-    if (!priorShipment && (has('K5') || has('G3') || signed)) {
+    if (!priorShipment && ((has('K5') && !issue) || has('G3') || signed)) {
       const reserved = (has('M3') ? fromStock : 0) + (has('K2') ? reserveInbound : 0);
       if (reserved) await move('release','unreserve',reserved);
       await move('dispatch',has('G3') ? 'write_off' : 'expense',qty);
     }
     await insert('line_mark',keyLine,{marked:false});
+    if (at('K3') && process.steps[step.n-2]?.nodes.includes('M9'))
+      await savePicking(db,line,process.id,step.n-1,'11111111-aaaa-1111-1111-111111111102',false);
+    if (at('G4')) await db.query("update work_order set status='closed',closed_at=now() where id=$1",[work]);
     const examples = {
       ...(has('M9') ? {assembly_sent_date:date} : {}),
       ...(purchase ? {supplier_order_date:date,delivery_term:'2 дня',supplier_ship_territory:'Москва'} : {}),
@@ -155,11 +167,15 @@ try {
     count++;
   }
   await seedInvoices(db);
-  await seedReturns(db);
-  await seedMultiOrders(db);
-  await seedPicking(db);
-  await seedOrderMix(db);
-  await db.query(await Bun.file(new URL('./seed/line-services.sql',import.meta.url)).text());
+  await seedReturns(db,check);
+  if (check) {
+    await seedHappyCsv(db);
+  } else {
+    await seedMultiOrders(db);
+    await seedPicking(db);
+    await seedOrderMix(db);
+    await db.query(await Bun.file(new URL('./seed/line-services.sql',import.meta.url)).text());
+  }
   await db.query('commit');
   console.log(`Проверочные строки ПОЛН-: ${count}. Процессы: ${PROCESSES.length}.`);
 } catch (error) {

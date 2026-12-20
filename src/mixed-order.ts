@@ -1,13 +1,15 @@
 import type {Context} from 'hono';
+import {logReserve} from './line-reservation.ts';
 import type {PoolClient} from 'pg';
 import {z} from 'zod';
-import {roleOf} from './auth.ts';
+import {roleOf, actorOf} from './auth.ts';
 import {pool} from './db.ts';
 import {uuid} from './domain/uuid.ts';
 import {processById} from './domain/process-map.ts';
 import {createSupplierDraft,physicalSupplier} from './supplier-draft.ts';
 import {reserveAvailable} from './reserve.ts';
 import {Problem} from './problem.ts';
+import {checkLineOrderAuthor} from './domain/document-rights.ts';
 import {record} from './audit.ts';
 import {notifyStatus} from './notices.ts';
 
@@ -41,16 +43,19 @@ export async function buyShortage(db:PoolClient,c:Context,actor:string,id:string
   const step=processById('mixed_order')!.steps.find(s=>s.nodes.includes('M4'))!.n;
   let purchaseLine=id;
   if (stock>0) {
+    // Право ПО АВТОРУ ЗАКАЗА (W1-02): распределение создаёт строку дозаказа и меняет
+    // коммерческую позицию. Проверка до блокировки номенклатуры и первого движения.
+    const denial = await checkLineOrderAuthor(db, actorOf(c), id);
+    if (denial) throw denial;
     const split=await reserveAvailable(db,[{id,nomenclature_id:part,quantity:qty,status:'new'}],actor,stock);
     if (split.reservedQty!==stock || split.backorderIds.length!==1)
       throw new Problem(409,'stock_changed','Остаток изменился. Обновите карточку.');
     purchaseLine=split.backorderIds[0]!;
-    await db.query(`update line b set process_id=l.process_id,process_step=$3,status='ordered',
+    await logReserve(c,db,id,0,stock,'Частичный резерв смешанного заказа');
+    await db.query(`update line b set process_id=l.process_id,process_step=$3,status='ordered',to_order=false,
       internal_order_number=l.internal_order_number,order_date=l.order_date,warehouse_id=l.warehouse_id,
       sale_price=l.sale_price,rrc=l.rrc,coefficient=l.coefficient
       from line l where b.id=$1 and l.id=$2`,[purchaseLine,id,step]);
-    await db.query(`insert into line_order_part(line_id,part_no,inherited_key)
-      select $1,part_no,order_key from line_order_scope where id=$2`,[purchaseLine,id]);
   }
   const draft=await createSupplierDraft(db,purchaseLine,supplierId,actor);
   if (offerId && days!=null) await db.query(`update supplier_order set receipt_date=

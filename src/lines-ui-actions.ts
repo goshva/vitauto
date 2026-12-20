@@ -1,3 +1,5 @@
+import {checkLineOrderAuthor} from './domain/document-rights.ts';
+import {actorOf} from './auth.ts';
 import { oneOrder } from './order-scope.ts';
 import { paymentStage } from './payment-stage.ts';
 import { runSalesJob } from './sales-job.ts';
@@ -17,20 +19,6 @@ import { sessionHeaders } from './internal-call.ts';
 export const linesUiActions = new Hono();
 
 const opOf = (v: unknown): string => (v === 'purchases' ? 'purchase' : 'sale');
-
-/** Отмеченные строки в порядке обработки — так же, как их видит оператор. */
-async function markedIds(): Promise<{ id: string; status: string }[]> {
-  const r = await pool.query<{ id: string; status: string }>(
-    `select l.id, l.status from line l
-       join line_mark m on m.id = l.id and m.marked
-      where not l.deleted
-      order by l.order_date, l.id`,
-  );
-  if (r.rows.length) await oneOrder(pool,r.rows.map(l=>l.id));
-  return r.rows;
-}
-
-// --- M4: задание «В работе» -------------------------------------------------------
 
 linesUiActions.post('/ui/lines/job', async (c) => {
   const form = await c.req.parseBody();
@@ -69,9 +57,20 @@ linesUiActions.post('/ui/lines/supply', async (c) => {
     );
   }
 
-  for (const l of await markedIds()) {
+  const db=await pool.connect();
+  try {
+  await db.query('begin');
+  const {rows}=await db.query(`select l.id,l.status from line l join line_selection s on s.line_id=l.id
+    where s.actor_id=$1 and not l.deleted order by l.id for update of l`,[userIdOf(c)]);
+  for(const l of rows){
+    if(roleOf(c)==='storekeeper' && ['acceptance','to_stock','assembly','assembled'].includes(status)) continue;
+    const deny=await checkLineOrderAuthor(db,actorOf(c),l.id);
+    if(deny) throw deny;
+  }
+  if(rows.length) await oneOrder(db,rows.map(l=>l.id));
+  for (const l of rows) {
     if (!rule.from.includes(l.status)) continue;
-    const changed = await pool.query(
+    const changed = await db.query(
       `update line l set status = $2, version = version + 1, updated_at = now() where id = $1
          and not exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)
          and l.process_id is distinct from 'virtual_buy'
@@ -79,8 +78,10 @@ linesUiActions.post('/ui/lines/supply', async (c) => {
       [l.id, rule.to],
     );
     if (!changed.rowCount) continue;
-    await pool.query(`update line_mark set marked = false where id = $1`, [l.id]);
+    await db.query('delete from line_selection where line_id=$1 and actor_id=$2',[l.id,userIdOf(c)]);
   }
+  await db.query('commit');
+  }catch(e){await db.query('rollback');throw e;}finally{db.release();}
 
   return c.html(await linesPanel(op, filtersOfBody(form as Record<string, unknown>), roleOf(c), actorOfId(userIdOf(c))));
 });
@@ -109,22 +110,22 @@ linesUiActions.post('/ui/lines/import', async (c) => {
   );
 
   const order = await pool.query<{ id: string }>(
-    `insert into customer_order (number, operation, client_order_number, counterparty_id, contract_id, total)
-     values ('ЗК-' || to_char(now(), 'MMDD-HH24MISS'), 'sale', $1, $2, $3, 0) returning id`,
-    [String(form.clientNumber ?? ''), customer.rows[0]!.id, contract.rows[0]!.id],
+    `insert into customer_order (number, operation, client_order_number, counterparty_id, contract_id, total, author_id)
+     values ('ЗК-' || to_char(now(), 'MMDD-HH24MISS'), 'sale', $1, $2, $3, 0, $4) returning id`,
+    [String(form.clientNumber ?? ''), customer.rows[0]!.id, contract.rows[0]!.id, userIdOf(c)],
   );
 
   const line = await pool.query<{ id: string }>(
-    `insert into line (customer_order_id, operation, status, customer_id, contract_id, order_date)
-     values ($1, 'sale', 'new', $2, $3, current_date) returning id`,
-    [order.rows[0]!.id, customer.rows[0]!.id, contract.rows[0]!.id],
+    `insert into line (customer_order_id, operation, status, customer_id, contract_id, order_date, urgency, territory, author_id, quantity)
+     values ($1, 'sale', 'new', $2, $3, current_date, nullif($4,''), nullif($5,''), $6, $7) returning id`,
+    [order.rows[0]!.id, customer.rows[0]!.id, contract.rows[0]!.id,String(form.urgency??''),String(form.territory??''),userIdOf(c),/^\d+(?:[.,]\d{1,2})?$/.test(String(form.qty))?String(form.qty).replace(',','.'):null],
   );
 
   await pool.query(
-    `insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit)
-     values ($1, $2, $3, $4, $5, $6)`,
+    `insert into line_fact (id, client_order_number, fact_name, fact_qty, fact_article, fact_unit, vehicle_plate)
+     values ($1, $2, $3, $4, $5, $6, nullif($7,''))`,
     [line.rows[0]!.id, String(form.clientNumber ?? ''), name,
-      String(form.qty ?? ''), String(form.article ?? ''), String(form.unit ?? '')],
+      String(form.qty ?? ''), String(form.article ?? ''), String(form.unit ?? ''),String(form.vehiclePlate??'')],
   );
   await pool.query(`insert into line_mark (id, marked) values ($1, false)`, [line.rows[0]!.id]);
 

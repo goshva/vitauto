@@ -4,9 +4,9 @@ import { COLUMNS, parseCells, parsePasted, templateText } from './import-templat
 export function excelTemplate() {
   const book = utils.book_new();
   const examples = parsePasted(templateText()).rows.map(r =>
-    [r.name, r.article, Number(r.quantity), r.unit, r.plate, r.urgent ? 'да' : '', r.base, r.clientNumber]);
+    [r.urgencyText ?? '', r.plate, r.base, r.name, r.article, Number(r.quantity), r.unit]);
   const sheet = utils.aoa_to_sheet([[...COLUMNS], ...examples]);
-  sheet['!cols'] = [36,22,12,10,18,14,24,18].map(wch => ({wch}));
+  sheet['!cols'] = [44,18,20,48,24,14,12].map(wch => ({wch}));
   utils.book_append_sheet(book, sheet, 'Заявка');
   return new Uint8Array(write(book, {type:'array',bookType:'xlsx'}));
 }
@@ -14,12 +14,6 @@ export function excelTemplate() {
 const fail = (message: string) => ({rows: [], errors: [message]});
 
 export async function readOrder(file: File | string | undefined, text: string) {
-  const result = await parseOrder(file, text);
-  if (result.rows.length > 500) return fail('В одном заказе допускается до 500 строк.');
-  return result;
-}
-
-async function parseOrder(file: File | string | undefined, text: string) {
   if (!(file instanceof File) || !file.name) return parsePasted(text);
   if (text.trim()) return fail('Выберите один источник. Очистите текст или уберите файл.');
   if (file.size > 5 * 1024 * 1024) return fail('Размер файла превышает 5 МБ.');
@@ -30,11 +24,11 @@ async function parseOrder(file: File | string | undefined, text: string) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!(bytes[0] === 0x50 && bytes[1] === 0x4b || bytes[0] === 0xd0 && bytes[1] === 0xcf))
       return fail('Файл не является книгой Excel.');
-    const book = read(bytes, {type:'array', sheets:0, sheetRows:502, cellFormula:false, cellHTML:false});
+    const book = read(bytes, {type:'array', sheets:0, cellFormula:false, cellHTML:false});
     const sheet = book.Sheets[book.SheetNames[0]!];
     if (!sheet?.['!ref']) return fail('Первый лист книги пуст.');
     const range = utils.decode_range(sheet['!fullref'] || sheet['!ref']);
-    if (range.e.r >= 501 || range.e.c >= 100) return fail('Оставьте на первом листе до 500 деталей и до 100 столбцов.');
+    if (range.e.c >= 100) return fail('Оставьте на первом листе до 100 столбцов.');
     const rows: string[][] = [];
     for (let r = 0; r <= range.e.r; r++) {
       const row: string[] = [];

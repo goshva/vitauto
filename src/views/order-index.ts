@@ -118,12 +118,11 @@ export async function orderIndex(op:string,filters:FilterValues,role:string,mess
 }
 
 export async function orderBar(op:string,filters:FilterValues) {
-  const index = `<a href="/lines?mode=orders&amp;view=${view(op)}" data-testid="orders-view">Список заказов</a>`;
-  if (!filters.orderKey) return `<nav class="order-browser order-nav">${index}</nav>`;
+  if (!filters.orderKey) return '';
   const [o] = await orders(op,'',0,filters.orderKey);
-  if (!o) return `<nav class="order-browser order-nav">${index} / Заказ не найден</nav>`;
+  if (!o) return '';
   const url = '/lines?tasks=all&amp;view='+view(op)+'&amp;orderKey='+o.key;
-  return `<nav class="order-browser order-nav">${index} / <a href="${url}">${esc(o.number)}</a>
+  return `<nav class="order-browser order-nav"><a href="${url}">${esc(o.number)}</a>
     <strong>${esc(o.customer)}</strong> <span>Активно ${o.active} из ${o.total}</span> ${meter(o)}
   </nav>`;
 }

@@ -31,6 +31,20 @@ function renderLineCatalog(panel, card, send) {
   hint.setAttribute('role','status');
   const results = add('div','');
   results.className = 'm2-results';
+  const actions = add('div','');
+  actions.className = 'm2-catalog-actions';
+  const nameSearch = document.createElement('button');
+  nameSearch.type = 'button';
+  nameSearch.hidden = true;
+  nameSearch.textContent = 'Искать по названию заявки';
+  actions.append(nameSearch);
+  const addPart = document.createElement('a');
+  addPart.href = '/directories?kind=nomenclature';
+  addPart.target = '_blank';
+  addPart.rel = 'noopener';
+  addPart.textContent = 'Добавить позицию в номенклатуру';
+  addPart.hidden = true;
+  actions.append(addPart);
   const button = add('button','');
   button.type = 'button';
   lineWarnings.label(button,'catalog.bind','Привязать номенклатуру');
@@ -41,6 +55,8 @@ function renderLineCatalog(panel, card, send) {
     chosen = null;
     button.disabled = true;
     results.replaceChildren();
+    nameSearch.hidden = true;
+    addPart.hidden = true;
     const q = input.value.trim();
     if (q.length < 3) {
       hint.textContent = 'Введите от трёх символов артикула или названия.';
@@ -55,8 +71,12 @@ function renderLineCatalog(panel, card, send) {
         const items = await res.json();
         if (signal.aborted || !box.isConnected) return;
         const exact = items.filter(p=>p.article?.trim().toLowerCase()===q.toLowerCase());
+        const canSearchByName = !!part.name?.trim() && q.toLowerCase() !== part.name.trim().toLowerCase();
         hint.textContent = exact.length ? 'Точных совпадений по артикулу · '+exact.length
           : items.length ? 'Выберите подходящую позицию из списка.' : 'Совпадений нет. Попробуйте другое название или артикул.';
+        nameSearch.hidden = exact.length > 0 || !canSearchByName;
+        addPart.hidden = exact.length > 0;
+        nameSearch.textContent = 'Искать по названию заявки: '+part.name;
         for (const item of items) {
           const option = document.createElement('label');
           const radio = document.createElement('input');
@@ -77,6 +97,7 @@ function renderLineCatalog(panel, card, send) {
       }
     },delay);
   }
+  nameSearch.onclick = () => { input.value = part.name.trim(); search(0); };
   input.oninput = () => search(250);
   button.onclick = async () => {
     const selected = chosen;

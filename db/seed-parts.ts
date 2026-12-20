@@ -7,9 +7,14 @@ import { pool } from '../src/db.ts';
 // «Остатки и операции2 (1).xlsx»: Код, Код аналога, Наименование, Артикул.
 // Код аналога может ссылаться на позицию вне выгрузки или совпадать с кодом детали.
 type Part = [code: string, analog: string, name: string, article: string];
-export async function seedParts(db: PoolClient) {
+export async function seedParts(db: PoolClient, keys?:string[]) {
   const file = new URL('./seed/parts-catalog.ndjson.gz',import.meta.url);
-  const rows: Part[] = gunzipSync(readFileSync(file)).toString('utf8').trimEnd().split('\n').map(s => JSON.parse(s));
+  let rows: Part[] = gunzipSync(readFileSync(file)).toString('utf8').trimEnd().split('\n').map(s => JSON.parse(s));
+  const candidates=rows.filter(([,analog,,article]) => analog && article);
+  if (keys) {
+    const codes=new Set(keys.map(key=>partForOrder(candidates,key).code));
+    rows=rows.filter(([code])=>codes.has(code));
+  }
   await db.query("select pg_advisory_xact_lock(hashtext('vitauto-stock-parts-v1'))");
   await db.query('create temp table seed_parts(code text primary key, analog text, name text, article text, id uuid unique) on commit drop');
   for (let i=0; i<rows.length; i+=5000) {
@@ -26,7 +31,7 @@ export async function seedParts(db: PoolClient) {
     from seed_parts p left join seed_parts a on a.code=p.analog and a.id<>p.id
     on conflict (id) do nothing`);
   console.log(`Справочник деталей: ${rows.length}, добавлено: ${inserted.rowCount}`);
-  return rows.filter(([,analog,,article]) => analog && article);
+  return candidates;
 }
 
 export function partForOrder(parts: Part[], key: string) {

@@ -227,7 +227,7 @@ describe('БТ п. 18 · оформление возврата по найден
     const before = Number((await pool.query<{ n: string }>(
       `select count(*)::text n from return_order`)).rows[0]!.n);
 
-    const r = await uiPost('/ui/returns/from-found', { lineId: [id] }, asStore);
+    const r = await uiPost('/ui/returns/from-found', { warehouseConfirmed:'true', lineId: [id] }, asStore);
     expect(r.status).toBe(200);
     expect(await r.text()).toContain('data-testid="find-done"');
 
@@ -242,7 +242,7 @@ describe('БТ п. 18 · оформление возврата по найден
 
   test('возврат записывает АВТОРА — опознал конкретный кладовщик', async () => {
     const id = await soldLine();
-    await uiPost('/ui/returns/from-found', { lineId: [id] }, asStore);
+    await uiPost('/ui/returns/from-found', { warehouseConfirmed:'true', lineId: [id] }, asStore);
 
     const r = await pool.query<{ author_id: string | null }>(
       `select author_id from return_order order by created_at desc limit 1`);
@@ -277,7 +277,7 @@ describe('БТ п. 18 · оформление возврата по найден
 
     const before = Number((await pool.query<{ n: string }>(
       `select count(*)::text n from return_order`)).rows[0]!.n);
-    await uiPost('/ui/returns/from-found', { lineId: [first, second] }, asStore);
+    await uiPost('/ui/returns/from-found', { warehouseConfirmed:'true', lineId: [first, second] }, asStore);
     const after = Number((await pool.query<{ n: string }>(
       `select count(*)::text n from return_order`)).rows[0]!.n);
 
@@ -293,7 +293,7 @@ describe('БТ п. 18 · оформление возврата по найден
 
   test('механик возврат не оформит', async () => {
     const id = await soldLine();
-    const r = await uiPost('/ui/returns/from-found', { lineId: [id] }, asMechanic);
+    const r = await uiPost('/ui/returns/from-found', { warehouseConfirmed:'true', lineId: [id] }, asMechanic);
     expect(r.status).toBe(403);
   });
 });
@@ -310,7 +310,7 @@ describe('БТ п. 18 · право на возврат появилось у AP
     const denied = await request('/returns', {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie: asMechanic },
-      body: JSON.stringify({ kind: 'client' }),
+      body: JSON.stringify({ kind: 'client', warehouseConfirmed: true }),
     });
     expect(denied.status, 'механик оформил возврат').toBe(403);
   });
@@ -320,14 +320,11 @@ describe('БТ п. 18 · право на возврат появилось у AP
       await seedExtra.clear();
       await seedProcess('happy');
       const id = await soldLine();
-      await pool.query(
-        `insert into line_mark (id, marked) values ($1, true)
-         on conflict (id) do update set marked = true`, [id]);
-
+      // Явная позиция не требует изменения общей отметки.
       const r = await request('/returns', {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie },
-        body: JSON.stringify({ kind: 'client' }),
+        body: JSON.stringify({ kind: 'client', warehouseConfirmed: true,lineIds:[id] }),
       });
       expect(r.status, `${who} не смог оформить возврат`).toBe(201);
     }

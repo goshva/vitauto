@@ -32,6 +32,7 @@ export interface AnalogOption {
   name: string;
   article: string | null;
   onHand: string;
+  available:string;
 }
 
 export interface PurchaseFormProps {
@@ -45,17 +46,17 @@ export interface PurchaseFormProps {
 }
 
 /** «У кого и по какой цене» — то, ради чего форма и существует. */
-function historyBlock(rows: PurchaseHistoryRow[]): string {
+export function historyBlock(rows: PurchaseHistoryRow[]): string {
   if (rows.length === 0) {
     return `<p class="hint" data-testid="purchase-no-history">
-      Позицию ещё не покупали — выбирайте поставщика сами.</p>`;
+      Нет проведённых поступлений по этой позиции.</p>`;
   }
 
   const list = rows.map((h) => `<li data-testid="purchase-history-row">
     <strong>${esc(h.supplier ?? 'поставщик не указан')}</strong>
     — ${esc(h.price ?? 'цена не указана')} ₽
     ${h.date ? `· ${esc(h.date)}` : ''}
-    ${h.number ? `· ${esc(h.number)}` : ''}
+    ${h.number ? `· Приход № ${esc(h.number)}` : ''}
   </li>`).join('\n    ');
 
   return `<div class="purchase-history" data-testid="purchase-history">
@@ -65,14 +66,14 @@ function historyBlock(rows: PurchaseHistoryRow[]): string {
 }
 
 /** «Аналоги» — чем заменить, если позиции нет. */
-function analogsBlock(rows: AnalogOption[]): string {
+export function analogsBlock(rows: AnalogOption[]): string {
   if (rows.length === 0) {
     return `<p class="hint" data-testid="purchase-no-analogs">Аналогов не заведено.</p>`;
   }
 
   const list = rows.map((a) => `<li data-testid="purchase-analog-row">
     ${esc(a.name)}${a.article ? ` · ${esc(a.article)}` : ''}
-    — на складе ${esc(a.onHand)}
+    — доступно ${esc(a.available)} из ${esc(a.onHand)}
   </li>`).join('\n    ');
 
   return `<div class="purchase-analogs" data-testid="purchase-analogs">

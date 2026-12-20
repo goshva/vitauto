@@ -12,13 +12,20 @@ export interface ActionsContext {
 
 export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): string {
   const count = lines.length;
+  const suppliers=[...new Map(lines.filter(l=>l.vendorId).map(l=>[l.vendorId!,{id:l.vendorId!,name:l.vendorName||'Поставщик'}])).values()];
+  const supplierLinks=suppliers.map(s=>`<a class="selected-supplier-card" data-testid="selected-supplier-card" href="/directories?kind=suppliers&amp;focus=${encodeURIComponent(s.id)}#dir-${encodeURIComponent(s.id)}">Карточка поставщика · ${esc(s.name)}</a>`).join('');
   const hidden = ctx.hiddenMarkedIds?.length ?? 0;
   const excluded=new Set(ctx.hiddenMarkedIds);
   const warehouse=ctx.role==='storekeeper' && lines.some(l=>l.pending);
   const transfers=warehouse ? lines.filter(l=>!excluded.has(l.id) && l.unseenTask) : [];
   const review=transfers.length && new Set(transfers.map(l=>l.orderKey)).size===1
     ? `<button type="button" class="open-line-card" data-testid="review-transfers" data-line="${esc(transfers[0]!.id)}">Открыть задание № ${esc(transfers[0]!.position ?? '')} · Осталось просмотреть ${transfers.length}</button>` : '';
-  const clearHidden=warehouse && hidden ? `<button type="button" hx-post="/ui/lines/select-page"
+  const canReserve=ctx.view==='sale' && ['admin','manager'].includes(ctx.role??'') && count>0;
+  const reserve=canReserve ? `<span class="reserve-selection" data-reserve-lines="${esc(JSON.stringify(lines.map(({id,version})=>({id,version}))))}">
+    <button type="button" data-bulk-reserve="full"${hidden?' disabled':''}>Зарезервировать</button>
+    <button type="button" data-bulk-reserve="partial"${hidden?' disabled':''}>Резерв с дозаказом</button>
+    <output role="status"></output></span>` : '';
+  const clearHidden=(warehouse || canReserve) && hidden ? `<button type="button" hx-post="/ui/lines/select-page"
     hx-target="#lines-panel" hx-swap="outerHTML" hx-include="#lines-filter"
     hx-vals="${esc(JSON.stringify({selected:'false',ids:ctx.hiddenMarkedIds!.join(',')}))}">Снять выбор со скрытых (${hidden})</button>` : '';
   let hint = '';
@@ -55,16 +62,16 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
   }
   const pick = [...groups.values()].filter(g=>g.length<count).map(g=>{
     const first=g[0]!;
-    const label=first.issueId?' · № '+first.issueNumber:first.purchaseReady?' для закупки':first.draftReady?' для ведомости':first.draftId?' для передачи на K5':
-      groups.size>1?' · '+stepAt(first.processId!,first.processStep!)?.nodes.join('+'):'';
+    const label=first.issueId?'ведомость № '+first.issueNumber:first.purchaseReady?'строки для закупки':first.draftReady?'строки к ведомости':first.draftId?'передачу на K5':
+      (stepAt(first.processId!,first.processStep!)?.nodes.join('+') ?? 'этот этап');
     const params={ids:lines.filter(l=>!g.includes(l)).map(l=>l.id).join(','),selected:'false'};
     return `<button type="button" class="pick-ready" data-testid="pick-ready"
-      title="Снять отметки с остальных строк. Переход подтверждается отдельно."
+      title="Оставить выбранную группу строк. Переход по ней подтверждается отдельно."
       hx-post="/ui/lines/select-page" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
-      hx-disabled-elt=".pick-ready, .row-mark, .page-mark" hx-vals="${esc(JSON.stringify(params))}">Выбрать готовые${esc(label)} (${g.length})</button>`;
+      hx-disabled-elt=".pick-ready, .row-mark, .page-mark" hx-vals="${esc(JSON.stringify(params))}">Оставить только ${esc(label)} (${g.length})</button>`;
   }).join('');
   if (pick) {
-    hint = 'Остальные строки останутся на текущем шаге.';
+    hint = 'Строки находятся на разных этапах. Оставьте одну группу для общего перехода.';
   }
   const report = checked.length ? `<details class="batch-review order-commands">
     <summary>${issuing ? 'Строки к выдаче · '+checked.length : warehouse ? 'Задания по строкам · '+checked.length : purchasing ? 'Готовы к закупке · '+eligible.filter(l=>l.purchaseReady).length+' из '+checked.length : drafting ? 'Готовы к оформлению ведомости · '+draftCount+' из '+checked.length : 'Готовы к переходу · '+ready+' из '+checked.length}</summary>
@@ -80,6 +87,8 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
     <div class="selection-tools">
       <span>Выбрано <strong class="marked-count" data-testid="mark-count">${count}</strong></span>
       ${review} ${report} ${pick} ${clearHidden}
+      ${reserve}
+      ${supplierLinks}
       ${steps}
       <span class="hint" role="status" data-testid="actions-hint">${esc(hint)}</span>
       ${hidden ? `<a data-testid="reveal-selection" href="/lines?view=${ctx.view==='purchase'?'purchases':'sales'}&amp;tasks=all&amp;marked=true">Показать</a>` : ''}

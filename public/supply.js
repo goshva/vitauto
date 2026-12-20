@@ -30,14 +30,31 @@ document.addEventListener('click', async event => {
       const vendor = supplier || btn.parentElement.querySelector('.supply-vendor')?.value;
       if (!vendor) throw Error('Выберите поставщика.');
       const order = {lineId:id,supplierId:vendor,offerId:offer};
+      if (offer) order.offerTerms={price:btn.dataset.price,days:btn.dataset.days===''?null:Number(btn.dataset.days)};
       if (btn.dataset.days) {
         const date = new Date();
         date.setDate(date.getDate()+Number(btn.dataset.days));
         order.receiptDate = [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
       }
       await sendSupply('/supplier-orders',order);
-    } else if (action === 'reserve') await sendSupply('/supply/available',{lineId:id});
+    } else if (action === 'reserve') await sendSupply('/supply/available',{lineId:id,zoneId:btn.dataset.zone,version:Number(btn.dataset.version)||undefined});
     else await sendSupply('/lines/transition',{lineId:id,to:action});
     location.reload();
   } catch (error) { supplyMessage(error.message); btn.disabled = false; }
+});
+
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(!form.matches('.supply-match'))return;
+  event.preventDefault();
+  const button=form.querySelector('button');
+  if(button.disabled||!confirm('Сопоставить строку с выбранной деталью?'))return;
+  button.disabled=true;
+  try{
+    await sendSupply('/ui/lines/'+form.dataset.id+'/catalog',{
+      version:Number(form.dataset.version),previousId:form.dataset.previous||undefined,
+      nomenclatureId:form.elements.nomenclatureId.value,confirmed:true
+    });
+    location.reload();
+  }catch(error){form.querySelector('output').textContent=error.message;button.disabled=false;}
 });

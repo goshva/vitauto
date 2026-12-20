@@ -95,21 +95,23 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <script>${UI_SCRIPT}</script>
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css?v=compact-5">
   ${active === 'tasks' ? '<link rel="stylesheet" href="/static/manager.css">' : ''}
   ${active === 'processes' ? '<link rel="stylesheet" href="/static/processes.css">' : ''}
   <script src="/static/login-return.js" defer></script>
   <script src="/static/registerSW.js" defer></script>
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/ui-feedback.js" defer></script>
   ${active === 'directories' ? '<link rel="stylesheet" href="/static/directories.css">' : ''}
   ${active === 'client-import' ? '<link rel="stylesheet" href="/static/order-parties.css"><script defer src="/static/order-parties.js"></script>' : ''}
-  ${active === 'unidentified' ? '<script src="/static/part-search.js" defer></script>' : ''}
-  ${active === 'supply' ? '<script src="/static/supply.js" defer></script>' : ''}
-  ${active === 'lines' ? '<script src="/static/line-confirm.js" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js" defer></script><script src="/static/line-catalog.js" defer></script><link rel="stylesheet" href="/static/inline-catalog.css"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=order-items" defer></script>' : ''}
+  ${(active === 'unidentified'||active==='supply') ? '<script src="/static/part-search.js" defer></script>' : ''}
+  ${active === 'supply' ? '<script src="/static/supply.js?v=compact-5" defer></script>' : ''}
+  ${active === 'lines' ? '<script src="/static/line-confirm.js?v=pricing-1" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js?v=compact-5" defer></script><script src="/static/line-catalog.js" defer></script><link rel="stylesheet" href="/static/inline-catalog.css"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js?v=compact-5" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=compact-5" defer></script>' : ''}
   <link rel="stylesheet" href="/static/action-icons.css">
-  <script defer src="/static/action-icons.js"></script>
+  <script defer src="/static/action-icons.js?v=compact-5"></script>
 </head>
 <body data-testid="${esc(testId)}">
+<div id="request-progress" class="request-progress" aria-hidden="true"><span></span></div>
 <div class="app">
   <nav class="navbar" aria-label="Разделы">
     <div class="brand"><span class="logo">А</span><span class="label">АРМ</span></div>
@@ -118,6 +120,8 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
       <span class="pill">${icon('collapse')}</span><span class="label">Свернуть</span>
     </button>
     ${items}
+    ${who && ['admin','manager','storekeeper'].includes(who)?`<a href="/order-actions" title="Операции и напоминания" data-testid="nav-order-actions">
+      <span class="pill">${icon('tasks')}</span><span class="label">Напоминания<span hx-get="/order-actions/due" hx-trigger="load, every 60s"></span></span></a>`:''}
     <div class="spacer"></div>
     <button type="button" onclick="armTheme()" data-testid="theme-toggle"
       title="Сменить тему" aria-label="Сменить тему">

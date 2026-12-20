@@ -1,7 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { guard, userIdOf, actorOf } from './auth.ts';
-import { checkAuthor } from './domain/document-rights.ts';
-import { lockNomenclatures } from './stock-moves.ts';
+import { guard, userIdOf } from './auth.ts';
+import { activeHolds, requireOwner } from './reservation-ledger.ts';
+import { lockNomenclatures,reservedOf } from './stock-moves.ts';
+import {logReserve,resetReleasedLine} from './line-reservation.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
@@ -93,6 +94,7 @@ stock.openapi(createRoute({
     warehouseId: uuid,
     cellId: uuid.optional(),
     batchId: uuid.optional(),
+    lineId: uuid.optional(),
     kind: z.enum(MOVE_KINDS),
     quantity: z.string().describe('Количество; для расхода укажите положительное число'),
     comment: z.string().optional(),
@@ -101,11 +103,13 @@ stock.openapi(createRoute({
     201: { description: 'Движение создано', content: { 'application/json': { schema: z.object({
       moveId: uuid, onHand: z.string(),
     }) } } },
-    400: { description: 'Номенклатура не найдена или количество не число' },
+    400: { description: 'Некорректные данные движения' },
+    403: { description: 'Недостаточно прав или резерв другого сотрудника' },
+    409: { description: 'Резерв отсутствует, неоднозначен или количество превышает остаток' },
   },
 }), async (c) => {
   const body = c.req.valid('json');
-  const denial = guard(c, 'stock.issue');
+  const denial = guard(c, body.kind === 'unreserve' ? 'line.transition' : 'stock.issue');
   if (denial) return problemResponse(c, denial);
 
 
@@ -125,39 +129,42 @@ stock.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    if(body.lineId && body.kind==='unreserve')
+      await client.query('select id from line where id=$1 for update',[body.lineId]);
     await lockNomenclatures(client,[body.nomenclatureId]);
 
-    // Снятие резерва — только автором (ФТ v2 п. 10: «система сверяет автора»).
-    //
-    // Проверка ДО вставки: движение, которое всё равно откатят, не должно попадать
-    // в базу даже на мгновение — иначе в журнале остался бы след от отказа.
+    if(body.lineId && body.kind!=='unreserve')
+      throw new Problem(400,'bad_request','Для резерва по строке используйте действие заказа.');
     if (body.kind === 'unreserve') {
-      const owner = await client.query<{ author_id: string | null }>(
-        `select author_id from stock_move
-          where kind = 'reserve' and nomenclature_id = $1
-            and warehouse_id is not distinct from $2
-          order by created_at desc limit 1`,
-        [body.nomenclatureId, body.warehouseId],
-      );
-      const denial = checkAuthor(actorOf(c), owner.rows[0]?.author_id ?? null);
-      if (denial) {
-        await client.query('rollback');
-        return problemResponse(c, denial);
-      }
+      if(!body.lineId && !body.batchId && !body.cellId)
+        throw new Problem(409,'reserve_ambiguous','Укажите строку, партию или ячейку резерва.');
+      const holds = (await activeHolds(client,body.nomenclatureId,body.lineId)).filter(h =>
+        h.warehouseId===body.warehouseId && (!body.cellId || h.cellId===body.cellId)
+        && (!body.batchId || h.batchId===body.batchId));
+      if(!holds.length) throw new Problem(409,'reserve_not_found','Активный резерв не найден.');
+      const h=holds[0]!;
+      if(holds.length!==1 || h.lineId!==(body.lineId??null))
+        throw new Problem(409,'reserve_ambiguous','Укажите конкретную строку резерва.');
+      requireOwner(h,userIdOf(c));
+      body.cellId=h.cellId??undefined;
+      body.batchId=h.batchId??undefined;
+      if(qty>Number(h.qty) || Math.round(qty*1000)/1000!==qty)
+        throw new Problem(409,'reserve_exceeded','Проверьте количество и остаток резерва.');
     }
 
     const move = await client.query<{ id: string }>(
-      // Автор движения (ФТ v2 п. 10): без него «снять резерв» не с чем сверять.
-      // Для незалогиненного (демо и тесты по заголовку) остаётся null — и тогда
-      // снять резерв может любой с правом: сверять не с чем, и запрет сломал бы
-      // демонстрацию, ничего не защитив.
-      `insert into stock_move (nomenclature_id, warehouse_id, cell_id, batch_id, kind, quantity, comment, author_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
-       returning id`,
-      [body.nomenclatureId, body.warehouseId, body.cellId ?? null, body.batchId ?? null,
-        body.kind, qty, body.comment ?? null, userIdOf(c)],
+      `insert into stock_move (nomenclature_id, warehouse_id, cell_id, batch_id, kind, quantity, comment, author_id,line_id)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+      [body.nomenclatureId,body.warehouseId,body.cellId??null,body.batchId??null,body.kind,
+       qty,body.comment??null,userIdOf(c),body.lineId??null],
     );
 
+    if(body.lineId && body.kind==='unreserve'){
+      const after=await reservedOf(client,body.lineId);
+      if(!after)await resetReleasedLine(client,body.lineId);
+      else await client.query('update line set version=version+1,updated_at=now() where id=$1',[body.lineId]);
+      await logReserve(c,client,body.lineId,Math.round((after+qty)*1000)/1000,after,'Снятие резерва на складе');
+    }
     // Остаток читаем из представления сразу после движения: оператор должен видеть,
     // что получилось, а не искать это в другом экране.
     const balance = await client.query<{ on_hand: string }>(

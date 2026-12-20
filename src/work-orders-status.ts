@@ -2,12 +2,13 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { PoolClient } from 'pg';
 import { addMove,lockNomenclatures,reservedOf } from './stock-moves.ts';
 import { pendingMessage } from './zone-tasks.ts';
-import { guard } from './auth.ts';
+import { guard, actorOf } from './auth.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
 import { WORK_ORDER_STATES, checkWorkOrderTransition } from './domain/work-order-state.ts';
+import { checkAuthor } from './domain/document-rights.ts';
 import { loadOrProblem } from './work-orders-flow.ts';
 import { record } from './audit.ts';
 
@@ -92,7 +93,7 @@ workOrdersStatus.openapi(createRoute({
       await client.query('rollback');
       return problemResponse(c,new Problem(409,'transfer_pending',pendingMessage));
     }
-    const written = to === 'closed' ? await writeOffParts(client, id) : 0;
+    const written = to === 'closed' ? await writeOffParts(client, id, actorOf(c)) : 0;
 
     await client.query('commit');
 
@@ -130,6 +131,7 @@ workOrdersStatus.openapi(createRoute({
 async function writeOffParts(
   client: PoolClient,
   workOrderId: string,
+  actor: { userId: string | null; role: string | null },
 ): Promise<number> {
   const parts = await client.query(
     `select l.id, l.nomenclature_id, l.quantity,l.warehouse_id,l.cell_id,l.batch_id,
@@ -159,7 +161,24 @@ async function writeOffParts(
       if (!ok.rowCount) throw new Problem(409,'shortage','Проверьте остаток в ячейке выдачи по заказ-наряду.');
       const at = {nomenclatureId:p.nomenclature_id,warehouseId:p.warehouse_id,cellId:p.cell_id,
         batchId:p.batch_id,lineId:p.id,workOrderId};
-      if (held>0) await addMove(client,{...at,kind:'unreserve',quantity:held});
+      if (held>0) {
+        // W1-04: списание по наряду гасит резерв ЭТОЙ строки (p.id однозначен) и
+        // только владельцем резерва; чужой резерв не списывается молча при выдаче.
+        const owner = await client.query<{ author_id: string | null }>(
+          `select author_id from stock_move
+             where line_id = $1 and kind = 'reserve' and nomenclature_id = $2
+            order by created_at desc limit 1`,
+          [p.id, p.nomenclature_id],
+        );
+        if (!owner.rowCount || !owner.rows[0]?.author_id) {
+          // Исторический резерв без владельца не снимается «по строке»: его не
+          // списывает и выдача — остаётся до разбора (ТЗ: снимать только владельцу).
+          throw new Problem(409,'reserve_owner','Резерв строки без владельца: выдача по наряду его не снимает. Разберите запись в отчёте.');
+        }
+        const denial = checkAuthor(actor, owner.rows[0]?.author_id ?? null);
+        if (denial) throw new Problem(409,'reserve_owner','Резерв строки держит другой пользователь: выдача его не снимает.');
+        await addMove(client,{...at,kind:'unreserve',quantity:held});
+      }
       await addMove(client,{...at,kind:'write_off',quantity:p.quantity,comment:'Списание по заказ-наряду'});
       continue;
     }

@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 //
 // Локально используется СИСТЕМНЫЙ Chrome (`channel: 'chrome'`): он не требует
 // `npx playwright install chromium` (≈150 МБ). В CI ставится штатный chromium.
-const useSystemChrome = !process.env.CI;
+const useSystemChrome = !process.env.CI && !process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
 const PORT = Number(process.env.PROTO_PORT ?? 18190);
 
 export default defineConfig({
@@ -31,7 +31,7 @@ export default defineConfig({
     // Chromium уходит через прокси и не исключает loopback — получается
     // «health ok, а page.goto висит». `proxy: { server: 'direct://' }` НЕ работает:
     // Playwright принимает это как имя хоста (проверено в pwa).
-    launchOptions: { args: ['--no-proxy-server'] },
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, args: ['--no-proxy-server'] },
     // СИСТЕМНЫЙ CHROME — ЗДЕСЬ, А НЕ В ПРОЕКТЕ: иначе проект-установка входа брал бы
     // штатный chromium, которого на машине нет, и падал бы «run playwright install».
     ...(useSystemChrome ? { channel: 'chrome' as const } : {}),

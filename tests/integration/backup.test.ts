@@ -112,6 +112,15 @@ describe('копии · имена, перечень, уборка', () => {
     expect(a < b, 'имена не сортируются по времени').toBe(true);
   });
 
+  test('Ручные дампы не подменяют последнюю копию и не участвуют в ротации', () => {
+    const manual=join(dir,'vitauto_proto_pre_offers_123.dump');
+    writeFileSync(manual,'manual');
+    writeFileSync(join(dir,'vitauto-20261220-121200.dump'),'scheduled');
+    expect(listBackups(dir).map(b=>b.stamp)).toEqual(['20261220-121200']);
+    prune(dir,1);
+    expect(existsSync(manual)).toBe(true);
+  });
+
   test('перечень отдаёт свежие первыми', () => {
     for (const s of ['20261115-100000', '20261115-120000', '20261115-110000']) {
       writeFileSync(join(dir, `vitauto-${s}.dump`), 'x');

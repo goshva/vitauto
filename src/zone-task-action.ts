@@ -1,3 +1,6 @@
+import {activeHolds} from './reservation-ledger.ts';
+import {reservedOf} from './stock-moves.ts';
+import {logReserve} from './line-reservation.ts';
 import type { Context } from 'hono';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -64,18 +67,33 @@ async function execute(db:PoolClient,t:Transfer,actor:string) {
     throw new Problem(409,'shortage','Недостаточно товара в исходной ячейке с учётом чужих резервов. Перемещение не проведено.');
   if (!q.global_ok)
     throw new Problem(409,'shortage','Недостаточно свободного остатка по артикулу с учётом резервов во всех партиях. Перемещение не проведено.');
+  if(held) {
+    const holds=await activeHolds(db,t.nomenclature_id,t.line_id);
+    const owners=new Set(holds.map(row=>row.owner));
+    if(owners.size!==1 || !holds[0]?.owner) throw new Problem(409,'reserve_owner','Не определён единственный владелец резерва.');
+    q.owner=holds[0].owner;
+  }
   const base={nomenclatureId:t.nomenclature_id,lineId:t.line_id,comment:'Перемещение '+t.id,authorId:actor};
   const source={...base,warehouseId:t.warehouse_id,batchId:t.batch_id,cellId:t.source_cell};
   const destination={...source,cellId:t.target_cell};
-  if (local) await addMove(db,{...source,kind:'unreserve',quantity:q.local_qty});
-  if (loose) await addMove(db,{...base,kind:'unreserve',quantity:q.loose});
+  // W1-04: адресный резерв переносится вместе с владельцем (q.owner — автор reserve-
+  // движения, не автор заказа). Без владельца (исторический резерв) — отказ без
+  // перемещения: снимать «по товару» запрещено (ТЗ). Чужой резерв владелец не двигает.
+  if (local) {
+    if (!q.owner) throw new Problem(409,'reserve_owner','Резерв строки без владельца: перемещение не проводит кладовщик. Снимите резерв владельцем.');
+    await addMove(db,{...source,kind:'unreserve',quantity:q.local_qty});
+  }
+  if (loose) {
+    if (!q.owner) throw new Problem(409,'reserve_owner','Безадресный резерв строки без владельца: перемещение не проводит кладовщик.');
+    await addMove(db,{...base,kind:'unreserve',quantity:q.loose});
+  }
   await addMove(db,{...source,kind:'transfer_out',quantity:t.quantity});
   await addMove(db,{...destination,kind:'transfer_in',quantity:t.quantity});
   if (held && !split) await addMove(db,{...destination,kind:'reserve',quantity:q.held,authorId:q.owner});
   else if (['happy','mixed_order'].includes(t.process_id) && stepAt(t.process_id,t.process_step)?.nodes.includes('K2')) {
     const posted=await db.query(`select 1 from line l join receipt r on r.id=l.receipt_id
       where l.id=$1 and l.operation='sale' and r.posted and r.deleted_at is null`,[t.line_id]);
-    if (posted.rowCount) await addMove(db,{...destination,kind:'reserve',quantity:t.quantity});
+    if (posted.rowCount) await addMove(db,{...destination,kind:'reserve',quantity:t.quantity,authorId:split?q.owner:actor});
   }
   await db.query(`update line set warehouse_id=$2,cell_id=$3,zone_id=$4,batch_id=$5,
     version=version+1,updated_at=now() where id=$1`,[t.line_id,t.warehouse_id,t.target_cell,t.target_zone,t.batch_id]);
@@ -109,15 +127,15 @@ export async function transferAction(c:Context) {
 export async function applyTransfer(db:PoolClient,c:Context,actor:string,lineId:string,
   {taskId,version,action}:Pick<z.infer<typeof input>,"taskId"|"version"|"action">) {
   await db.query('select id from line where id=$1 for update',[lineId]);
-  const {rows:[t]}=await db.query<Transfer>(`select t.*,l.quantity demand,(not l.deleted and l.version=$3 and
+  const {rows:[t]}=await db.query<Transfer>(`select t.*,coalesce(ri.quantity,l.quantity) demand,(not l.deleted and l.version=$3 and
     l.process_id=t.process_id and l.process_step=t.process_step and l.nomenclature_id=t.nomenclature_id
     and not (l.process_id='mixed_order' and l.process_step=9)
     and (case when l.process_id='mixed_order' and l.process_step=10 then
       coalesce((select b.quantity from line b where ${mixedLink} and b.receipt_id=l.receipt_id limit 1),l.quantity)
-      else l.quantity end)=t.quantity and (l.cell_id is null or l.cell_id=t.source_cell)
+      else coalesce(ri.quantity,l.quantity) end)=t.quantity and (l.cell_id is null or l.cell_id=t.source_cell)
     and (l.batch_id is null or l.batch_id=t.batch_id) and (l.warehouse_id is null or l.warehouse_id=t.warehouse_id)
     and l.status not in ('closed','cancelled','refused','shipped')) as valid
-    from zone_task t join line l on l.id=t.line_id where t.id=$1 and t.line_id=$2 for update of t`,
+    from zone_task t join line l on l.id=t.line_id left join return_item ri on ri.return_id=l.return_id and ri.line_id=l.id where t.id=$1 and t.line_id=$2 for update of t`,
     [taskId,lineId,version]);
   if (!t?.valid || t.done_at) throw new Problem(409,'task_changed','Задание или строка изменились. Обновите карточку.');
   if (action==='seen') {
@@ -126,7 +144,10 @@ export async function applyTransfer(db:PoolClient,c:Context,actor:string,lineId:
   } else {
     if (t.seen_by!==actor) throw new Problem(409,'not_seen','Выполнить задание может кладовщик, подтвердивший просмотр.');
     await db.query('update zone_task set done_by=$2,done_at=now() where id=$1',[taskId,actor]);
+    const before=await reservedOf(db,t.line_id);
     await execute(db,t,actor);
+    const after=await reservedOf(db,t.line_id);
+    if(before || after)await logReserve(c,db,t.line_id,before,after,'Перемещение товара в резерве');
   }
   await record(c,{entity:'line',entityId:t.line_id,action:'update',field:'zone_task',
     newValue:action==='seen'?'Просмотрено':'Выполнено',

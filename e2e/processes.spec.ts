@@ -125,7 +125,7 @@ const SCENARIOS: Scenario[] = [
       {
         call: async (r, l) => {
           await r.post(`/lines/${l}/mark`, { data: { marked: true } });
-          const created = await r.post('/returns', { data: { kind: 'client' } });
+          const created = await r.post('/returns', { data: { kind: 'client', warehouseConfirmed: true } });
           expect(created.status(), await created.text()).toBe(201);
           const id = String(((await created.json()) as { id: string }).id);
           const accepted = await r.post(`/returns/${id}/accept`);

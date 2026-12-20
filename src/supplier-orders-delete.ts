@@ -1,10 +1,10 @@
+import {releaseLogged} from './line-reservation.ts';
 import type { Context } from 'hono';
 import { pool } from './db.ts';
 import { guard, roleOf, userIdOf } from './auth.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { record } from './audit.ts';
 import { deliveryBlockersOf, compositionSnapshotOf } from './supplier-orders-rules.ts';
-import { addMove, reservedOf } from './stock-moves.ts';
 import { checkDocAuthor } from './doc-author.ts';
 import { SUPPLIER_ORDER_STATES, type SupplierOrderStatus } from './domain/supplier-order-state.ts';
 import { loadSupplierOrder, type OrderHead } from './supplier-orders-read.ts';
@@ -144,23 +144,15 @@ export async function deleteSupplierOrder(c: Context, id: string): Promise<Respo
     let reservedReleased = 0;
     for (const line of lines.rows) {
       if (!line.nomenclature_id) continue;
-      const held = await reservedOf(client, line.id);
-      if (held > 0) {
-        await addMove(client, {
-          nomenclatureId: line.nomenclature_id, kind: 'unreserve', quantity: held,
-          lineId: line.id, comment: 'Резерв снят удалением заказа', authorId: userIdOf(c),
-        });
-        reservedReleased++;
-      }
+      if (await releaseLogged(c,client,line.nomenclature_id,line.id,'Отмена закупки')) reservedReleased++;
     }
-
-    // DEC-OWNER-13: строки помечаются удалёнными и отвязываются от заказа.
+    // Preserve customer demand when cancelling a supplier document.
     const detached = await client.query(
-      `update line set deleted = true, deleted_at = now(), supplier_order_id = null,
-                        version = version + 1, updated_at = now()
-        where supplier_order_id = $1 and not deleted`,
-      [id],
-    );
+      `update line set deleted = customer_order_id is null or operation='purchase',
+         deleted_at=case when customer_order_id is null or operation='purchase' then now() else null end,
+         status=case when customer_order_id is not null then 'new' else status end,
+         supplier_order_id=null,version=version+1,updated_at=now()
+       where supplier_order_id=$1 and not deleted`,[id]);
     // ... и сам заказ — только признак удаления, запись остаётся в базе.
     await client.query(
       `update supplier_order set deleted_at = now(), version = version + 1 where id = $1`,

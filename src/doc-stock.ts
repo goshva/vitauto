@@ -1,6 +1,9 @@
 import { pendingMessage } from './zone-tasks.ts';
+import type {Context} from 'hono';
+import {logReserve} from './line-reservation.ts';
 import type { PoolClient } from 'pg';
-import { addMove, availableFor, lockNomenclatures, placeFor, reservedOf } from './stock-moves.ts';
+import { addMove, availableFor, lockNomenclatures, reservedOf } from './stock-moves.ts';
+import { activeHolds, allocate } from './reservation-ledger.ts';
 
 // СКЛАДСКИЕ ОПЕРАЦИИ ДОКУМЕНТОВ: отгрузка и возврат.
 //
@@ -14,7 +17,7 @@ import { addMove, availableFor, lockNomenclatures, placeFor, reservedOf } from '
 
 /** Списать товар по отгрузке. Возвращает число списанных строк или причину отказа. */
 export async function shipStock(
-  client: PoolClient, shipmentId: string, number: string, authorId?: string|null,
+  client: PoolClient, shipmentId: string, number: string, authorId?: string|null, cells?:string[], context?:Context,
 ): Promise<{ moved: number; denial: string | null }> {
   const rows = await client.query<{
     id: string; nomenclature_id: string | null; quantity: string | null;
@@ -27,6 +30,11 @@ export async function shipStock(
 
   if ((await client.query('select 1 from zone_task where line_id=any($1::uuid[]) and done_at is null',
     [rows.rows.map(l=>l.id)])).rowCount) return { moved:0,denial:pendingMessage };
+  const pendingReturn=await client.query(`select 1 from return_item i join return_order d on d.id=i.return_id
+    join line x on x.id=i.line_id where d.kind='supplier' and d.source_return_id is null
+    and d.status='accepted' and d.deleted_at is null and (x.id=any($1::uuid[]) or
+      (x.operation='purchase' and x.parent_line_id=any($1::uuid[]))) limit 1`,[rows.rows.map(l=>l.id)]);
+  if(pendingReturn.rowCount)return {moved:0,denial:'По строке оформлен возврат поставщику. Сначала завершите передачу.'};
   // ПРОВЕРКА ИДЁТ ПО НОМЕНКЛАТУРЕ, А НЕ ПО СТРОКЕ.
   //
   // Дефект: строки проверялись независимо, каждая — против одного и того же свободного
@@ -72,19 +80,23 @@ export async function shipStock(
 
   for (const line of rows.rows) {
     if (!line.nomenclature_id) continue;
-    const place = line.cell_id
-      ? { warehouse_id: line.warehouse_id, cell_id: line.cell_id, batch_id: line.batch_id }
-      : await placeFor(client, line.nomenclature_id);
-    const held = await reservedOf(client, line.id);
-    if (held > 0) {
-      // Товар уехал — держать его зарезервированным больше нечего.
-      await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'unreserve',
-        quantity: held, warehouseId: place?.warehouse_id, cellId: place?.cell_id,
-        batchId: place?.batch_id, lineId: line.id, authorId, comment: 'Резерв закрыт отгрузкой' });
+    const holds = await activeHolds(client,line.nomenclature_id,line.id);
+    let remaining = Math.round(Number(line.quantity)*1000);
+    for(const h of holds) {
+      if(cells && (!h.cellId || !cells.includes(h.cellId)))
+        return {moved:0,denial:'Резерв вне выбранной зоны. Сначала выполните перемещение.'};
+      const units=Math.round(Number(h.qty)*1000);
+      if(units>remaining || !h.owner) return { moved:0,denial:'Проверьте количество и владельца резерва.' };
+      const at={...h,nomenclatureId:line.nomenclature_id,quantity:h.qty,authorId};
+      await addMove(client,{...at,kind:'unreserve',comment:'Резерв закрыт отгрузкой'});
+      if(h.warehouseId || h.cellId || h.batchId) {
+        await addMove(client,{...at,kind:'expense',comment:'Отгрузка '+number});
+        remaining-=units;
+      }
     }
-    await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'expense',
-      quantity: line.quantity ?? 0, warehouseId: place?.warehouse_id, cellId: place?.cell_id,
-      batchId: place?.batch_id, lineId: line.id, authorId, comment: `Отгрузка ${number}` });
+    if(remaining>0) await allocate(client,line.nomenclature_id,line.id,remaining/1000,authorId??null,'expense','Отгрузка '+number,cells);
+    if(context && holds.length)await logReserve(context,client,line.id,
+      holds.reduce((n,h)=>n+Math.round(Number(h.qty)*1000),0)/1000,0,'Резерв закрыт отгрузкой '+number);
   }
 
   return { moved: rows.rowCount ?? 0, denial: null };
@@ -92,14 +104,15 @@ export async function shipStock(
 
 /** Приход по возврату. Повторный приход невозможен: вызывается из перехода в `accepted`. */
 export async function returnStock(
-  client: PoolClient, returnId: string, number: string,
+  client: PoolClient, returnId: string, number: string,actor?:string|null,
 ): Promise<number> {
   const rows = await client.query<{
     id: string; nomenclature_id: string | null; quantity: string | null;
     warehouse_id: string | null; cell_id: string | null; batch_id:string|null;
   }>(
-    `select id, nomenclature_id, quantity, warehouse_id, cell_id, batch_id
-       from line where return_id = $1 and not deleted order by id`,
+    `select l.id, l.nomenclature_id, coalesce(ri.quantity,l.quantity) quantity, l.warehouse_id, l.cell_id, l.batch_id
+       from line l left join return_item ri on ri.return_id=l.return_id and ri.line_id=l.id
+       where l.return_id = $1 and not l.deleted order by l.id for update of l`,
     [returnId],
   );
 
@@ -139,7 +152,7 @@ export async function returnStock(
   }
   for (const line of rows.rows) {
     if (!line.nomenclature_id) continue;
-    await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'return',
+    await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'return',authorId:actor,
       quantity: line.quantity ?? 0, warehouseId: line.warehouse_id, cellId: line.cell_id,
       batchId:line.batch_id, lineId: line.id, comment: `Возврат ${number} принят на склад (K6)` });
     moved++;

@@ -59,7 +59,7 @@ describe('документ на экране и его действия', () => 
     });
     const r = await request('/returns', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind: 'client' }),
+      body: JSON.stringify({ kind: 'client', warehouseConfirmed: true }),
     });
     return String(((await r.json()) as { id: string }).id);
   }

@@ -23,6 +23,8 @@ const balances=async()=> (await pool.query(`select c.code,b.on_hand::int as qty,
 beforeEach(async()=>{
   await seedRefs();
   await resetTo('happy');
+  // W1: коммерческие изменения требуют реального автора клиентского заказа.
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
   await pool.query(`update line set process_step=11,status='assembly',quantity=3,
     warehouse_id='44444444-4444-4444-4444-444444444401',cell_id='88888888-8888-8888-8888-888888888802'
     where id=$1`,[id]);

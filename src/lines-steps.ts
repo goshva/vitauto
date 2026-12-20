@@ -8,6 +8,7 @@ import { purchasePoint } from './card-purchase.ts';
 import { incomingRequest } from './line-tasks.ts';
 import { reviewProcess, warehouseCardStep } from './process-review.ts';
 import { reserveManual } from './reserve.ts';
+import {logReserve} from './line-reservation.ts';
 import { buyShortage,mixedBuySchema } from './mixed-order.ts';
 import { lockNomenclatures } from './stock-moves.ts';
 import { createRoute, z } from '@hono/zod-openapi';
@@ -15,8 +16,9 @@ import { createApi } from './api.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { notifyStatus } from './notices.ts';
-import { roleOf, userIdOf } from './auth.ts';
+import { roleOf, userIdOf, actorOf } from './auth.ts';
 import { actorOfId } from './selection.ts';
+import { checkLineOrderAuthor } from './domain/document-rights.ts';
 import { attachmentSchema, saveStepEvidence, stepFacts } from './step-evidence.ts';
 import { processById } from './domain/process-map.ts';
 import { uuid } from './domain/uuid.ts';
@@ -228,6 +230,15 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     if (attachment && rows.length !== 1) throw new Problem(409, 'attachment_scope', 'Для приложения файла выберите одну строку.');
     await assertNoTransfer(client,rows.map(r=>r.id));
     const orderKey = await lockOrder(client,rows.map(r=>r.id),selection?.orderScope);
+    // Право ПО АВТОРУ ЗАКАЗА (W1-02): шаг двигает коммерческое состояние строки.
+    // До первого изменения; отказ по любой строке срывает весь пакет (ФТ §2).
+    if(actorOf(c).role==='manager') for (const r of rows) {
+      const denial = await checkLineOrderAuthor(client, actorOf(c), r.id);
+      if (denial) {
+        await client.query('rollback');
+        return problemResponse(c, denial);
+      }
+    }
     const files: string[] = [];
     let status = target.status;
     let mixedOrder;
@@ -237,6 +248,8 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
         if (item.nomenclature_id) await lockNomenclatures(client,[item.nomenclature_id]);
       }
       const facts = await stepFacts(client,line.id);
+      if(process==='stock' && step.nodes.includes('M3') && Number(facts.held)!==Number(facts.qty))
+        throw new Problem(409,'reserve_changed','Перед комплектацией проверьте резерв строки.');
       if (accepting && !facts.customer) throw new Problem(409,'missing_order','Заказ клиента больше не доступен.');
       const review = reviewProcess(process,step.n,line.status,facts);
       if (review.next && review.next.n!==target.n) {
@@ -265,6 +278,7 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
         const held = await reserveManual(client,{id:line.id,name:line.name,
           nomenclature_id:facts.part ?? null,quantity:facts.qty ?? null},actorId);
         if (!held.ok) throw new Problem(409,'reserve_failed',held.reason ?? 'Не удалось создать резерв.');
+        await logReserve(c,client,line.id,0,held.reservedQty,'Поставлен резерв на M3');
       }
       const evidence = await saveStepEvidence(client, line.id, process, step.n, step.nodes, actorId, facts, attachment);
       if (attachment) files.push(...(assembly ? evidence.slice(0,1) : evidence));

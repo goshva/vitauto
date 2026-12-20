@@ -1,6 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
-import { guard } from './auth.ts';
+import {advanceReceiptReturn} from './receipt-return.ts';
+import {issueReturn} from './return-items.ts';
+import { guard,userIdOf } from './auth.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { scheduleTransfer } from './zone-tasks.ts';
 import { returnStock } from './doc-stock.ts';
@@ -56,6 +58,8 @@ function addTransition(path: string, to: ReturnStatus, title: string, summary: s
       409: { description: 'Недопустимый переход' },
     },
   }), async (c) => {
+    const denialAccess = guard(c, 'return.create');
+    if (denialAccess) return problemResponse(c, denialAccess);
     const { id } = c.req.valid('param');
 
     let head: ReturnHead;
@@ -73,11 +77,18 @@ function addTransition(path: string, to: ReturnStatus, title: string, summary: s
     try {
       await client.query('begin');
 
+      // Оба связанных документа блокируем в одном порядке.
+      const linked=await client.query(`select id,source_return_id,kind from return_order
+        where deleted_at is null and (id=$1 or source_return_id=$1 or id=(select source_return_id from return_order where id=$1))
+        order by id for update`,[id]);
+      const current=linked.rows.find(x=>x.id===id);
+      if(!current) throw new Problem(409,'gone','Документ уже удалён.');
+      let source=current.source_return_id??id;
       // Предусловие в самом UPDATE: проверка выше даёт понятный текст, но от гонки
       // защищает только это (находка B4 аудита).
       const claimed = await client.query(
         `update return_order set status = $2, version = version + 1, updated_at = now()
-          where id = $1 and status = $3
+          where id = $1 and status = $3 and deleted_at is null
           returning id`,
         [id, to, head.status],
       );
@@ -88,9 +99,18 @@ function addTransition(path: string, to: ReturnStatus, title: string, summary: s
           + 'Перечитайте документ и повторите.'));
       }
 
+      if(current.kind==='supplier' && !current.source_return_id){
+        if(to==='accepted' || (to==='closed' && head.status!=='to_supplier'))
+          throw new Problem(409,'pending_issue','Сначала подтвердите передачу поставщику.');
+        await advanceReceiptReturn(c,client,id,to==='closed');
+        await client.query('commit');
+        return c.json({id,status:to,lines:1},200);
+      }
+
       // ПРИЁМ ВОЗВРАТА ПРИХОДУЕТ ТОВАР (K6) — общим модулем (находка D6).
       if (to === 'accepted') {
-        const moved = await returnStock(client, id, head.number ?? '');
+        const moved = await returnStock(client, id, head.number ?? '',userIdOf(c));
+        if(!moved)throw new Problem(409,'no_items','Нет строк возврата.');
         if (moved === -1) {
           await client.query('rollback');
           return problemResponse(c, new Problem(409, 'not_shipped',
@@ -106,10 +126,18 @@ function addTransition(path: string, to: ReturnStatus, title: string, summary: s
             'Возврат превышает фактически отгруженное количество (с учётом прежних возвратов).'));
         }
       }
+      if(to==='to_supplier')source=await issueReturn(client,id,userIdOf(c));
+      if(to==='closed' && linked.rows.length>1){
+        if(head.status!=='to_supplier')throw new Problem(409,'pending_issue','Сначала выполните передачу поставщику.');
+        await client.query("update return_order set status='closed',version=version+1,updated_at=now() where id=any($1::uuid[]) and status='to_supplier'",[linked.rows.map(r=>r.id)]);
+      }
       const lines = await client.query(
-        `update line set status = $2, version = version + 1, updated_at = now()
+        `update line set status = case when $2='closed' and exists (
+          select 1 from line_view v where v.id=line.id and v."shippedQty">v."returnedQty"
+        ) then coalesce((select prior_status from return_item where return_id=$1 and line_id=line.id),'shipped')
+          else $2 end, version = version + 1, updated_at = now()
           where return_id = $1 and not deleted returning id,process_id,process_step`,
-        [id, RETURN_STATES[to].lineStatus],
+        [source, RETURN_STATES[to].lineStatus],
       );
       if (to==='accepted') for (const l of lines.rows) if (l.process_id && l.process_step)
         await scheduleTransfer(c,client,l.id,l.process_id,l.process_step,['K6','M16']);
@@ -173,10 +201,12 @@ returnsFlow.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    const locked=await client.query("select id from return_order where id=$1 and status='new' and deleted_at is null for update",[id]);
+    if(!locked.rowCount)throw new Problem(409,'posted_return','Отмена возможна только до приёмки.');
     // Строки возвращаются в «Отгружен»: товар физически у клиента, и это
     // единственный статус, из которого возврат оформляют заново (N3).
     const lines = await client.query(
-      `update line set return_id = null, status = 'shipped', version = version + 1, updated_at = now()
+      `update line set return_id = null, status = coalesce((select prior_status from return_item ri where ri.return_id=$1 and ri.line_id=line.id),'shipped'), version = version + 1, updated_at = now()
         where return_id = $1 and not deleted`,
       [id],
     );

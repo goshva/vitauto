@@ -16,18 +16,22 @@ export interface PasteDone {
 
 export function issues(errors: string[]) {
   return errors.length ? `<div class="sheet-issues" role="alert" data-testid="paste-errors">
-    <strong>Исправьте ошибки перед загрузкой заказа</strong><ul>${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '';
+    <strong>Исправьте ошибки перед загрузкой заказа</strong><ul>${errors.map(e => e.includes('действующ') && e.includes('договор')
+      ? `<li>У заказчика нет действующего договора. Выберите другого заказчика или <a href="/directories?kind=contracts" target="_blank" rel="noopener">добавьте договор в справочник</a>.</li>`
+      : `<li>${esc(e)}</li>`).join('')}</ul></div>` : '';
 }
 
 function grid(rows: ReturnType<typeof parsePasted>['rows']) {
   return `<div class="sheet-scroll" tabindex="0" role="region" aria-label="Таблица позиций"><table>
     <thead><tr>${COLUMNS.map(title => `<th scope="col">${esc(title)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr>${[r.name,r.article,r.quantity,r.unit,r.plate,r.urgent ? 'Да' : '—',r.base,r.clientNumber]
+    <tbody>${rows.map(r => `<tr>${[r.urgencyText,r.plate,r.base,r.name,r.article,r.quantity,r.unit]
       .map(value => `<td>${esc(value ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-export function pastePreview({ rows, errors }: ReturnType<typeof parsePasted>) {
-  return issues(errors) + (rows.length ? `<strong>Позиций к загрузке · ${rows.length}</strong>${grid(rows)}` : '');
+export function pastePreview({ rows, errors }: ReturnType<typeof parsePasted>,matches?:(string|null)[]) {
+  const linked=matches?.filter(Boolean).length??0;
+  const info=matches ? `<p>Автоматически привяжутся · ${linked}. На сверку · ${rows.length-linked}.</p>` : '';
+  return issues(errors) + (rows.length ? `<strong>Позиций к загрузке · ${rows.length}</strong>${info}${grid(rows)}` : '');
 }
 
 export function importPanel(
@@ -53,9 +57,10 @@ export function importPanel(
   <details class="sheet-example" data-testid="paste-example">
     <summary>Образец заполнения</summary>
     <div data-testid="paste-example-text">${grid(parsePasted(template).rows)}</div>
+    <p>Загружайте только поля ФАКТ из заявки клиента. Наша номенклатура, складские остатки, партия, статус, цена, РРЦ, оплата и поставщик заполняются после загрузки на следующих этапах.</p>
     <p><strong>Как проверить сопоставление на M2 в демобазе</strong></p>
     <ol>
-      <li>По артикулу FLT-OIL-001 выберите «Фильтр масляный» без префикса DEMO|happy. У этой позиции три предложения поставщиков.</li>
+      <li>Проверьте автоматическую привязку по артикулу FLT-OIL-001 к позиции «Фильтр масляный».</li>
       <li>Для колодок замените в поиске код клиента КЛ-000742 на «Колодки тормозные передние» и выберите BRK-FR-001. В колонке «Срок поставки» нажмите «Добавить предложение поставщика» или «+», если уже есть предложения.</li>
     </ol>
     <p>Откройте карточку строки и сравните «Заявка клиента (ФАКТ)» и «Наша номенклатура».</p>
@@ -63,7 +68,7 @@ export function importPanel(
 
   <form hx-post="/ui/lines/paste" hx-target="#paste-panel" hx-swap="outerHTML"
         data-testid="paste-form" hx-encoding="multipart/form-data" hx-sync="this:drop" hx-disabled-elt="find [type=submit]">
-    <input type="hidden" name="matching" value="manual">
+    <input type="hidden" name="matching" value="exact">
     <fieldset class="order-parties">
       <legend>Для всех строк заказа</legend>
       <label class="paste-field">Поиск заказчика
@@ -86,7 +91,7 @@ export function importPanel(
     <label class="paste-field"><strong>Файл Excel или CSV</strong>
       <input type="file" name="workbook" accept=".xlsx,.xls,.csv" data-testid="paste-file"
         hx-on:change="document.getElementById('paste-preview').replaceChildren()">
-      <small>Артикулы с ведущими нулями храните в текстовом формате. Первый лист · до 5 МБ · до 500 деталей. Один файл создаёт один заказ. Подбор номенклатуры — в строках заказа на M2.</small>
+      <small>Артикулы с ведущими нулями храните в текстовом формате. Первый лист · до 5 МБ. Один файл создаёт один заказ. При точном совпадении артикула или названия деталь привяжется автоматически. Неоднозначные и неизвестные позиции проверьте на M2.</small>
     </label>
     <label class="paste-field"><strong>Или вставьте данные из Excel</strong>
       <span>Скопируйте заполненные строки вместе с заголовками и вставьте сюда.</span>

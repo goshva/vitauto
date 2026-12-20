@@ -25,10 +25,10 @@ export async function seedTransfers(db:PoolClient) {
   for (const seen of [false,true]) {
     const number=seen?'ДЕМО-ПЕР-02':'ДЕМО-ПЕР-01';
     const order=await db.query(`insert into customer_order(id,number,date,operation,client_order_number,
-        counterparty_id,contract_id,organization_id,total)
+        counterparty_id,contract_id,organization_id,total,author_id)
       values(md5($1)::uuid,$1,current_date,'sale',$1,$2,'ee000000-0000-0000-0000-000000000003',
-        '55555555-5555-5555-5555-555555555501',$3) on conflict(id) do nothing returning id`,
-      [number,customer,examples.reduce((sum,e)=>sum+e.qty*500,0)]);
+        '55555555-5555-5555-5555-555555555501',$3,$4) on conflict(id) do nothing returning id`,
+      [number,customer,examples.reduce((sum,e)=>sum+e.qty*500,0),manager]);
     if (!order.rowCount) continue;
     await db.query(`insert into batch(id,code,name,batch_no)
       values(md5('batch/'||$1)::uuid,'П-'||$1,'Партия '||$1,$1)

@@ -187,6 +187,7 @@
     if (has('N1 M1')) add('order_date order_internal_number order_client_number customer contract urgency_fact vehicle_plate_fact territory_fact name_fact article_fact qty_fact unit_fact');
     else add('name article unit');
     if (has('M2 A1 K8')) add('name_fact article_fact qty_fact unit_fact vehicle_plate_fact vin_fact brand_fact model_fact code_aa stock_qty ordered_in_transit_qty');
+    if (has('M2') && card.cells.some(c=>c.id==='markup_percent')) add('price sum rrc pricing_base markup_percent coefficient extra_field_1 extra_field_2 gross_profit');
     if (has('M3 M8 M9 K2 K3 G3')) add('stock_qty reserve_qty stock_cell batch_fifo assembly_sent_date');
     if (has('M4 P1 M7 P2 M13')) add('supplier supplier_order_date delivery_term price sum code_aa');
     if (has('P1 M7') && !card.supplierOrder?.preview) add('invoice_number invoice_date payment_form paid_status');
@@ -307,10 +308,21 @@
         const response = await fetch(path, {method:'POST',headers,body:billing?new URLSearchParams(body):JSON.stringify(body)});
         if (!response.ok) throw Error((await response.json()).message || 'Не удалось изменить шаг.');
         const order = body.cardVersion ? await response.json() : null;
+        const allocation=path==='/supply/available'?await response.json():null;
         const mixed = body.mixedBuy ? (await response.json()).mixedOrder : null;
         if (body.nomenclatureId) boundPart = currentId;
         dirty = true;
         await load(currentId,body.action==='seen');
+        if (path === '/returns' || path.startsWith('/returns/')) {
+          message.textContent = 'Возврат обновлён. Изменение записано в журнал.';
+          return;
+        }
+        if(allocation){
+          message.textContent='Зарезервировано '+allocation.reservedQty+(allocation.backordered?' · Создана строка дозаказа.':' · Изменение записано в журнал.');
+          return;
+        }
+        if(path==='/order-actions/release'){message.textContent='Резерв снят. Изменение записано в журнал.';return;}
+        if(path==='/order-actions/reselect'){message.textContent='Строка возвращена на подбор. Сверьте артикул клиента.';return;}
         if (mixed) {
           message.textContent='Создан заказ поставщику '+mixed.number+' · '+mixed.buy+' '+(card.item.unit||'')+'. ';
           if (mixed.lineId!==card.id) {
@@ -334,6 +346,24 @@
       } catch (error) { showError(error.message); }
       finally { saving = false; }
     };
+    const returnsBox = dialog.querySelector('.card-returns');
+    returnsBox.hidden = !card.returnsHtml;
+    returnsBox.innerHTML = card.returnsHtml ? '<strong>Возвраты</strong>' + card.returnsHtml : '';
+    const intake=returnsBox.querySelector('[data-intake]');
+    if (intake) {
+      const area=returnsBox.querySelector('[data-intake-fields]');
+      intake.onclick=()=>{area.hidden=!area.hidden;intake.setAttribute('aria-expanded',String(!area.hidden));};
+      const physical=area.querySelector('[data-physical]');
+      physical.onchange=()=>{area.querySelector('button[type=submit]').disabled=!physical.checked;};
+    }
+    returnsBox.onsubmit = event => {
+      event.preventDefault();
+      const form = event.target;
+      if (saving || form.querySelector('button').disabled || !confirm(form.querySelector('button').textContent + '?')) return;
+      const data={...JSON.parse(form.dataset.body), ...Object.fromEntries(new FormData(form))};
+      if(data.kind==='client')data.warehouseConfirmed=data.warehouseConfirmed==='true';
+      send(form.dataset.post,data);
+    };
     const review = card.transfer?.canAct && !card.transfer.seen_at && !card.transfer.done_at;
     partsToggle.onclick = () => {
       if (!partsDialog.open) return showParts(card,send,review);
@@ -341,7 +371,9 @@
       setCount(card.itemCount);
     };
     if (!preserve && card.itemCount && (review || expanded)) showParts(card,send,review);
-    renderLineProcess(dialog.querySelector('.card-process'),card,send,async()=>{
+    const reserveBox=dialog.querySelector('.card-reserve');
+    reserveBox.replaceChildren();
+    const refreshStock=async()=>{
       if (saving || currentId!==card.id) return;
       if (fields.querySelector('[data-changed]')) {
         message.textContent='Сначала сохраните изменения полей.';
@@ -350,7 +382,9 @@
       message.textContent='Проверяем остаток…';
       try { await load(card.id); message.textContent=''; }
       catch (error) { message.textContent=error.message; }
-    });
+    };
+    renderReservation(reserveBox,card,send,refreshStock);
+    renderLineProcess(dialog.querySelector('.card-process'),card,send,refreshStock);
     title.textContent = 'Строка №'+card.position+(card.number ? ' · Заказ '+card.number : '');
     const keepOpen = fields.querySelector('.card-more[open]') && fields.dataset.step===String(card.step);
     fields.dataset.step=String(card.step);
@@ -375,6 +409,12 @@
       if (card.shipment && cell.id === 'shipment_number') continue;
       const row = document.createElement('div');
       row.className = 'card-line';
+      row.dataset.columnId = cell.id;
+      if (cell.id==='price' && visible.has('markup_percent')) {
+        const pricing = document.createElement('h3');
+        pricing.textContent = 'Цена и валовая прибыль';
+        fields.append(pricing);
+      }
       const label = document.createElement(cell.field ? 'label' : 'span');
       label.textContent = cell.title;
       row.append(label);
@@ -441,6 +481,8 @@
     if (!dialog.open) dirty = false;
     dialog.querySelector('.card-process').hidden = true;
     dialog.querySelector('.card-comparison').hidden = true;
+    dialog.querySelector('.card-returns').hidden = true;
+    dialog.querySelector('.card-reserve').replaceChildren();
     partsToggle.hidden = true;
     itemSummary.textContent = '';
     fields.replaceChildren();
@@ -465,8 +507,11 @@
     }
   }
   document.addEventListener('click', event => {
-    const open=event.target.closest('.open-line-card');
-    if (open) openCard(open.dataset.line,open.dataset.shipment);
+    const open=event.target.closest('.open-line-card, .line-quick');
+    if (!open) return;
+    if (open.matches('a') && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+    event.preventDefault();
+    openCard(open.dataset.line,open.dataset.shipment);
   });
   dialog.querySelector('[data-card-close]').onclick = () => { if (!saving) dialog.close(); };
   dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
@@ -489,6 +534,12 @@
       return;
     }
     const input = form.elements.value;
+    const pricingFields = ['markup_percent','coefficient','sale_price','rrc','cost_price','quantity'];
+    if (pricingFields.includes(form.dataset.field) && pricingFields.some(key =>
+        key!==form.dataset.field && fields.querySelector('form[data-field="'+key+'"] [data-changed]'))) {
+      message.textContent='Изменяйте по одному полю расчёта. Верните остальные поля к сохранённым значениям.';
+      return;
+    }
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
     const btn = form.querySelector('button');
     if (!await confirmLineEdit(btn, form.dataset.field, form.dataset.title,

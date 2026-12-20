@@ -21,6 +21,9 @@ import { pool } from './db.ts';
 import { uuid } from './domain/uuid.ts';
 import { manualLineField } from './domain/manual-line-fields.ts';
 import { projectCanonLine } from './domain/canon-projection.ts';
+import { pricingCells } from './domain/line-pricing.ts';
+import { cardReturns } from './order-action-ui.ts';
+import { lineStock, reservationCard } from './line-reservation.ts';
 import { actorOfId } from './selection.ts';
 import { displayValue } from './views/cell-value.ts';
 import { statusTitle } from './domain/status.ts';
@@ -72,7 +75,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
   if (!id.success) return c.notFound();
   const actor = userIdOf(c), role = roleOf(c);
   // Карточке не нужны группировка всего списка и предложения поставщиков.
-  const sql = `select v.*, (select count(*)::int ${orderItems}) as "itemCount", l.version,l.process_id as "processId",l.process_step as "processStep",
+  const sql = `select v.*, a."customerPaid",a."supplierPaid", l.to_order as "toOrder", (select count(*)::int ${orderItems}) as "itemCount", l.version,l.process_id as "processId",l.process_step as "processStep",
+    ${lineStock('v')}, (select author_id from customer_order where id=l.customer_order_id) as "orderAuthor",
     demo.examples as "demoExamples",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,
     case when ${linkedPurchase} then l.parent_line_id end as "pairedSale",
     case when l.process_id='mixed_order' and l.process_step in (5,12) then
@@ -82,7 +86,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
            and new_value=l.process_step::text and details->>'process'=l.process_id
          order by at desc,id desc limit 1) end as "previousStep",
     exists(select 1 from line_selection where line_id=l.id and actor_id=$2) as "actorMarked"
-    from line l join line_view v on v.id=l.id
+    from line l join line_view v on v.id=l.id left join line_allocations a on a.line_id=l.id
     left join nomenclature n on n.id=l.nomenclature_id
     left join demo_line_examples demo on demo.line_id=l.id
     where l.id=$1 and not l.deleted`;
@@ -92,10 +96,25 @@ lineCard.get('/ui/lines/:id/card', async c => {
   c.header('Cache-Control','private, no-store');
   const receipt = ['admin','manager','storekeeper'].includes(role) && row.operation==='sale' && row.processId
     ? await receiptCard(id.data) : null;
-  const cells = projectCanonLine(row,role).cells.map(cell => {
+  const dates = await pool.query(`select
+      so.date as supplier_order_date, so.receipt_date as expected_receipt_date,
+      r.date as actual_receipt_date,
+      (select i.date from invoice i where i.supplier_order_id=so.id and i.deleted_at is null order by i.date desc,i.id desc limit 1) as invoice_date
+    from line l left join supplier_order so on so.id=l.supplier_order_id and so.deleted_at is null
+    left join receipt r on r.id=l.receipt_id and r.deleted_at is null and r.posted
+    where l.id=$1`,[id.data]);
+  const dateRow=dates.rows[0] ?? {};
+  const cells = pricingCells(projectCanonLine(row,role).cells,role,row).map(cell => {
+    const sourcedDate = cell.id==='supplier_order_date' ? dateRow.supplier_order_date
+      : cell.id==='receipt_date' ? dateRow.actual_receipt_date
+      : cell.id==='upd_date' && receipt?.posted ? receipt.date
+      : cell.id==='invoice_date' ? dateRow.invoice_date
+      : cell.id==='delivery_term' ? dateRow.expected_receipt_date : null;
+    if (sourcedDate) return {...cell,value:displayValue(cell.id,sourcedDate),state:'VALUE',sourceStatus:'JOIN'};
     if (receipt?.posted && ['upd_number','upd_date','receipt_date'].includes(cell.id))
       return {id:cell.id,title:cell.title,value:cell.id==='upd_number'?receipt.number:cell.id==='upd_date'?receipt.date:receipt.received};
-    const field = manualLineField(cell.id,role);
+    const field = role==='manager' && (row.orderAuthor!==actorOfId(actor) || ['closed','shipped','return'].includes(row.status))
+      ? null : manualLineField(cell.id,role);
     const value = cell.id === 'code_aa' && row.analogCode
       ? `Внутренний: ${cell.value} · Код аналога: ${row.analogCode}`
       : displayValue(cell.id, cell.value);
@@ -159,12 +178,25 @@ lineCard.get('/ui/lines/:id/card', async c => {
     ? row.shipment_doc_id : null;
   const serviceReserve=serviceAtSelection && facts ? {work:facts.work,parts:facts.work ? (await pool.query(`select v.id as "workPartId",v.nomenclature as name,v."nomenclatureArticle" as article,
     v.quantity,v."nomenclatureUnit" as unit from line_view v where v.id in (select l.id ${orderItems} and n.kind='good' and l.work_order_id=$2)`,[id.data,facts.work])).rows : []} : null;
-  return c.json({id:id.data,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
+  const zones=role==='storekeeper' && (receiving || dispatch) ?
+    (await pool.query(`select z.id,z.name from warehouse_zone z where z.predefined and not z.inactive and z.deleted_at is null
+      and exists(select 1 from storage_cell sc where sc.zone_id=z.id and not sc.inactive and not sc.blocked and sc.deleted_at is null)
+      order by z.sort`)).rows : [];
+  const reservation=actor && ['admin','manager'].includes(role) ? await reservationCard(id.data,actor,role==='admin') : null;
+  const reserveHint=!reservation && row.operation==='sale' && ['admin','manager'].includes(role)
+      && ['new','ordered','reserve'].includes(row.status) && row.itemKind!=='service'
+    ? !row.nomenclature ? 'Для резерва сначала сопоставьте деталь с номенклатурой.'
+      : row.status==='reserve' ? 'Резерв уже оформлен. Проверьте связанные складские документы и задачи.'
+      : 'Резерв доступен на подборе M2 до оформления закупки или отгрузки. Проверьте этап и связанные документы.'
+    : '';
+  const returnsHtml=((row.operation==='sale' && Number(row.shippedQty)>0) || Number(row.receivedQty)>0) && ['admin','manager','storekeeper'].includes(role)
+    ? await cardReturns(id.data) : '';
+  return c.json({id:id.data,returnsHtml,reserveHint,reservation,zones,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
   } : null,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing,catalog,task,route,intake,purchase,supplierOrder,
     timeline:row.previousStep ? {...processTimeline(row.processId),previous:row.previousStep} : processTimeline(row.processId),
-    shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:statusTitle(row.status),
+    shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:row.toOrder && row.status==='new'?'К дозаказу':statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,position:row.order,itemCount:row.itemCount,
     item:{name:row.nomenclature ?? row.factName,article:row.nomenclatureArticle ?? row.factArticle,
       quantity:row.quantity ?? row.factQty,unit:row.nomenclatureUnit ?? row.factUnit}});

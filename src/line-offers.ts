@@ -1,3 +1,5 @@
+import {checkLineOrderAuthor} from './domain/document-rights.ts';
+import {actorOf} from './auth.ts';
 import { Hono } from 'hono';
 import { physicalSupplier } from './supplier-draft.ts';
 import { z } from 'zod';
@@ -34,6 +36,8 @@ lineOffers.post(path,async c=>{
   const db=await pool.connect();
   try {
     await db.query('begin');
+    const denied=await checkLineOrderAuthor(db,actorOf(c),id.data);
+    if(denied) throw denied;
     const {rows:[line]}=await db.query(`select l.nomenclature_id,l.supplier_id,l.supplier_offer_id,l.cost_price
       from line l join nomenclature n on n.id=l.nomenclature_id and n.kind='good' and not n.inactive and n.deleted_at is null
       where l.id=$1 and l.version=$2 and not l.deleted and l.operation='sale'
@@ -46,13 +50,15 @@ lineOffers.post(path,async c=>{
     // Одинаковое предложение можно выбрать в нескольких строках без дублирования.
     await db.query('select pg_advisory_xact_lock(hashtext($1))',['offer:'+line.nomenclature_id]);
     const args=[line.nomenclature_id,supplierId,price,days];
-    let offer=(await db.query(`select id from supplier_offer where nomenclature_id=$1 and supplier_id=$2
-      and price=$3 and delivery_days=$4 and deleted_at is null order by id limit 1 for share`,args)).rows[0];
-    if (!offer) {
-      offer=(await db.query(`insert into supplier_offer(nomenclature_id,supplier_id,price,delivery_days)
-        values ($1,$2,$3,$4) returning id`,args)).rows[0];
+    let offer=(await db.query(`insert into supplier_offer(nomenclature_id,supplier_id,price,delivery_days)
+      values ($1,$2,$3,$4) on conflict do nothing returning id`,args)).rows[0];
+    if (offer) {
       await record(c,{entity:'supplier_offer',entityId:offer.id,action:'create',
         details:{nomenclatureId:line.nomenclature_id,supplierId,price,days}},db,{strict:true});
+    } else {
+      offer=(await db.query(`select id from supplier_offer where nomenclature_id=$1 and supplier_id=$2
+        and price=$3 and delivery_days=$4 and deleted_at is null for share`,args)).rows[0];
+      if (!offer) throw new Problem(409,'offer_changed','Предложение изменилось. Обновите список.');
     }
     await db.query(`update line set supplier_offer_id=$2,supplier_id=$3,cost_price=$4,
       version=version+1,updated_at=now() where id=$1`,[id.data,offer.id,supplierId,price]);

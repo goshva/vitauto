@@ -1,3 +1,5 @@
+import {checkLineOrderAuthor} from './domain/document-rights.ts';
+import {actorOf} from './auth.ts';
 import { unidentifiedPanel } from './unidentified-ui.ts';
 import { esc } from './views/html.ts';
 import { Hono } from 'hono';
@@ -141,9 +143,17 @@ matchingRoutes.post('/ui/unidentified/auto-match-apply', async (c) => {
   const ready = items.filter((m) => m.band === 'auto');
   let bound = 0;
 
+  const db=await pool.connect();
+  try {
+  await db.query('begin');
+  await db.query('select id from line where id=any($1::uuid[]) order by id for update',[ready.map(m=>m.lineId)]);
+  for(const m of ready) {
+    const deny=await checkLineOrderAuthor(db,actorOf(c),m.lineId);
+    if(deny) throw deny;
+  }
   for (const m of ready) {
     const s = m.suggestions[0]!;
-    const done = await pool.query(
+    const done = await db.query(
       `update line set nomenclature_id = $2, version = version + 1, updated_at = now()
         where id = $1 and nomenclature_id is null and not deleted
           and exists(select 1 from nomenclature where id=$2 and not inactive and deleted_at is null)`,
@@ -156,9 +166,11 @@ matchingRoutes.post('/ui/unidentified/auto-match-apply', async (c) => {
       field: 'nomenclature_id', newValue: s.name,
       comment: `сопоставление пакетом, оценка ${s.score.toFixed(2)}`,
       details: { matchedFrom: m.written, score: s.score, mode: 'auto-batch' },
-    });
+    },db,{strict:true});
     bound++;
   }
+  await db.query('commit');
+  }catch(e){await db.query('rollback');throw e;}finally{db.release();}
 
   return c.html(await unidentifiedPanel(`Привязано автоматически: ${bound}.`, 'auto-match-done'));
 });

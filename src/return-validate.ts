@@ -14,12 +14,13 @@ import { Problem } from './problem.ts';
 
 export interface ReturnCandidate {
   id: string;
+  quantity:string;
   shipment_doc_id: string | null;
 }
 
 /** Причина отказа или `null`, если набор строк пригоден для возврата. */
 export async function validateReturnLines(
-  client: PoolClient, lines: ReturnCandidate[],
+  client: PoolClient, lines: ReturnCandidate[],quantity?:string,
 ): Promise<Problem | null> {
   if (lines.length === 0) {
     return new Problem(409, 'nothing_marked',
@@ -33,22 +34,11 @@ export async function validateReturnLines(
       `Нельзя оформить возврат по неотгруженным строкам (${unshipped.length} шт): сначала отгрузите заказ.`);
   }
 
-  // 1а. Нельзя вернуть БОЛЬШЕ, чем фактически отгружено (инвариант 13 ФТ v18):
-  // суммарное количество отмеченных строк не превышает расходные движения по ним.
-  const moved = await client.query<{ s: string }>(
-    `select coalesce(sum(m.quantity), 0)::text s from stock_move m
-      where m.kind = 'expense' and m.line_id = any($1::uuid[])`,
-    [lines.map((l) => l.id)],
-  );
-  const wanted = await client.query<{ s: string }>(
-    `select coalesce(sum(l.quantity), 0)::text s from line l
-      where l.id = any($1::uuid[]) and not l.deleted`,
-    [lines.map((l) => l.id)],
-  );
-  if (Number(wanted.rows[0]!.s) > Number(moved.rows[0]!.s)) {
-    return new Problem(409, 'return_over_shipped',
-      `Возврат больше отгруженного: отмеченных ${wanted.rows[0]!.s} шт, фактически отгружено ${moved.rows[0]!.s} шт.`);
-  }
+  const invalid=await client.query(`select l.id from line l join unnest($1::uuid[],$3::numeric[]) selected(id,qty) on selected.id=l.id where
+    (coalesce($2::numeric,selected.qty,0)<=0 or coalesce($2::numeric,selected.qty)>l.quantity
+     or coalesce($2::numeric,selected.qty)>(select coalesce(sum(case kind when 'expense' then quantity when 'return' then -quantity else 0 end),0)
+       from stock_move where line_id=l.id and nomenclature_id=l.nomenclature_id))`,[lines.map(l=>l.id),quantity??null,lines.map(l=>l.quantity)]);
+  if(invalid.rowCount)return new Problem(409,'return_over_shipped','Возврат больше отгруженного с учётом уже принятых деталей.');
 
   // 2. Все строки — из ОДНОЙ отгрузки. Связь «возврат — несколько отгрузок» моделью
   //    не поддержана (`return_order.shipment_id` один).

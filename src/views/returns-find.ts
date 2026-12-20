@@ -73,6 +73,7 @@ ${items.map((x) => `  <tr data-testid="found-${esc(x.id)}">
 <form id="return-form" data-testid="find-return-form"
       hx-post="/ui/returns/from-found" hx-include="#return-form"
       hx-target="#find-panel" hx-swap="outerHTML">
+  <label><input type="checkbox" name="warehouseConfirmed" value="true" required> Подтверждаю поступление выбранных деталей на склад</label>
   <button type="submit" data-testid="find-return-submit">Оформить возврат клиента</button>
   <span class="hint">Отметьте детали, которые клиент принёс.</span>
 </form>`;

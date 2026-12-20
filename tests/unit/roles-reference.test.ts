@@ -6,10 +6,10 @@ import { isHidden } from '../../src/domain/columns.ts';
 
 // СВЕРКА ПРАВ С ЭТАЛОНОМ `index.html`.
 //
-// Эталон — файл прототипа настройки прав «Роль × Статус × Колонка», лежащий в корне
-// репозитория. В нём `ROLE_PROFILES`: на каждую роль по каждой ГРУППЕ КОЛОНОК пара
-// «видно / правится». Это и есть исходные требования заказчика по ограничениям.
-//
+// Снимок двух блоков из vitauto1c/index.html хранится с тестом. Хэш исходного
+// прототипа указан в файле. Читаем как текст, без выполнения внешнего кода.
+const html = readFileSync(new URL('../fixtures/roles-reference.js', import.meta.url), 'utf8');
+
 // ЗАЧЕМ ТАКАЯ СВЕРКА. Права в прототипе задавались дважды и в разных видах: в эталоне —
 // группы колонок, в коде — действия и закрытые колонки. Разойдись они, никто бы не заметил:
 // и там и там «выглядит разумно». Здесь эталон ЧИТАЕТСЯ, а расхождения НАЗЫВАЮТСЯ.
@@ -22,7 +22,6 @@ type Profiles = Map<string, Map<string, Grant>>;
 
 /** Роли из эталона: `var ROLES = [{id:'manager', title:'Менеджер'}, …]`. */
 function referenceRoles(): { id: string; title: string }[] {
-  const html = readFileSync('../index.html', 'utf8');
   const block = /var ROLES = \[([\s\S]*?)\];/.exec(html);
   if (!block) throw new Error('в эталоне нет ROLES');
   return [...block[1]!.matchAll(/\{id:'([^']+)',\s*title:'([^']*)'\}/g)]
@@ -31,8 +30,7 @@ function referenceRoles(): { id: string; title: string }[] {
 
 /** Профили из эталона: роль → группа колонок → права. */
 function referenceProfiles(): Profiles {
-  const html = readFileSync('../index.html', 'utf8');
-  const block = /var ROLE_PROFILES = \{([\s\S]*?)\n    \};/.exec(html);
+  const block = /var ROLE_PROFILES = \{([\s\S]*?)\n  \};/.exec(html);
   if (!block) throw new Error('в эталоне нет ROLE_PROFILES');
 
   const out: Profiles = new Map();
@@ -46,6 +44,11 @@ function referenceProfiles(): Profiles {
       out.get(role)!.set(m[1]!, { visible: m[2] === 'true', editable: m[3]! });
     }
   }
+  for (const [,alias,source] of html.matchAll(/ROLE_PROFILES\.(\w+) = ROLE_PROFILES\.(\w+);/g)) {
+    const profile = out.get(source!);
+    if (!profile) throw new Error('В эталоне нет профиля ' + source);
+    out.set(alias!, profile);
+  }
   return out;
 }
 
@@ -56,7 +59,7 @@ describe('эталон index.html читается', () => {
 
   test('профили разобраны по группам колонок', () => {
     const p = referenceProfiles();
-    expect(p.size, 'профилей меньше, чем ролей').toBeGreaterThanOrEqual(6);
+    expect([...p.keys()].sort()).toEqual(referenceRoles().map(r => r.id).sort());
     const manager = p.get('manager');
     expect(manager, 'нет профиля менеджера').toBeTruthy();
     // У менеджера 16 групп — проверяем, что разбор не потерял строки.

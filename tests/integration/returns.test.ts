@@ -33,7 +33,7 @@ const lineStatus = async (id: string): Promise<string> =>
 /** Отмечает строку и оформляет возврат. Возвращает его идентификатор. */
 async function makeReturn(kind = 'client'): Promise<string> {
   await mark(RETURN_LINE);
-  const { status, body } = await post('/returns', { kind });
+  const { status, body } = await post('/returns', { kind, warehouseConfirmed: kind==='client' });
   expect(status, JSON.stringify(body)).toBe(201);
   return String(body.id);
 }
@@ -47,7 +47,7 @@ beforeEach(async () => {
 describe('POST /returns — оформление (N3)', () => {
   test('создаёт возврат и переводит строку в «Возврат»', async () => {
     await mark(RETURN_LINE);
-    const { status, body } = await post('/returns', { kind: 'client' });
+    const { status, body } = await post('/returns', { kind: 'client', warehouseConfirmed: true });
 
     expect(status).toBe(201);
     expect(String(body.number)).toMatch(/^ВЗ-\d{4}$/);
@@ -62,7 +62,7 @@ describe('POST /returns — оформление (N3)', () => {
   });
 
   test('без отмеченных строк → 409 с понятным текстом', async () => {
-    const { status, body } = await post('/returns', { kind: 'client' });
+    const { status, body } = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     expect(status).toBe(409);
     expect(body.code).toBe('nothing_marked');
     expect(String(body.message)).toContain('Отметьте строки');
@@ -78,7 +78,7 @@ describe('POST /returns — оформление (N3)', () => {
   test('строку нельзя вернуть дважды', async () => {
     await makeReturn();
     await mark(RETURN_LINE);
-    const { status } = await post('/returns', { kind: 'client' });
+    const { status } = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     expect(status, 'строка уже в возврате, повторный не должен пройти').toBe(409);
   });
 });
@@ -145,6 +145,11 @@ describe('движение возврата', () => {
     expect(String(early.body.message)).toContain('Принят на склад'.slice(0, 6));
 
     await post(`/returns/${id}/accept`);
+    // Передачу можно провести только по исходной закупке.
+    expect((await post(`/returns/${id}/supplier`)).status).toBe(409);
+    await pool.query(`with so as (insert into supplier_order(number,operation,status,counterparty_id)
+      values('RET-S','purchase','received','66666666-6666-6666-6666-666666666604') returning id)
+      update line set supplier_order_id=so.id from so where line.id=$1`,[RETURN_LINE]);
     const ok = await post(`/returns/${id}/supplier`);
     expect(ok.status).toBe(200);
     expect(ok.body.status).toBe('to_supplier');

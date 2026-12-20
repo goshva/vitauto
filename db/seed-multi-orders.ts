@@ -44,9 +44,21 @@ async function catalogOrders(db: PoolClient): Promise<MultiOrder[]> {
 }
 
 export async function seedMultiOrders(db: PoolClient) {
+  const added = await seedN1Orders(db);
+  return added + await insertOrders(db, [...orders,...await catalogOrders(db)], 3);
+}
+
+// Два независимых заказа по четыре строки на N1.
+export async function seedN1Orders(db: PoolClient) {
+  return insertOrders(db, orders.map(({items},i) => ({
+    number: 'DEMO-N1-0' + (i+1), items: items.slice(0,4),
+  })), 1);
+}
+
+async function insertOrders(db: PoolClient, fixtures: MultiOrder[], step: 1 | 3) {
   await db.query("select pg_advisory_xact_lock(hashtext('demo-multi-orders'))");
   let created = 0;
-  for (const {number,items} of [...orders,...await catalogOrders(db)]) {
+  for (const {number,items} of fixtures) {
     const customer = Number(number.slice(-2)) <= 2 ? 1 : 2 + Number(number.slice(-2)) % 2;
     const head = await db.query(`insert into customer_order
       (id,number,client_order_number,date,operation,status,counterparty_id,author_id)
@@ -55,7 +67,7 @@ export async function seedMultiOrders(db: PoolClient) {
       on conflict (id) do nothing returning id,counterparty_id,author_id`,[number,'66666666-6666-6666-6666-66666666660'+customer]);
     created += head.rowCount ?? 0;
     // У старых двух заказов дополняем только новые позиции. Состав остальных фиксируем при создании.
-    if (!head.rowCount && customer !== 1) continue;
+    if (!head.rowCount && (step === 1 || customer !== 1)) continue;
     const order = head.rows[0] ?? (await db.query(`select id,counterparty_id,author_id from customer_order
       where id=md5($1)::uuid and number=$1 and operation='sale' and status='in_work' for update`,[number])).rows[0];
     if (!order) continue;
@@ -67,10 +79,10 @@ export async function seedMultiOrders(db: PoolClient) {
       const line = await db.query(`insert into line
         (id,customer_order_id,customer_id,internal_order_number,author_id,order_date,operation,status,
          process_id,process_step,nomenclature_id,quantity)
-        select md5($1 || '/' || n.id::text)::uuid,$2,$3,$1,$4,'2026-12-12','sale','new','happy',3,n.id,$5
+        select md5($1 || '/' || n.id::text)::uuid,$2,$3,$1,$4,'2026-12-12','sale','new','happy',$7,n.id,$5
           from nomenclature n where n.id=$6 and n.kind='good' and n.deleted_at is null
           and not exists (select 1 from line l where l.customer_order_id=$2 and l.nomenclature_id=n.id and l.operation='sale')
-        on conflict (id) do nothing returning id`,[number,order.id,order.counterparty_id,order.author_id,quantity,part]);
+        on conflict (id) do nothing returning id`,[number,order.id,order.counterparty_id,order.author_id,quantity,part,step]);
       if (!line.rowCount) continue;
       const id = line.rows[0].id;
       await db.query(`insert into line_fact(id,client_order_number,fact_name,fact_qty,fact_unit,fact_article)
@@ -78,19 +90,26 @@ export async function seedMultiOrders(db: PoolClient) {
         [id,number,description,String(quantity),part]);
       await db.query('insert into line_mark(id,marked) values ($1,false)',[id]);
     }
+
   }
   return created;
 }
 
-if (import.meta.main) {
+export async function applyMultiOrders(n1Only = false) {
   const db = await pool.connect();
   try {
     await db.query('begin');
-    const count = await seedMultiOrders(db) + await seedOrderMix(db);
+    const count = n1Only ? await seedN1Orders(db)
+      : await seedMultiOrders(db) + await seedOrderMix(db);
     await db.query('commit');
     console.log(`Добавлено многопозиционных заказов: ${count}`);
   } catch (error) {
     await db.query('rollback');
     throw error;
-  } finally { db.release(); await pool.end(); }
+  } finally { db.release(); }
+}
+
+if (import.meta.main) {
+  try { await applyMultiOrders(process.argv[2] === '--n1'); }
+  finally { await pool.end(); }
 }

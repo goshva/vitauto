@@ -26,7 +26,15 @@ function setupOrderParties(box) {
     const message = 'У заказчика нет действующего договора. Выберите другого заказчика или добавьте договор в справочник.';
     customer.setCustomValidity(missing ? message : '');
     if (items.length) showSelection();
-    else hint.textContent = missing ? message : 'Заказчик и договор будут указаны в заказе и каждой детали.';
+    else if (missing) {
+      hint.replaceChildren(document.createTextNode('У заказчика нет действующего договора. Выберите другого заказчика или '));
+      const link = document.createElement('a');
+      link.href = '/directories?kind=contracts';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'добавьте договор в справочник';
+      hint.append(link, document.createTextNode('.'));
+    } else hint.textContent = 'Заказчик и договор будут указаны в заказе и каждой детали.';
   }
   search.addEventListener('input', () => {
     const q = normalize(search.value);

@@ -40,21 +40,30 @@ export function queuePanel(rows: Demand[], bills: Bill[], raw = 'action', canBuy
   const table = shown.map(({r,pending,flags,lateDays}) => {
     const targetBill = flags.bills && open.find(b=>r.deliveries.some(d=>d.id===b.order_id));
     const inbound = pending.reduce((s,d)=>s+(d.transit?d.remaining:0),0);
-    const button = (action:string,title:string) => `<button type="button" class="supply-action" data-action="${action}" data-id="${r.id}">${esc(title)}</button>`;
+    const button = (action:string,title:string) => `<button type="button" class="supply-action" data-action="${action}" data-id="${r.id}" data-version="${r.version??''}">${esc(title)}</button>`;
+    const match = r.matchVersion && canBuy ? `<details><summary>${r.part?'Исправить подбор':'Опознать деталь'}</summary>
+      <form class="supply-match" data-id="${r.id}" data-version="${r.matchVersion}" data-previous="${r.part??''}">
+        <label>Исходный артикул · ${esc(r.original)}<input type="search" class="part-search" placeholder="Артикул или название" required minlength="3"></label>
+        <select name="nomenclatureId" aria-label="Деталь из каталога" required><option value="">Введите запрос</option></select>
+        <button type="submit">Сопоставить</button><output role="alert"></output>
+      </form></details>` : '';
     let next: string;
     if (targetBill) next = `<a href="/invoices#invoice-${targetBill.id}">Открыть счёт</a>`;
-    else if (!r.part) next = '<a href="/unidentified">Опознать деталь</a>';
+    else if (!r.part) next = match || '<a href="/unidentified">Опознать деталь</a>';
     else if (r.mixedBranch) next = `<a href="/line?card=${r.id}">Открыть смешанный заказ</a>`;
     else if (['reserve','to_stock','acceptance','assembly'].includes(r.status) && canMove && !r.uncertain)
       next = r.status==='assembly' ? button('ready_to_ship','Отметить сборку') : button('assembly','На комплектацию');
-    else if (r.status==='new' && r.free>0 && !r.reserved && !r.deliveries.length && canMove)
-      next = button('reserve','Зарезервировать '+num(Math.min(r.quantity,r.free)));
+    else if (r.awaitingPurchase && !r.deliveries.length) next = `<a href="/line?card=${r.id}">Подбор и закупка · M4</a>`;
+    else if (r.status==='new' && r.free>0 && !r.reserved && !r.deliveries.length && canMove && r.mayReserve!==false)
+      next = button('reserve','Зарезервировать '+num(Math.min(r.quantity,r.free))) + detail(r.id,'stock','Выбрать зону');
     else if (r.uncertain) next = detail(r.id,'docs','Проверить привязку');
     else if (pending.length) next = `<a href="/documents/supplier-orders/${pending[0]!.id}">${r.status==='in_transit'?'К приёмке заказа':'Открыть заказ поставщику'}</a>`;
     else if (r.buy && canBuy) next = detail(r.id,'offers','Выбрать поставщика');
     else next = detail(r.id,'docs','Документы заказа');
+    if(r.part) next+=match;
+    if(r.reserved>0 && r.status==='reserve' && canMove) next+=` <a href="/line?card=${r.id}">Управление резервом</a>`;
     return `<tr id="supply-${r.id}" data-testid="row-${r.id}"><td><input type="checkbox" class="supply-select" data-id="${r.id}" aria-label="Отметить строку" ${r.selected?'checked':''}></td>
-      <td>${detail(r.id,'docs',r.number)}<small>${esc(r.customer)}</small></td>
+      <td>${r.urgent?'<mark>Срочно</mark> ':''}${detail(r.id,'docs',r.number)}<small>${esc(r.customer)}</small></td>
       <td>${detail(r.id,'stock',r.name)}<small>${esc(r.article)}</small></td><td>${esc(statusTitle(r.status))}</td>
       <td>${r.quantity==null?'—':num(r.quantity)}</td><td>${num(r.reserved)}</td><td>${num(inbound)}</td>
       <td>${r.uncertain?'Нет привязки': ['assembly','ready_to_ship','acceptance','to_stock'].includes(r.status)?'—':num(r.missing)}</td>
@@ -64,6 +73,7 @@ export function queuePanel(rows: Demand[], bills: Bill[], raw = 'action', canBuy
   return `<section data-testid="supply-panel" class="supply-queue"><div class="supply-kpis">${cards.map(([k,n,sub])=>
     `<a href="${toggle(k)}" ${active.includes(k)?'aria-current="true"':''}><span>${labels[k]}</span><strong>${n}</strong><small>${sub}</small></a>`).join('')}</div>
     <nav class="supply-filters" aria-label="Отбор очереди"><a href="/supply" ${actionOnly?'aria-current="true"':''}>Требует действия</a>
+    <a href="/order-actions">Возвраты и оплаты</a>
     <a href="${url([])}" ${!active.length&&!actionOnly?'aria-current="true"':''}>Все позиции</a>
     ${(['undated','selected'] as const).filter(k=>!active.includes(k)).map(k=>`<a href="${toggle(k)}">${labels[k]}</a>`).join('')}
     ${active.map(k=>`<a href="${toggle(k)}" aria-current="true" title="Снять фильтр">${labels[k]} ×</a>`).join('')}</nav>

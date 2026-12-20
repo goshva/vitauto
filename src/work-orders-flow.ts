@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { guard } from './auth.ts';
+import { guard, userIdOf } from './auth.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
@@ -115,12 +115,12 @@ workOrdersFlow.openapi(createRoute({
     const line = await client.query<{ id: string }>(
       `insert into line (work_order_id, operation, status, quantity, nomenclature_id,
                          service_type_id, norm_hours, sale_price, executor_id,
-                         order_date, comment, process_id, process_step)
+                         order_date, comment, process_id, process_step, author_id)
        values ($1, 'sale', 'new', 1, $2, $3, $4, $5, $6, current_date, $7,
-               'car_repair_in', 1)
+               'car_repair_in', 1, $8)
        returning id`,
       [id, body.nomenclatureId ?? null, body.serviceTypeId ?? null,
-        body.normHours, body.salePrice ?? null, body.executorId ?? null, body.name],
+        body.normHours, body.salePrice ?? null, body.executorId ?? null, body.name, userIdOf(c)],
     );
     const lineId = line.rows[0]!.id;
 

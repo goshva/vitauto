@@ -347,3 +347,29 @@ document.addEventListener('click', event => {
     finally { save.disabled = cancel.disabled = input.disabled = false; }
   };
 });
+
+document.addEventListener('click', async event => {
+  const button=event.target.closest('[data-bulk-reserve]');
+  if (!button || button.disabled) return;
+  const group=button.closest('.reserve-selection');
+  const selection=JSON.parse(group.dataset.reserveLines);
+  const full=button.dataset.bulkReserve==='full';
+  const question=full ? 'Зарезервировать полностью? При нехватке товара весь выбор останется без изменений.'
+    : 'Зарезервировать доступное во всех зонах и отправить недостающее количество в дозаказ?';
+  if (!confirm('Выбрано строк · '+selection.length+'. '+question)) return;
+  const status=group.querySelector('output');
+  const busy=value=>group.querySelectorAll('button').forEach(b=>b.disabled=value);
+  busy(true);
+  status.textContent='Проверяем остатки…';
+  try {
+    const response=await fetch('/supply/available',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({selection,full})});
+    const result=await response.json();
+    if (!response.ok) throw Error(result.message || 'Резерв не выполнен.');
+    const text='Зарезервировано · '+result.reservedQty+' · строк в резерве '+result.reserved+' из '+result.total+' · к дозаказу '+result.backordered;
+    document.querySelector('#lines-filter').requestSubmit();
+    alert(text);
+  } catch (error) {
+    status.textContent=error.message;
+    busy(false);
+  }
+});

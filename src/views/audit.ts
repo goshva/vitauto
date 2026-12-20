@@ -38,6 +38,7 @@ const FIELD_TITLES: Record<string, string> = {
   sale_price: 'цена продажи',
   cost_price: 'себестоимость',
   coefficient: 'коэффициент',
+  reserve_qty: 'Резерв, шт.',
   quantity: 'количество',
   nomenclature_id: 'номенклатура',
   supplier_id: 'поставщик',

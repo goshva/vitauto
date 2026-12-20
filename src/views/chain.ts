@@ -9,6 +9,7 @@ export interface MarkedLine {
   purchaseReady?:boolean;
   vendors?:{id:string;name:string}[];
   vendorId?:string|null;
+  vendorName?:string|null;
   purchaseId?:string;
   purchaseNumber?:string;
   draftReady?: boolean;

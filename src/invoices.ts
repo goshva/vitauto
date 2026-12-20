@@ -3,6 +3,7 @@ import { pool } from './db.ts';
 import { Problem, problemResponse, ProblemSchema } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
+import { userIdOf } from './auth.ts';
 import { SELECT, toItem, type InvoiceRow } from './invoices-query.ts';
 
 // Счёт: список и выставление (2 операции). Оплата — в `invoices-flow.ts`.
@@ -126,12 +127,12 @@ invoices.openapi(createRoute({
 
   const r = await pool.query<InvoiceRow>(
     `insert into invoice (number, status, kind, counterparty_id, customer_order_id,
-                          supplier_order_id, amount, comment)
-     values ($1, 'draft', $2, $3, $4, $5, $6, $7)
+                          supplier_order_id, amount, comment, author_id)
+     values ($1, 'draft', $2, $3, $4, $5, $6, $7, $8)
      returning id, number, date, status, kind, amount::text, comment, paid_at,
                (select name from counterparty where id = $3) as counterparty`,
     [number, kind, counterpartyId, body.customerOrderId ?? null,
-      body.supplierOrderId ?? null, amount, body.comment ?? null],
+      body.supplierOrderId ?? null, amount, body.comment ?? null, userIdOf(c)],
   );
 
   return c.json(toItem(r.rows[0]!) as never, 201);

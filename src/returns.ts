@@ -1,3 +1,5 @@
+import {requestFromReceipt} from './receipt-return.ts';
+import {nextReturn,supplierRequest} from './return-items.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -87,9 +89,9 @@ returns.openapi(createRoute({
   }
 
   const lines = await pool.query(
-    `select l.id, l.status, l.quantity, l.nomenclature_id, l.shipment_doc_id, f.fact_name, f.fact_article
-       from line l left join line_fact f on f.id = l.id
-      where l.return_id = $1 and not l.deleted
+    `select l.id, l.status, coalesce(ri.quantity,l.quantity) quantity,ri.supplier_id,ri.supplier_order_id,ri.issued_at,l.nomenclature_id, l.shipment_doc_id, f.fact_name, f.fact_article
+       from line l left join line_fact f on f.id = l.id left join return_item ri on ri.line_id=l.id and ri.return_id=$1
+      where (ri.line_id is not null or l.return_id = $1) and not l.deleted
       order by l.id`,
     [id],
   );
@@ -104,8 +106,12 @@ returns.openapi(createRoute({
   tags: ['returns'],
   summary: 'Оформить возврат по отмеченным строкам (N3)',
   request: { body: { content: { 'application/json': { schema: z.object({
+    receiptId:uuid.optional(),lineVersion:z.number().int().positive().optional(),
+    warehouseConfirmed:z.boolean().optional().describe('Оператор подтвердил физическое поступление от клиента'),
     kind: z.enum(RETURN_KINDS)
       .describe('client — от клиента, supplier — поставщику, internal — отказ при получении'),
+    lineIds:z.array(uuid).min(1).max(200).optional(),sourceReturnId:uuid.optional(),supplierOrderId:uuid.optional(),
+    quantity:z.string().regex(/^\d{1,12}(?:\.\d{1,3})?$/).refine(x=>Number(x)>0).optional(),
     comment: z.string().optional(),
   }) } } } },
   responses: {
@@ -121,7 +127,9 @@ returns.openapi(createRoute({
   const noRight = guard(c, 'return.create');
   if (noRight) return problemResponse(c, noRight);
 
-  const { kind } = c.req.valid('json');
+  const { kind,lineIds,quantity,sourceReturnId,supplierOrderId,warehouseConfirmed,receiptId,lineVersion } = c.req.valid('json');
+  if(kind==='client' && !warehouseConfirmed)
+    return problemResponse(c,new Problem(409,'warehouse_confirmation_required','Подтвердите фактическое поступление детали на склад.'));
 
   // ВЫБОРКА, ПРОВЕРКИ И БЛОКИРОВКА — ВНУТРИ ТРАНЗАКЦИИ (задачи 1 и 2).
   //
@@ -133,46 +141,64 @@ returns.openapi(createRoute({
   try {
     await client.query('begin');
 
-    const marked = await client.query<{
-      id: string; counterparty_id: string | null; shipment_doc_id: string | null;
-    }>(
-      `select l.id, l.customer_id as counterparty_id, l.shipment_doc_id
-         from line l join line_mark m on m.id = l.id and m.marked
-        where not l.deleted and l.return_id is null
-        order by l.order_date, l.id
-        for update of l`,
-    );
-
+    if(receiptId){
+      if(kind!=='supplier' || sourceReturnId || !supplierOrderId || !quantity || lineIds?.length!==1 || !lineVersion)
+        throw new Problem(400,'receipt_required','Укажите одну строку приёмки, закупку и количество.');
+      const supplier=await requestFromReceipt(c,client,lineIds[0]!,receiptId,supplierOrderId,quantity,lineVersion);
+      await client.query('commit');
+      return c.json(supplier,201);
+    }
+    if(kind==='supplier'){
+      if(!sourceReturnId || quantity || lineIds)throw new Problem(400,'source_required','Выберите принятый возврат клиента.');
+      const supplier=await supplierRequest(client,sourceReturnId,userIdOf(c),false,supplierOrderId);
+      await client.query('commit');
+      return c.json(supplier,201);
+    }
+    const marked=await client.query(`select l.id,l.customer_id counterparty_id,l.shipment_doc_id,l.status,
+        l.quantity,l.warehouse_id,l.return_id,old.status old_status
+      from line l left join return_order old on old.id=l.return_id
+      where not l.deleted and l.operation='sale' and (case when $1::uuid[] is null then exists
+        (select 1 from line_mark m where m.id=l.id and m.marked and m.marked_by_id=$2)
+        else l.id=any($1) end)
+      order by l.id for update of l`,[lineIds??null,userIdOf(c)]);
+    if((lineIds && marked.rowCount!==lineIds.length) || (quantity && marked.rowCount!==1))
+      throw new Problem(409,'invalid_set','Проверьте состав возврата. Количество задаётся для одной строки.');
+    for(const l of marked.rows) if(l.return_id && l.old_status==='closed')
+    {
+      await client.query('update line set return_id=null where id=$1',[l.id]);
+      const {rows:[rest]}=await client.query(`select least(quantity,"shippedQty"-"returnedQty") qty from line_view where id=$1`,[l.id]);
+      l.quantity=rest.qty;
+    }
+    if(new Set(marked.rows.map(l=>l.counterparty_id)).size>1)throw new Problem(409,'mixed_customer','Выберите одного клиента.');
     // Набор либо проходит целиком, либо отклоняется целиком: частичного возврата из
     // смешанного набора не бывает (задача 1).
-    const denial = await validateReturnLines(client, marked.rows);
+    if(!quantity && marked.rows.some(l=>l.old_status==='closed' && Number(l.quantity)<=0))
+      throw new Problem(409,'nothing_left','Всё отгруженное количество уже возвращено.');
+    const denial = await validateReturnLines(client, marked.rows,quantity);
     if (denial) {
       await client.query('rollback');
       return problemResponse(c, denial);
     }
     const sourceShipment = String(marked.rows[0]!.shipment_doc_id);
-    const seq = await client.query<{ n: string }>(
-      `select (coalesce(max(nullif(regexp_replace(number, '\\D', '', 'g'), '')::bigint), 0) + 1)::text as n
-         from return_order where number like 'ВЗ-%'`,
-    );
-    const number = `ВЗ-${String(seq.rows[0]!.n).padStart(4, '0')}`;
-
+    const number=await nextReturn(client);
     const head = await client.query<{ id: string }>(
       `insert into return_order (number, kind, status, operation, counterparty_id, warehouse_id,
                                  author_id)
-       values ($1, $2, 'new', 'sale', $3, '44444444-4444-4444-4444-444444444401', $4)
+       values ($1, $2, 'new', 'sale', $3, coalesce($5::uuid,'44444444-4444-4444-4444-444444444401'), $4)
        returning id`,
-      [number, kind, marked.rows[0]!.counterparty_id, userIdOf(c)],
+      [number, kind, marked.rows[0]!.counterparty_id, userIdOf(c),marked.rows[0].warehouse_id],
     );
     const returnId = head.rows[0]!.id;
 
     for (const line of marked.rows) {
+      await client.query('insert into return_item(return_id,line_id,quantity,prior_status) values($1,$2,$3,$4)',
+        [returnId,line.id,quantity??line.quantity,line.status]);
       await client.query(
         `update line set return_id = $2, status = 'return', version = version + 1, updated_at = now()
           where id = $1`,
         [line.id, returnId],
       );
-      await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
+      await client.query(`update line_mark set marked = false where id = $1 and marked_by_id=$2`, [line.id,userIdOf(c)]);
     }
 
     // ССЫЛКА НА ИСХОДНУЮ ОТГРУЗКУ (ФТ v18, инвариант 4). Отгрузка одна и уже
@@ -182,12 +208,11 @@ returns.openapi(createRoute({
       [returnId, sourceShipment],
     );
 
-    await client.query('commit');
-    // Журнал: без этой записи история документа начиналась бы с удаления.
     await record(c, {
       entity: 'return_order', entityId: returnId, action: 'create',
-      newValue: number,
-    });
+      newValue: number,details:{kind,warehouseConfirmed:kind==='client' && warehouseConfirmed===true},
+    },client,{strict:true});
+    await client.query('commit');
     return c.json({ id: returnId, number, lines: marked.rowCount! }, 201);
   } catch (e) {
     await client.query('rollback');

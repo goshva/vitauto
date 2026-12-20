@@ -10,9 +10,11 @@ import { checkTransition, requiresSignedOriginal } from './domain/transition.ts'
 import { uuid } from './domain/uuid.ts';
 import { loadLine } from './lines-fields.ts';
 import { record } from './audit.ts';
-import { userIdOf, roleOf } from './auth.ts';
-import { addMove, reservedOf } from './stock-moves.ts';
-import { reserveManual } from './reserve.ts';
+import { userIdOf, roleOf, actorOf } from './auth.ts';
+import { reserveManual,routeReservedLine } from './reserve.ts';
+import {logReserve,releaseLogged} from './line-reservation.ts';
+import {reservedOf} from './stock-moves.ts';
+import { checkLineOrderAuthor } from './domain/document-rights.ts';
 
 // Переход процесса и отметка строки. Вынесено из `lines-mutations.ts` (было 211 строк).
 //
@@ -69,9 +71,9 @@ transitions.openapi(transitionRoute, async (c) => {
          from line l
          left join line_fact f on f.id = l.id
         where not l.deleted and (case when $1::uuid is null then exists
-          (select 1 from line_mark m where m.id=l.id and m.marked) else l.id=$1 end)
+          (select 1 from line_mark m where m.id=l.id and m.marked and m.marked_by_id=$2) else l.id=$1 end)
         order by l.order_date, l.id
-        for update of l`, [lineId ?? null],
+        for update of l`, [lineId ?? null,userIdOf(c)],
     );
 
     if (marked.rowCount === 0) {
@@ -80,7 +82,17 @@ transitions.openapi(transitionRoute, async (c) => {
         'Нет отмеченных строк. Отметьте строки в списке и повторите.'));
     }
 
+    if (roleOf(c)!=='storekeeper' || !['assembly','ready_to_ship','acceptance','shipped','to_stock','return'].includes(to)) {
+      for (const row of marked.rows) {
+        const denied=await checkLineOrderAuthor(client,actorOf(c),row.id);
+        if(denied) throw denied;
+      }
+    }
     await oneOrder(client,marked.rows.map(l=>l.id));
+    if(['reserve','cancelled','refused'].includes(to)){
+      const closed=await client.query("select id from customer_order where id=any($1::uuid[]) and status in ('cancelled','refused','closed')",[marked.rows.map(r=>r.customer_order_id)]);
+      if(closed.rowCount) throw new Problem(409,'order_closed','Заказ уже закрыт или отменён.');
+    }
     const pending = new Set((await client.query('select line_id from zone_task where done_at is null')).rows.map(t=>t.line_id));
     const finished = new Set((await client.query("select entity_id from audit_log where entity='line' and field='process_clone' and entity_id=any($1::uuid[])",[marked.rows.map(l=>l.id)])).rows.map(r=>r.entity_id));
     const skipped: string[] = [];
@@ -105,6 +117,10 @@ transitions.openapi(transitionRoute, async (c) => {
       if (finished.has(line.id)) { skipped.push(line.name+' — процесс завершён, работа продолжается в новой строке'); continue; }
       if (pending.has(line.id)) { skipped.push(line.name+' — ожидается перемещение кладовщиком'); continue; }
       const denial = checkTransition(to, line.status);
+      if(to==='assembly' && line.status==='reserve' && await reservedOf(client,line.id)!==Number(line.quantity)){
+        skipped.push(line.name+' — для комплектации требуется полный резерв строки.');
+        continue;
+      }
       if (denial) {
         // Конкретная причина вместо молчаливого пропуска (C21).
         skipped.push(`${line.name}: ${denial}`);
@@ -123,6 +139,8 @@ transitions.openapi(transitionRoute, async (c) => {
           userIdOf(c));
         if (!r.ok) { skipped.push(r.reason!); continue; }
         reservedQty += r.reservedQty;
+        await routeReservedLine(client,line.id);
+        await logReserve(c,client,line.id,0,r.reservedQty,'Поставлен резерв');
         await record(c, { entity: 'line', entityId: line.id, action: 'transition',
           field: 'status', oldValue: line.status, newValue: to }, client);
         if (!lineId) await client.query(`update line_mark set marked = false where id = $1`, [line.id]);
@@ -130,23 +148,15 @@ transitions.openapi(transitionRoute, async (c) => {
         processed++;
         continue;
       }
-      // СНЯТИЕ РЕЗЕРВА (ФТ v10). Если строка уходит из «Резерва» не в комплектацию,
-      // зарезервированное количество возвращается в свободный остаток движением
-      // `unreserve` — иначе товар остался бы зарезервированным навсегда.
-      if (line.status === 'reserve' && to !== 'assembly' && line.nomenclature_id) {
-        const held = await reservedOf(client, line.id);
-        if (held > 0) {
-          await addMove(client, {
-            nomenclatureId: line.nomenclature_id, kind: 'unreserve', quantity: held,
-            ...(await client.query(`select warehouse_id as "warehouseId",cell_id as "cellId",batch_id as "batchId"
-              from stock_move where line_id=$1 and kind='reserve' order by created_at desc limit 1`,[line.id])).rows[0],
-            lineId: line.id, comment: `Резерв снят переходом в «${to}»`, authorId: userIdOf(c),
-          });
-        }
+      if (line.nomenclature_id && ((line.status==='reserve' && to!=='assembly') || ['cancelled','refused'].includes(to))) {
+        await releaseLogged(c,client,line.nomenclature_id,line.id,'Снятие резерва при переходе в '+statusTitle(to));
       }
 
       await client.query(
-        `update line set status = $2, version = version + 1, updated_at = now() where id = $1`,
+        `update line set status = $2, to_order=false,
+           process_step=case when process_id='stock' and process_step=4 and $2='assembly' then 5 else process_step end,
+           assembly_sent_at = case when $2='assembly' then coalesce(assembly_sent_at,now()) else assembly_sent_at end,
+           version = version + 1, updated_at = now() where id = $1`,
         [line.id, to],
       );
       // Журнал: смена состояния — не правка поля, поэтому отдельный вид действия.
@@ -206,11 +216,11 @@ transitions.openapi(markRoute, async (c) => {
   await loadLine(id); // 404, если строки нет
 
   await pool.query(
-    `insert into line_mark (id, marked, marked_by_id) values ($1, $2, null)
-     on conflict (id) do update set marked = excluded.marked`,
-    [id, marked],
+    `insert into line_mark (id, marked, marked_by_id) values ($1, $2, $3)
+     on conflict (id) do update set marked = excluded.marked, marked_by_id=excluded.marked_by_id`,
+    [id, marked,userIdOf(c)],
   );
 
-  const n = await pool.query<{ n: string }>(`select count(*)::text as n from line_mark where marked`);
+  const n = await pool.query<{ n: string }>(`select count(*)::text as n from line_mark where marked and marked_by_id=$1`,[userIdOf(c)]);
   return c.json({ marked, markedCount: Number(n.rows[0]!.n) }, 200);
 });

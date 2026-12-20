@@ -86,6 +86,7 @@ beforeEach(async () => {
   await seedRefs();
   await seedExtra.clear();
   await seedProcess('happy');
+  await pool.query('update customer_order set author_id=$1 where number=$2',[manager,'TEST-HAPPY-001']);
 });
 
 describe('БТ п. 20 · автор записывается при создании', () => {
@@ -115,7 +116,7 @@ describe('БТ п. 20 · автор записывается при создан
   test('возврат', async () => {
     const id = await readyLine('shipped');
     await post(`/lines/${id}/mark`, { marked: true }, asStore);
-    const r = await post('/returns', { kind: 'client' }, asStore);
+    const r = await post('/returns', { kind: 'client', warehouseConfirmed: true }, asStore);
     expect(await authorOf('return_order', String(r.body.id)), 'автор возврата не записан').toBe(store);
   });
 
@@ -191,7 +192,7 @@ describe('БТ п. 20 · чужое удалить нельзя', () => {
   test('возврат — та же граница', async () => {
     const id = await readyLine('shipped');
     await post(`/lines/${id}/mark`, { marked: true }, asStore);
-    const r = await post('/returns', { kind: 'client' }, asStore);
+    const r = await post('/returns', { kind: 'client', warehouseConfirmed: true }, asStore);
 
     expect((await del(`/returns/${String(r.body.id)}`, asOtherManager)).status).toBe(403);
   });

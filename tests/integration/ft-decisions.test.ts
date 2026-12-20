@@ -44,9 +44,24 @@ beforeEach(async () => {
 });
 
 describe('ФТ п. 1 · коэффициент — это МНОЖИТЕЛЬ', () => {
+  test('проценты, смена РРЦ и сохранение ручной цены',async()=>{
+    const id=await firstLine();
+    await pool.query('update line set cost_price=100,rrc=200 where id=$1',[id]);
+    const edit = async(field:string,value:string) => {
+      expect((await patch('/lines/'+id,{field,value})).status).toBe(200);
+      return (await line(id)).sale_price;
+    };
+    expect(await edit('markup_percent','12,5')).toBe('225.00');
+    expect((await line(id)).coefficient).toBe('1.125');
+    expect(await edit('rrc','0')).toBe('112.50');
+    expect(await edit('cost_price','200')).toBe('225.00');
+    expect(await edit('sale_price','150')).toBe('150.00');
+    expect(await edit('rrc','1000')).toBe('150.00');
+    expect((await view(id)).coefficient).toBe('0.750');
+  });
   test('коэффициент задаётся вручную и подставляет цену', async () => {
     const id = await firstLine();
-    await pool.query(`update line set cost_price = 1000 where id = $1`, [id]);
+    await pool.query(`update line set cost_price = 1000, rrc=null where id = $1`, [id]);
 
     const { status } = await patch(`/lines/${id}`, { field: 'coefficient', value: '1.5' });
     expect(status).toBe(200);
@@ -59,7 +74,7 @@ describe('ФТ п. 1 · коэффициент — это МНОЖИТЕЛЬ', (
 
   test('коэффициент 1 даёт цену, равную себестоимости', async () => {
     const id = await firstLine();
-    await pool.query(`update line set cost_price = 800 where id = $1`, [id]);
+    await pool.query(`update line set cost_price = 800, rrc=null where id = $1`, [id]);
     await patch(`/lines/${id}`, { field: 'coefficient', value: '1' });
 
     expect(String((await line(id)).sale_price)).toContain('800');
@@ -93,11 +108,10 @@ describe('ФТ п. 1 · коэффициент — это МНОЖИТЕЛЬ', (
 
   test('нулевая себестоимость не роняет расчёт — цена остаётся прежней', async () => {
     const id = await firstLine();
-    await pool.query(`update line set cost_price = 0, sale_price = 700 where id = $1`, [id]);
+    await pool.query(`update line set cost_price = 0, rrc=null, sale_price = 700 where id = $1`, [id]);
 
     const { status } = await patch(`/lines/${id}`, { field: 'coefficient', value: '3' });
-    expect(status, 'деление на ноль не обработано').toBe(200);
-    // Множитель сохранён, а цена не превратилась в ноль.
+    expect(status, 'нельзя пересчитать без обеих баз').toBe(400);
     expect(String((await line(id)).sale_price)).toContain('700');
   });
 
@@ -167,7 +181,7 @@ describe('ФТ п. 3 · автосоздание заказа поставщик
       `select tgname from pg_trigger where not tgisinternal order by tgname`,
     );
     expect(all.rows.map((x) => x.tgname), 'триггеров стало больше, чем ожидалось')
-      .toEqual(['audit_log_no_change', 'audit_log_no_truncate']);
+      .toEqual(['audit_log_no_change', 'audit_log_no_truncate', 'line_pending_zone_task']);
   });
 });
 

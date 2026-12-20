@@ -1,3 +1,5 @@
+import {checkLineOrderAuthor} from './domain/document-rights.ts';
+import {actorOf} from './auth.ts';
 import { createSupplierDraft } from './supplier-draft.ts';
 import { purchasePoint } from './card-purchase.ts';
 import { createRoute, z } from '@hono/zod-openapi';
@@ -84,6 +86,7 @@ supplierOrders.openapi(createRoute({
     cardVersion: z.number().int().positive().optional(),
     confirmed: z.boolean().optional(),
     offerId: uuid.optional(),
+    offerTerms: z.object({price:z.string().regex(/^\d{1,13}(?:\.\d{1,2})?$/),days:z.number().int().nonnegative().nullable()}).optional(),
   }) } } } },
   responses: {
     201: { description: 'Заказ создан', content: { 'application/json': { schema: z.object({
@@ -92,7 +95,7 @@ supplierOrders.openapi(createRoute({
     409: { description: 'Нет отмеченных строк, годных к закупке' },
   },
 }), async (c) => {
-  const { supplierId, receiptDate, lineId, offerId, cardVersion, confirmed } = c.req.valid('json');
+  const { supplierId, receiptDate, lineId, offerId, offerTerms, cardVersion, confirmed } = c.req.valid('json');
   if (cardVersion !== undefined && (!confirmed || !lineId || !supplierId || offerId || receiptDate))
     return problemResponse(c,new Problem(400,'card_purchase','Выберите поставщика и подтвердите закупку.'));
 
@@ -124,6 +127,13 @@ supplierOrders.openapi(createRoute({
       await client.query('rollback');
       return problemResponse(c, new Problem(409,'version_conflict','Строки изменились. Обновите очередь.'));
     }
+    const refused=await client.query(`select l.id from line l join customer_order co on co.id=l.customer_order_id
+      where l.id=any($1::uuid[]) and (co.deleted_at is not null or co.status in ('refused','cancelled','closed'))`,[ready.map(r=>r.id)]);
+    if(refused.rowCount) throw new Problem(409,'order_closed','Заказ клиента уже закрыт или отменён.');
+    for(const r of locked.rows) {
+      const deny=await checkLineOrderAuthor(client,actorOf(c),r.id);
+      if(deny) throw deny;
+    }
     if (cardVersion !== undefined) {
       const row = locked.rows[0];
       if (row.version !== cardVersion || row.status !== 'ordered' || !(Number(row.quantity)>0)
@@ -134,7 +144,14 @@ supplierOrders.openapi(createRoute({
           and n.id=$2 and not n.inactive and n.deleted_at is null for share of cp,n`,[supplierId,row.nomenclature_id]);
       if (!valid.rowCount) throw new Problem(409,'invalid_purchase','Проверьте поставщика и номенклатуру.');
     }
+    if (offerTerms && !offerId) throw new Problem(400,'offer_required','Не указан вариант поставки.');
     if (offerId) {
+      if(offerTerms) {
+        const locked=await client.query(`select id from supplier_offer where id=$1 and deleted_at is null
+          and price=$2::numeric and delivery_days is not distinct from $3::integer for share`,
+          [offerId,offerTerms.price,offerTerms.days]);
+        if(!locked.rowCount) throw new Problem(409,'offer_changed','Цена или срок изменились. Обновите варианты поставки.');
+      }
       const chosen = await client.query(`update line l set supplier_offer_id=o.id,
         supplier_id=o.supplier_id,cost_price=o.price from supplier_offer o
         where l.id=$1 and o.id=$2 and o.deleted_at is null and o.supplier_id=$3 and o.nomenclature_id=l.nomenclature_id`,
@@ -151,7 +168,7 @@ supplierOrders.openapi(createRoute({
       // Статус не меняем: задание (M4) уже перевело строки в «Заказан».
       // Заказ поставщику фиксирует КОМУ и КОГДА — это отдельный факт.
       await client.query(
-        `update line set supplier_order_id = $2,
+        `update line set supplier_order_id = $2, status=case when to_order then 'ordered' else status end, to_order=false,
            supplier_offer_id=case when $3::uuid is not null and supplier_id is distinct from $3 then null else supplier_offer_id end,
            supplier_id=case when $3::uuid is null then supplier_id else $3 end,
            version = version + 1, updated_at = now()

@@ -50,6 +50,7 @@ beforeEach(async () => {
   await seedRefs();
   await seedExtra.clear();
   await seedProcess('happy');
+  await pool.query('update customer_order set author_id=$1 where number=$2',[manager,'TEST-HAPPY-001']);
   await pool.query(`update line set nomenclature_id = null`);
 });
 

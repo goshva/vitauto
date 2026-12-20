@@ -77,7 +77,7 @@ export function directoryPage(p:Props) {
         <button class="primary">${label}</button></footer>
       </form></dialog></div></td>`:party?`<td>${action}</td>`:'';
 
-    return `<tr ${r.id===p.focus?'class="dir-added"':''}>${cells}${controls}</tr>`;
+    return `<tr id="dir-${esc(r.id)}" ${r.id===p.focus?'class="dir-added"':''}>${cells}${controls}</tr>`;
   }).join('');
   return layout({active:'directories',title:'Справочники',testId:'page-directories',body:`
     <section class="dir">

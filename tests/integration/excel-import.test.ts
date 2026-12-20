@@ -4,6 +4,26 @@ import { request } from '../helpers/request.ts';
 import { pool } from '../../src/db.ts';
 import { seedRefs, seedExtra } from '../../db/seed.ts';
 import { readOrder } from '../../src/import-excel.ts';
+import { parsePasted } from '../../src/import-template.ts';
+
+test('реестр заказчика: колонки ФАКТ сопоставлены с полями заявки и не смешаны с внутренними', () => {
+  const pasted = [
+    'Срочность (ФАКТ) она же комментарий со стороны заказчика;Машина ГРЗ (ФАКТ);Территория (ФАКТ);Наименование (ФАКТ);Артикул (ФАКТ);кол-во (ФАКТ);ед. изм. (ФАКТ)',
+    'Обычная;А575ЕС977;СПАК;Стекло двери JAC JS4;5603100U340003;1;шт',
+    'Срочно, просим сегодня;А123ВС777;Москва;Прокладка крышки;PC-004;1 234,00;шт',
+  ].join('\r\n');
+  const result = parsePasted(pasted);
+  expect(result.errors).toEqual([]);
+  expect(result.rows).toHaveLength(2);
+  expect(result.rows[0]).toMatchObject({
+    name:'Стекло двери JAC JS4', article:'5603100U340003', quantity:'1', unit:'шт',
+    plate:'А575ЕС977', base:'СПАК', urgent:false, urgencyText:'Обычная',
+  });
+  expect(result.rows[1]).toMatchObject({
+    name:'Прокладка крышки', article:'PC-004', quantity:'1234', unit:'шт',
+    plate:'А123ВС777', base:'Москва', urgent:false, urgencyText:'Срочно, просим сегодня',
+  });
+});
 
 function workbook(ext: 'xls' | 'xlsx', invalid = false) {
   const book = utils.book_new();
@@ -15,6 +35,17 @@ function workbook(ext: 'xls' | 'xlsx', invalid = false) {
   utils.book_append_sheet(book, sheet, 'Детали');
   return new File([write(book, {type:'array', bookType:ext})], 'заказ.'+ext);
 }
+
+test('Excel загружает все позиции заказа длиннее 500 строк', async () => {
+  const book = utils.book_new();
+  const sheet = utils.aoa_to_sheet([
+    ['Наименование (ФАКТ)', 'Кол-во (ФАКТ)'],
+    ...Array.from({length:501}, (_,i)=>['Деталь '+(i+1),1]),
+  ]);
+  utils.book_append_sheet(book, sheet, 'Детали');
+  const file = new File([write(book, {type:'array', bookType:'xlsx'})], 'заказ.xlsx');
+  expect((await readOrder(file,'')).rows).toHaveLength(501);
+});
 
 test('Excel сохраняет артикул и дробное количество, не округляет ошибочные значения', async () => {
   const response = await request('/ui/lines/template?format=xlsx');
@@ -61,33 +92,34 @@ test('Один заказ, две отдельные строки M2, привя
   expect(url).toContain('/lines?');
   const rows = await lines();
   expect(rows).toHaveLength(2);
+  expect(rows[1].nomenclature_id).toBeNull();
   expect(rows[0].customer_order_id).toBe(rows[1].customer_order_id);
   for (const row of rows) expect(row).toMatchObject({customer_id:customer, contract_id:selected.id});
   const header = await pool.query('select counterparty_id,contract_id from customer_order where id=$1',[rows[0].customer_order_id]);
   expect(header.rows[0]).toEqual({counterparty_id:customer,contract_id:selected.id});
-  expect(rows[0]).toMatchObject({process_id:'happy',process_step:3,nomenclature_id:null,
+  expect(rows[0]).toMatchObject({process_id:'happy',process_step:3,nomenclature_id:expect.any(String),
     vehicle_plate:'А123ВС77',territory:'Москва',fact_article:'FLT-OIL-001'});
   for (const role of ['manager','admin','storekeeper','mechanic']) {
     const html = await (await request(url,{headers:{accept:'text/html'}},role)).text();
-    expect((html.match(/class="catalog-picker"/g) ?? []).length).toBe(['manager','admin'].includes(role) ? 2 : 0);
+    expect((html.match(/class="catalog-picker"/g) ?? []).length).toBe(['manager','admin'].includes(role) ? 1 : 0);
   }
   const card = async (role:string) => {
     const response=await request('/ui/lines/'+rows[0].id+'/card',{},role);
     expect(response.status).toBe(200);
     return await response.json() as {comparison:{client:string[],internal:(string|null)[]}};
   };
-  expect((await card('admin')).comparison).toEqual({client:['FLT-OIL-001','Фильтр от клиента'],internal:[null,null]});
+  expect((await card('admin')).comparison).toEqual({client:['FLT-OIL-001','Фильтр от клиента'],internal:['FLT-OIL-001','Фильтр масляный']});
   const lookup = (q:string) => request('/ui/unidentified/parts?q='+encodeURIComponent(q),{},'manager').then(r=>r.json()) as Promise<{id:string}[]>;
   expect(await lookup('FL')).toEqual([]);
   expect((await lookup('фил')).length).toBeGreaterThan(0);
   const part = (await lookup('FLT-OIL-001'))[0]!;
-  const bind = (role:string) => request('/ui/lines/'+rows[0].id+'/catalog',{method:'POST',
-    headers:{'content-type':'application/json'},body:JSON.stringify({version:rows[0].version,nomenclatureId:part.id,confirmed:true})},role);
+  const bind = (role:string) => request('/ui/lines/'+rows[1].id+'/catalog',{method:'POST',
+    headers:{'content-type':'application/json'},body:JSON.stringify({version:rows[1].version,nomenclatureId:part.id,confirmed:true})},role);
   expect((await bind('storekeeper')).status).toBe(403);
   expect((await bind('admin')).status).toBe(200);
   const after = await lines();
   expect(after[0]).toMatchObject({nomenclature_id:part.id,fact_name:'Фильтр от клиента',fact_article:'FLT-OIL-001'});
-  expect(after[1].nomenclature_id).toBeNull();
+  expect(after[1].nomenclature_id).toBe(part.id);
   const linked=(await card('manager')).comparison;
   expect(linked.client).toEqual(['FLT-OIL-001','Фильтр от клиента']);
   expect(linked.internal[1]).toBeTruthy();
@@ -105,3 +137,39 @@ test('Один заказ, две отдельные строки M2, привя
   expect(assembly).not.toContain('000747');
   expect(assembly).toContain(linked.internal[1]!);
 },30000);
+
+test('CSV · точный артикул или название, конфликт, дубли и неполное совпадение',async()=>{
+  await seedRefs();
+  await seedExtra.clear();
+  const text=[
+    'Наименование;Артикул;Кол-во',
+    'Название клиента;spk-ir-001;4',
+    'ФИЛЬТР ВОЗДУШНЫЙ;;2',
+    'Фильтр воздушный;SPK-IR-001;1',
+    'Свеча;SPK-IR-01;1',
+    'Неизвестная деталь;DUP-CSV;1',
+    'Уникальная деталь CSV;DUP-CSV;1',
+  ].join('\n');
+  await pool.query(`insert into nomenclature(name,article,kind,unit_id)
+    select v.name,'DUP-CSV','good',n.unit_id from nomenclature n
+    cross join (values ('Уникальная деталь CSV'),('Вторая деталь CSV')) v(name)
+    where n.article='SPK-IR-001'`);
+  try {
+    const form=new FormData();
+    form.set('workbook',new File([text],'test.csv'));
+    form.set('customerId','66666666-6666-6666-6666-666666666601');
+    form.set('contractId','ee000000-0000-0000-0000-000000000003');
+    const send=(suffix:string)=>request('/ui/lines/paste'+suffix,{method:'POST',body:form},'manager');
+    expect(await (await send('-preview')).text()).toContain('Автоматически привяжутся · 3. На сверку · 3.');
+    expect((await send('')).status).toBe(200);
+    const {rows}=await pool.query(`select f.fact_name,n.name from line l join line_fact f on f.id=l.id
+      left join nomenclature n on n.id=l.nomenclature_id`);
+    expect(Object.fromEntries(rows.map(r=>[r.fact_name,r.name]))).toEqual({
+      'Название клиента':'Свеча зажигания','ФИЛЬТР ВОЗДУШНЫЙ':'Фильтр воздушный',
+      'Фильтр воздушный':null,'Свеча':null,'Неизвестная деталь':null,'Уникальная деталь CSV':'Уникальная деталь CSV',
+    });
+  } finally {
+    await seedExtra.clear();
+    await pool.query("delete from nomenclature where article='DUP-CSV'");
+  }
+});

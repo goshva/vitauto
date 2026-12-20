@@ -1,7 +1,8 @@
+import {zoneCells} from './document-zone.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { scheduleTransfer } from './zone-tasks.ts';
-import { guard } from './auth.ts';
+import { guard,userIdOf } from './auth.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
@@ -38,7 +39,7 @@ receiptsFlow.openapi(createRoute({
   path: '/receipts/{id}/post',
   tags: ['warehouse'],
   summary: 'Провести приёмку: товар поступает на склад (K1)',
-  request: { params: z.object({ id: uuid }) },
+  request: { params: z.object({ id: uuid }),query:z.object({zoneId:uuid.optional()}) },
   responses: {
     200: { description: 'Приёмка проведена', content: { 'application/json': { schema: z.object({
       id: uuid, posted: z.boolean(), moved: z.number().int(), lines: z.number().int(),
@@ -48,6 +49,7 @@ receiptsFlow.openapi(createRoute({
   },
 }), async (c) => {
   const { id } = c.req.valid('param');
+    const {zoneId}=c.req.valid('query');
 
   let head: ReceiptHead;
   try {
@@ -70,10 +72,10 @@ receiptsFlow.openapi(createRoute({
     // если ещё не менялось. Раньше проверка `head.posted` стояла до транзакции, а `update`
     // шёл без предусловия — два одновременных запроса удваивали остаток (находка B4).
     const claimed = await client.query(
-      `update receipt set posted = true, version = version + 1, updated_at = now()
-        where id = $1 and not posted
-        returning id`,
-      [id],
+      `update receipt set zone_id=coalesce($2::uuid,zone_id), posted = true, version = version + 1, updated_at = now()
+        where id = $1 and not posted and deleted_at is null
+        returning id,zone_id,warehouse_id`,
+      [id,zoneId??null],
     );
     if (claimed.rowCount === 0) {
       await client.query('rollback');
@@ -93,16 +95,25 @@ receiptsFlow.openapi(createRoute({
         'В приёмке нет строк: проводить нечего.'));
     }
 
+    const doc=claimed.rows[0];
+    const cells=doc.zone_id ? await zoneCells(client,doc.zone_id,doc.warehouse_id) : [];
     let moved = 0;
     for (const line of lines.rows) {
       // Движение создаётся ТОЛЬКО для строки с номенклатурой: без неё остаток
       // не к чему привязать, и он «повис» бы в отчёте.
       if (!line.nomenclature_id) continue;
+      if(cells.length) {
+        const cell=cells.find(x=>x.id===line.cell_id)??cells[0]!;
+        line.warehouse_id=cell.warehouse_id;
+        line.cell_id=cell.id;
+        await client.query('update line set warehouse_id=$2,zone_id=$3,cell_id=$4 where id=$1',
+          [line.id,cell.warehouse_id,doc.zone_id,cell.id]);
+      }
       await client.query(
-        `insert into stock_move (nomenclature_id, warehouse_id, kind, quantity, line_id, comment,cell_id,batch_id)
-         values ($1, $2, 'receipt', $3, $4, $5,$6,$7)`,
+        `insert into stock_move (nomenclature_id, warehouse_id, kind, quantity, line_id, comment,cell_id,batch_id,author_id)
+         values ($1, $2, 'receipt', $3, $4, $5,$6,$7,$8)`,
         [line.nomenclature_id, line.warehouse_id, line.quantity ?? 0, line.id,
-          `Приёмка ${head.number}`,line.cell_id,line.batch_id],
+          `Приёмка ${head.number}`,line.cell_id,line.batch_id,userIdOf(c)],
       );
       moved++;
     }

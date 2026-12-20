@@ -37,7 +37,9 @@ async function search(q: FindQuery): Promise<FoundLine[]> {
     // `return_id` есть у строки, но НЕ в представлении. Подзапрос дешевле, чем
     // пересобирать `line_view` ради одного поля — так же сделано для вариантов
     // поставки в списке строк.
-    `not exists (select 1 from line l2 where l2.id = v."id" and not l2.deleted and l2.return_id is not null)`,
+    `not exists (select 1 from line l2 where l2.id = v."id" and not l2.deleted and l2.return_id is not null
+      and not exists(select 1 from return_order ro where ro.id=l2.return_id and ro.status='closed'
+        and v."shippedQty">v."returnedQty"))`,
   ];
 
   const sub = (columns: string[], value: string | undefined): void => {
@@ -65,7 +67,7 @@ async function search(q: FindQuery): Promise<FoundLine[]> {
     `select v."id", v."order", v."factName" as fact_name, v."nomenclature",
             v."nomenclatureArticle" as article, v.customer, v.plate,
             to_char(v."shipmentDate", 'DD.MM.YYYY') as shipment_date,
-            v.quantity::text, v.status
+            case when v."returnedQty">0 then (v."shippedQty"-v."returnedQty")::text else v.quantity::text end as quantity, v.status
        from line_view v
       where v.status = any($1) and ${parts.join(' and ')}
       order by v."shipmentDate" desc nulls last, v."order"
@@ -136,16 +138,7 @@ returnsFind.post('/ui/returns/from-found', async (c) => {
       </div>`, 400);
   }
 
-  // Отмечаем ИМЕННО найденные строки: создание возврата работает по отметкам, а в
-  // списке строк могли остаться чужие отметки от прошлых действий.
-  await pool.query(`update line_mark set marked = false where marked`);
-  await pool.query(
-    `insert into line_mark (id, marked)
-     select id, true from line where id = any($1::uuid[]) and not deleted
-     on conflict (id) do update set marked = true`,
-    [ids],
-  );
-
+  // Передаём выбранные идентификаторы без изменения чужих отметок.
   const { app } = await import('./server.ts');
   const res = await app.request('/returns', {
     method: 'POST',
@@ -153,7 +146,7 @@ returnsFind.post('/ui/returns/from-found', async (c) => {
     // кука сама не доедет: без неё возврат создавался бы БЕЗ АВТОРА, и «кто принял
     // деталь» осталось бы без ответа. Поймано тестом на запись автора.
     headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-    body: JSON.stringify({ kind: 'client' }),
+    body: JSON.stringify({ kind: 'client',lineIds:ids,warehouseConfirmed:form.warehouseConfirmed==='true' }),
   });
 
   if (!res.ok) {

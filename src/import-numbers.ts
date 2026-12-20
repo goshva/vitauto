@@ -53,4 +53,4 @@ export function parseQuantity(raw: string): string | null {  const s = raw.repla
  * заполняют руками и второпях.
  */
 export const parseUrgent = (raw: string): boolean =>
-  ['да', 'yes', '+', '1', 'true', 'истина'].includes(raw.trim().toLowerCase());
+  ['да', 'yes', '+', '1', 'true', 'истина', 'срочно', 'очень срочно'].includes(raw.trim().toLowerCase());

@@ -74,6 +74,11 @@ export const line = pgTable(
     batchId: uuid('batch_id'),
     status: text('status'),
     deleted: boolean('deleted').notNull().default(false),
+    /** W1-01: строка вынесена дозаказом (активное количество к закупке). Признак
+     *  хранится в ДАННЫХ, не в комментарии: очередь закупки и повторное распределение
+     *  читают его запросом. Обратно совместимо — существующие строки = false. */
+    assemblySentAt: timestamp('assembly_sent_at'),
+    toOrder: boolean('to_order').notNull().default(false),
     salePrice: numeric('sale_price', { precision: 15, scale: 2 }),
     /**
      * Коэффициент (множитель) — ФТ v2 п. 1.

@@ -1,11 +1,13 @@
 import { pool } from './db.ts';
+import {noActiveMovements} from './line-reservation.ts';
 
 export interface Delivery {
   id: string; number: string; supplier: string | null; due: string | null; days: number | null;
   remaining: number; transit: boolean; receipt: string | null;
 }
 export interface Demand {
-  mixedBranch?: boolean;
+  version?:number; mayReserve?:boolean; awaitingPurchase?:boolean;
+  matchVersion?:number|null; original?:string; urgent?:boolean; mixedBranch?: boolean;
   id: string; number: string; customer: string; name: string; article: string; status: string;
   part: string | null; quantity: number; reserved: number; free: number; selected: boolean;
   supplier: string | null; deliveries: Delivery[]; missing: number; buy: number; uncertain: boolean;
@@ -14,9 +16,16 @@ export interface Bill { id: string; number: string; supplier: string; amount: nu
 
 export async function supplyData(actor: string, lineId?: string) {
   const [lines, bills] = await Promise.all([
-    pool.query<Demand>(`select l.id, coalesce(f.client_order_number,co.number,l.internal_order_number,'—') as number,
+    pool.query<Demand>(`select l.id,case when l.operation='sale' and l.process_id='happy' and l.process_step=3
+      and l.status='new' and l.supplier_order_id is null and l.supplier_offer_id is null
+      and ${noActiveMovements('l')}
+      and not exists(select 1 from line b where b.parent_line_id=l.id and not b.deleted)
+      and (co.author_id=$1 or exists(select 1 from app_user u where u.id=$1 and u.role='admin')) then l.version end as "matchVersion",
+      f.fact_article as original,coalesce(l.urgency,'')<>'' as urgent, coalesce(f.client_order_number,co.number,l.internal_order_number,'—') as number,
       cp.name as customer, coalesce(n.name,f.fact_name,'Без названия') as name, coalesce(n.article,f.fact_article) as article,
-      l.status,l.nomenclature_id as part,l.quantity::float8 as quantity,l.supplier_id as supplier,
+      l.status,l.version,l.nomenclature_id as part,l.quantity::float8 as quantity,l.supplier_id as supplier,
+      (co.author_id=$1 or exists(select 1 from app_user u where u.id=$1 and u.role='admin')) is true as "mayReserve",
+      (l.process_id='happy' and l.process_step=4 and l.supplier_order_id is null and l.status='ordered') as "awaitingPurchase",
       (l.process_id='mixed_order' and l.process_step in (3,4)) as "mixedBranch",
       exists(select 1 from line_selection where actor_id=$1 and line_id=l.id) as selected,
       (select coalesce(sum(case kind when 'reserve' then quantity when 'unreserve' then -quantity end),0)::float8

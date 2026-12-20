@@ -10,6 +10,7 @@ import { daysLabel, type SupplyOffer } from './lines.ts';
 // Рендерер не содержит бизнес-логики: только проекция (canon-projection) + политика (cell-policy) + атрибуты диагностики (H.6, без значений в атрибутах).
 import { CANON_COLUMNS } from '../domain/canon-columns.ts';
 import { projectCanonLine } from '../domain/canon-projection.ts';
+import { pricingCells, pricingTitles, canPrice } from '../domain/line-pricing.ts';
 import { effectiveCell } from '../domain/cell-policy.ts';
 import { finalLine } from '../domain/final-line.ts';
 import { manualLineField } from '../domain/manual-line-fields.ts';
@@ -91,6 +92,16 @@ function orderStripes() {
   };
 }
 
+function quickCard(r:CanonRowInput) {
+  const name=String(r.nomenclature ?? '').trim();
+  const title=name || String(r.factName ?? '').trim() || r.factArticle || 'Без наименования';
+  const hint=!name ? 'Из заявки · не сопоставлено' :
+    r.factArticle && r.nomenclatureArticle && r.factArticle!==r.nomenclatureArticle
+      ? 'В заявке другой артикул · '+r.factArticle : r.nomenclatureArticle;
+  return `<a class="open-line-card line-quick" href="/line?card=${esc(r.id)}" data-line="${esc(r.id)}"
+    title="${esc([title,hint].filter(Boolean).join(' · '))}" aria-haspopup="dialog">${esc(title)}</a>`;
+}
+
 export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   // групповой заголовок (H.2/H.4): канон-группы, sticky-шапка, закреплённые первые колонки классом
   const titles: Record<string, string> = {
@@ -99,21 +110,33 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     stock: 'Склад', status: 'Состояние', pricing: 'Цены', payment: 'Оплата',
     margin_locked: 'Расчёт цены', margin_open: 'Наценка', receipt: 'Поступление', comment: 'Комментарии',
   };
+  // Дополнительные фактические количества в складской группе, вне исходного шаблона.
+  const movements = [
+    ['receivedQty','Принято, кол-во'],['shippedQty','Отгружено, кол-во'],['returnedQty','Возврат от клиента, кол-во'],
+  ] as const;
   const bands: { group: string; span: number }[] = [];
-  for (const column of CANON_COLUMNS) {
+  const columns = !canPrice(opts.role) ? CANON_COLUMNS : CANON_COLUMNS.flatMap(c => {
+    const extra = (id:keyof typeof pricingTitles) => ({...c,id,title:pricingTitles[id]});
+    if(c.id==='coefficient') return [extra('pricing_base'),extra('markup_percent'),c];
+    return c.id==='extra_field_2' ? [c,extra('gross_profit')] : [c];
+  });
+  for (const column of columns) {
     const last = bands.at(-1);
-    if (last?.group === column.group) last.span++;
-    else bands.push({ group: column.group, span: 1 });
+    const width=column.id==='cell_select'?2:column.id==='reserve_qty'?1+movements.length:1;
+    if (last?.group === column.group) last.span+=width;
+    else bands.push({ group: column.group, span: width });
   }
   const groupHead = bands.map(({ group, span }) =>
-    `<th class="c-group" colspan="${span + (group === 'system' ? 1 : 0)}">${esc(titles[group] ?? group)}</th>`).join('');
-  const columnTitle = (c: typeof CANON_COLUMNS[number]) => c.id === 'doc_signed_original' ? 'Подпись' : c.title;
+    `<th class="c-group" colspan="${span}">${esc(titles[group] ?? group)}</th>`).join('');
+  const columnTitle = (c: typeof CANON_COLUMNS[number]) => c.id==='coefficient' ? 'Коэффициент наценки' : c.id === 'doc_signed_original' ? 'Подпись' : c.id==='paid_status' ? 'Оплачено счетов / выставлено' : c.title;
   const choice = (id: string, label: string) =>
     `<label><input type="checkbox" value="${esc(id)}" checked> ${esc(label)}</label>`;
-  const choices = CANON_COLUMNS.map(c => c.id === 'cell_select'
+  const choices = columns.map(c => c.id === 'cell_select'
     ? choice(c.id, 'Выбор строк') + choice(opts.tasks ? 'line_task' : 'line_card', opts.tasks ? 'Задача' : 'Карточка')
-    : choice(c.id, columnTitle(c))).join('');
+    : choice(c.id, columnTitle(c)) + (c.id==='reserve_qty' ? movements.map(([key,label])=>choice(key,label)).join('') : '')).join('');
   const active = rows.filter(r=>!finalLine(r.status,r.processId,r.processStep));
+  const stripeFor = orderStripes();
+  const rowStripes = new Map(rows.map(row=>[row.id,stripeFor(row.orderGroup,row.orderSize)]));
   const readyGroups = new Map<string,typeof rows>();
   for (const r of active) {
     if (r.checks?.length!==0 || !r.orderGroup || !r.processId || !r.processStep) continue;
@@ -131,28 +154,30 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
       hx-disabled-elt=".pick-ready, .row-mark, .page-mark" hx-vals="${esc(JSON.stringify(params))}"
       title="Выбрать готовые строки в списке · ${esc(label)}">${readyGroups.size===1?'Выбрать готовые':esc(label)} (${group.length})</button>`;
   }).join('');
-  const selectedCount = active.filter(row => row.actorMarked === true).length;
-  const allSelected = active.length > 0 && selectedCount === active.length;
-  const mixed = new Set(active.map(r=>r.orderGroup)).size>1;
-  const title = mixed ? 'Откройте один заказ для выбора всех строк'
-    : allSelected ? 'Снять выбор с активных строк' : 'Выбрать все активные строки на экране';
-  const pageMark = `<input type="checkbox" class="page-mark" aria-label="${title}" title="${title}"
-    ${allSelected ? 'checked' : ''} ${active.length && !mixed ? '' : 'disabled'} ${selectedCount && !allSelected ? 'data-mixed' : ''}
-    hx-post="/ui/lines/select-page" hx-trigger="change" hx-include="#lines-filter"
-    hx-vals='${esc(JSON.stringify({ ids: active.map(row => row.id).join(','), selected: String(!allSelected) }))}'
-    hx-disabled-elt=".row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">`;
-  const ths = CANON_COLUMNS.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}">${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id === 'cell_select' ? `<th scope="col">${opts.tasks ? 'Задача' : 'Карточка'}</th>` : ''}`).join('\n      ');
-  const stripeFor = orderStripes();
+  const markedGroups = new Set(active.filter(row=>row.actorMarked===true).map(row=>row.orderGroup).filter(Boolean));
+  const headerGroup = markedGroups.size===1 ? [...markedGroups][0] : null;
+  const headerRows = headerGroup ? active.filter(row=>row.orderGroup===headerGroup) : [];
+  const selectedCount = headerRows.filter(row=>row.actorMarked===true).length;
+  const allSelected = headerRows.length > 0 && selectedCount === headerRows.length;
+  const headerStripe = headerGroup && headerRows.length ? rowStripes.get(headerRows[0]!.id) ?? '' : '';
+  const title = allSelected ? 'Снять выбор со всех активных строк этого заказа' : 'Выбрать все видимые активные строки этого заказа';
+  const pageMark = `<input type="checkbox" class="page-mark" aria-label="${headerGroup ? title : 'Сначала выберите строку заказа'}"
+    title="${headerGroup ? title : 'Сначала выберите строку заказа'}" ${headerGroup ? '' : 'disabled'}
+    ${allSelected ? 'checked' : ''} ${selectedCount && !allSelected ? 'data-mixed' : ''}
+    ${headerGroup ? `hx-post="/ui/lines/select-page" hx-trigger="change" hx-include="#lines-filter"
+      hx-vals='${esc(JSON.stringify({ ids: headerRows.map(row => row.id).join(','), selected: String(!allSelected), orderScope: headerGroup }))}'
+      hx-disabled-elt=".row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML"` : ''}>`;
+  const ths = columns.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}"${c.id==='cell_select'&&headerGroup?headerStripe:''}>${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id==='reserve_qty' ? movements.map(([key,label])=>`<th scope="col" class="c-col" data-movement="${key}">${label}</th>`).join('') : ''}${c.id === 'cell_select' ? `<th scope="col">${opts.tasks ? 'Задача' : 'Карточка'}</th>` : ''}`).join('\n      ');
   const tbody = rows.map((r) => {
-    const stripe = stripeFor(r.orderGroup, r.orderSize);
+    const stripe = rowStripes.get(r.id) ?? '';
     const line = projectCanonLine(r, opts.role);
     const markedCell = line.cells.find((c) => c.id === 'cell_select');
     const finished=finalLine(r.status,r.processId,r.processStep);
     const isMarked = !finished && markedCell?.value === true;
-    const tds = line.cells.map((cell) => {
+    const tds = pricingCells(line.cells,opts.role,line.row).map((cell) => {
       if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked, r.checks, routeProgress(r.processId,r.processStep),finished,r.result==='purchase'?'Готова к закупке':undefined) + (opts.tasks ?
         `<td><button type="button" class="open-line-card task-label" data-line="${esc(line.id)}" aria-haspopup="dialog">${esc(r.taskLabel)}</button>${inlineCatalog(r,opts.role)}</td>` :
-        `<td><button type="button" class="open-line-card" data-line="${esc(line.id)}" aria-haspopup="dialog"${opts.role === 'admin' ? ' aria-label="Редактировать строку" title="Редактировать строку"><span aria-hidden="true">✎</span>' : '>Просмотр'}</button>${inlineCatalog(r,opts.role)}</td>`);
+        `<td>${quickCard(r)}</td>`);
       if (opts.role === 'admin' && r.operation === 'sale' && cell.state === 'NULL_VALUE' &&
           (cell.id === 'shipment_date' || cell.id === 'shipment_number')) {
         return `<td data-column-id="${cell.id}"><button type="button" class="open-line-card fill-shipment"
@@ -172,7 +197,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
             aria-haspopup="dialog" aria-label="Добавить предложение поставщика" title="Добавить предложение поставщика">${offers.length?'+':'Добавить предложение поставщика'}</button>` : '';
         if (offers.length || add) return offerCellHtml(line.id,offers,line.row.chosenOffer,add);
       }
-      const display = displayValue(cell.id, cell.value);
+      const display = cell.id==='line_status' && cell.value ? statusTitle(String(cell.value)) : displayValue(cell.id, cell.value);
       if (cell.sourceStatus === 'DEMO') return `<td data-column-id="${cell.id}"><small class="demo-label">Демо</small> ${esc(display)}</td>`;
       if (cell.id === 'delivery_term') return offerCellHtml(line.id, [], null);
       if (cell.id === 'code_aa' && r.analogCode) return `<td data-column-id="code_aa">Внутренний: ${esc(cell.value)} · Код аналога: ${esc(r.analogCode)}</td>`;
@@ -186,14 +211,17 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
         lineClosed: status === 'closed', documentRegistered: r['documentRegistered'] === true,
         operation: cell.state === 'VALUE' ? 'direct_edit' : 'read' });
       // H.6: диагностические атрибуты БЕЗ закрытых значений (RESTRICTED не отдаёт value ни в текст, ни в атрибут)
-      const field = manualLineField(cell.id,opts.role);
-      const dataVal = field ? ' data-cell-policy="VISIBLE_EDITABLE"' : pol.state === 'VISIBLE_EDITABLE' ? ` data-cell-policy="${pol.state}"` : '';
+      const foreign=opts.role!=='admin' && (!opts.actorId || opts.actorId!==r.authorId);
+      const field = foreign || (opts.role!=='admin' && ['closed','shipped','return'].includes(status)) ? null : manualLineField(cell.id,opts.role);
+      const dataVal = foreign ? ' data-cell-policy="VISIBLE_READONLY"' : field ? ' data-cell-policy="VISIBLE_EDITABLE"' : pol.state === 'VISIBLE_EDITABLE' ? ` data-cell-policy="${pol.state}"` : '';
       const content = cell.state === 'RESTRICTED_VALUE' ? '<span class="restricted">закрыто</span>' : cell.state === 'SOURCE_NOT_IMPLEMENTED' ? '<span class="unavailable">источник не подключён</span>' : cell.state === 'SOURCE_UNAVAILABLE' ? '<span class="unavailable">недоступно</span>' : cell.state === 'NULL_VALUE' ? '<span class="empty">—</span>' : cell.state === 'ZERO_VALUE' ? String(cell.value) : esc(display);
       const label = field === 'signed_original' && cell.value != null ? (cell.value ? 'Да' : 'Нет') : content;
       const editor = field ? `<button type="button" class="edit-grid-value" data-field="${field}" data-version="${esc(r.version)}"
         data-title="${esc(cell.title)}" data-status="${esc(statusTitle(status))}"
         data-editor="${esc(cell.editor)}" data-value="${esc(display)}" aria-label="Изменить: ${esc(cell.title)}">${label}</button>` : content;
-      return `<td class="c-${cell.id} ${stateClass[cell.state] ?? ''}" data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}"${dataVal} title="${field?'Редактировать':esc(policyTitle(pol.state, cell.policyHint))}">${editor}</td>`;
+      const quantities = cell.id==='reserve_qty' ? movements.map(([key])=>
+        `<td class="movement-qty" data-movement="${key}">${esc(line.row[key] ?? '—')}</td>`).join('') : '';
+      return `<td class="c-${cell.id} ${stateClass[cell.state] ?? ''}" data-column-id="${cell.id}" data-row-id="${esc(line.id)}" data-source-state="${cell.state}"${dataVal} title="${field?'Редактировать':esc(policyTitle(pol.state, cell.policyHint))}">${r.toOrder && status==='new' && cell.id==='name' ? '<strong>К дозаказу</strong> ' : ''}${editor}</td>${quantities}`;
     }).join('\n      ');
     // E1: визуальное выделение отмеченной строки классом row-marked (без дополнительной канон-колонки)
     return `<tr class="line-row${isMarked ? ' row-marked' : ''}" data-row-id="${esc(line.id)}" data-testid="row-${esc(line.id)}"${stripe}>\n      ${tds}\n    </tr>`;

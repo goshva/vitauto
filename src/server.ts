@@ -39,7 +39,8 @@ app.use('*', contextStorage());
 app.use('*', async (c, next) => {
   const path = c.req.path;
   if (!sectionAllowed(roleOf(c), path)) {
-    const message = path.startsWith('/ui/supply/') ? 'Нет права на закупку (purchase.create).' : 'Раздел недоступен для вашей роли.';
+    const message = path === '/returns/find' ? 'Нет права на оформление возврата (return.create).'
+      : path.startsWith('/ui/supply/') ? 'Нет права на закупку (purchase.create).' : 'Раздел недоступен для вашей роли.';
     return problemResponse(c, new Problem(403, 'forbidden', message));
   }
   return next();

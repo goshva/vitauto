@@ -59,15 +59,18 @@ beforeEach(async () => {
   await seedProcess('happy');
 });
 
-describe('№15 · право «Удаление» — админ и менеджер', () => {
-  test('менеджер удаляет — заказчик разрешил (14.11.2026)', async () => {
+describe('№15 · право «Удаление» — только администратор (W1-03, 19.12.2026)', () => {
+  // Обоснование изменения ожидания 14.11.2026 → 19.12.2026: ФТ v2 п. 15 в исходной
+  // букве («снято для всех профилей КРОМЕ администратора») + W1-03. Менеджеру для
+  // собственной позиции остаётся «Отказ клиента» (transition в cancelled), а не
+  // снятие строки. Кладовщик/механик/муниципалитет — без права (без изменений).
+  test('менеджер НЕ удаляет строку — 403 с причиной, строка жива', async () => {
     const id = await anyLine();
-    const { status } = await del(`/lines/${id}`, 'manager');
+    const { status, body } = await del(`/lines/${id}`, 'manager');
 
-    expect(status, 'менеджер потерял право удаления').toBe(200);
-    const r = await pool.query<{ deleted: boolean }>(
-      `select deleted from line where id = $1`, [id]);
-    expect(r.rows[0]!.deleted).toBe(true);
+    expect(status, 'менеджер не должен удалять строку в волне W1-03').toBe(403);
+    expect(body.code, 'отказ называет причину, а не «нет права»').toBe('forbidden');
+    expect(await lineExists(id)).toBe(true);
   });
 
   test('кладовщик не удаляет строку', async () => {
@@ -95,7 +98,7 @@ describe('№15 · право «Удаление» — админ и менед�
     expect(r.rows[0]!.deleted).toBe(true);
   });
 
-  test('массовое удаление — то же право', async () => {
+  test('массовое удаление — тоже только администратор', async () => {
     const id = await anyLine();
     await post(`/lines/${id}/mark`, { marked: true });
 
@@ -103,8 +106,12 @@ describe('№15 · право «Удаление» — админ и менед�
     expect(denied.status).toBe(403);
     expect(await lineExists(id)).toBe(true);
 
-    const allowed = await post('/lines/bulk-delete', {}, 'manager');
-    expect(allowed.status).toBe(200);
+    const byManager = await post('/lines/bulk-delete', {}, 'manager');
+    expect(byManager.status, 'менеджер не удаляет массово в W1-03').toBe(403);
+    expect(await lineExists(id)).toBe(true);
+
+    const byAdmin = await post('/lines/bulk-delete', {}, 'admin');
+    expect(byAdmin.status).toBe(200);
   });
 
   test('удаление документов тоже закрыто для кладовщика', async () => {

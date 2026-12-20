@@ -33,3 +33,14 @@ test('После приёмки движение по узлам сохраня�
   expect(r.result).toBe('to_stock');
   expect(reviewProcess('return',5,'to_stock',facts).level).toBe('blocked');
 });
+
+test('N2a сохраняет статус строки, закрытую отгрузку повторно подтвердить нельзя',()=>{
+  const facts={shipment:'doc',shipment_state:'shipped',expense:'true'};
+  const issued=reviewProcess('happy',16,'shipped',facts);
+  expect(issued.blocks).toEqual([]);
+  expect(issued.result).toBe('shipped');
+  const closed=reviewProcess('happy',16,'closed',{...facts,shipment_state:'closed',signed:'x'});
+  expect(closed.level).toBe('blocked');
+  expect(closed.result).toBe('closed');
+  expect(closed.warnings.join(' ')).not.toContain('Статус изменится');
+});

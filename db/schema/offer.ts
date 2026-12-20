@@ -1,4 +1,5 @@
-import { index, integer, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { index, uniqueIndex, integer, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Предложения поставщиков (ФТ v2 п. 12).
 //
@@ -39,5 +40,9 @@ export const supplierOffer = pgTable(
   (t) => [
     index('supplier_offer_nomenclature_idx').on(t.nomenclatureId),
     index('supplier_offer_supplier_idx').on(t.supplierId),
+    uniqueIndex('supplier_offer_active_terms').on(t.nomenclatureId,t.supplierId,t.price,t.deliveryDays)
+      .where(sql`${t.deletedAt} is null and ${t.deliveryDays} is not null`),
+    uniqueIndex('supplier_offer_active_undated').on(t.nomenclatureId,t.supplierId,t.price)
+      .where(sql`${t.deletedAt} is null and ${t.deliveryDays} is null`),
   ],
 );

@@ -39,10 +39,12 @@ describe('R1/E1 канон-отметка', () => {
     expect(checkedCount, `ожидался ровно один « checked» (у отмеченной), найдено ${checkedCount}`).toBe(1);
   });
 
-  test('без дополнительной канон-колонки: th-канон 58, cell_select одна td на строку', () => {
+  test('58 исходных колонок, 3 расчётных и одна отметка на строку', () => {
     const html = canonTableHtml([row('a1000000-0000-0000-0000-000000005001', false)], { view: 'sales', role: 'admin', statuses: [] });
     const thCount = (html.match(/<th class="c-col /g) ?? []).length;
-    expect(thCount, 'канон стал 59 колонок').toBe(58);
+    const pricing = html.match(/<th class="c-col c-(pricing_base|markup_percent|gross_profit)"/g) ?? [];
+    expect(new Set(pricing).size).toBe(3);
+    expect(thCount).toBe(58+3);
     const tdCellSelect = (html.match(/<td[^>]*data-column-id="cell_select"/g) ?? []).length;
     expect(tdCellSelect, 'колонка отметки задвоена').toBe(1);
   });

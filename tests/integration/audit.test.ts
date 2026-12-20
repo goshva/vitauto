@@ -56,6 +56,7 @@ async function pricedLine(): Promise<string> {
     `update line set cost_price = 1000, rrc = 1200, sale_price = 1500, coefficient = null,
             status = 'new', nomenclature_id = '77777777-7777-7777-7777-777777777702'
       where id = $1`, [id]);
+  await pool.query('update customer_order set author_id=$2 where id=(select customer_order_id from line where id=$1)',[id,manager]);
   // Переход reserve из new (аудит смены состояния и перехода) сверяется с остатком
   // (находка D1): строке без номенклатуры и остатка переход верно откажет 409.
   // Тест строит годную к резерву строку сам — кладём остаток, а не ослабляем
@@ -148,7 +149,10 @@ describe('аудит · КТО ИЗМЕНИЛ ЦЕНУ', () => {
     await patch(id, 'sale_price', '1600', asManager);
     // Поступление правит кладовщик — но себестоимость ему закрыта (ФТ v2 п. 5),
     // поэтому меняем поле, которое ему доступно.
-    await patch(id, 'comment', 'поставка задержана', asStore);
+    expect((await patch(id, 'comment', 'поставка задержана', asStore)).status).toBe(403);
+    // Для второй записи передаём авторство тестового заказа второму сотруднику.
+    await pool.query('update customer_order set author_id=$2 where id=(select customer_order_id from line where id=$1)',[id,store]);
+    expect((await patch(id, 'comment', 'поставка задержана', asStore)).status).toBe(200);
 
     // Логин учётной записи — `store`; `storekeeper` — это роль, и она в журнале
     // лежит отдельным полем. Разделение намеренное: логин говорит «кто», роль —

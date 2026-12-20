@@ -1,5 +1,7 @@
+import {Problem} from './problem.ts';
 import type { PoolClient } from 'pg';
-import { addMove, availableFor, lockNomenclatures } from './stock-moves.ts';
+import { availableFor, lockNomenclatures } from './stock-moves.ts';
+import { allocate } from './reservation-ledger.ts';
 
 // РЕЗЕРВ ФАКТИЧЕСКИ ДОСТУПНОГО КОЛИЧЕСТВА (ФТ v11, находки D1 и D2).
 //
@@ -15,10 +17,8 @@ import { addMove, availableFor, lockNomenclatures } from './stock-moves.ts';
 //   3. недостающее выделяет ОТДЕЛЬНОЙ строкой дозаказа со ссылкой на исходную;
 //   4. возвращает счётчики, чтобы вызывающий показал результат оператору.
 //
-// ПОВТОРНЫЙ РЕЗЕРВ НЕВОЗМОЖЕН ПО ПОСТРОЕНИЮ: резервируется только свободный остаток,
-// а он уже уменьшен предыдущим движением `reserve`; строка дозаказа имеет состояние
-// `new`, то есть «ещё не зарезервирована», и повторный вызов зарезервирует уже ЕЁ
-// доступную часть — это и есть повторная обработка, а не дубль.
+// При нулевом остатке остаётся единственная строка с признаком to_order.
+// Новое распределение имеет смысл только после пополнения запаса.
 
 export interface ReserveRow {
   id: string;
@@ -46,12 +46,20 @@ export async function reserveAvailable(
   rows: ReserveRow[],
   authorId: string | null,
   maxPerRow?: number,
+  zoneId?:string,
 ): Promise<ReserveResult> {
   const out: ReserveResult = { reserved: 0, reservedQty: 0, backordered: 0, backorderIds: [], skipped: [] };
 
   // Блокировки в едином порядке на весь набор — задача 4.
   await lockNomenclatures(client, rows.map((l) => l.nomenclature_id).filter((x): x is string => Boolean(x)));
 
+  const cells=zoneId ? (await client.query<{id:string}>(`
+    select c.id from storage_cell c join warehouse_zone z on z.id=c.zone_id
+      join warehouse w on w.id=c.warehouse_id
+    where z.id=$1 and z.predefined and not z.inactive and z.deleted_at is null
+      and not w.inactive and w.deleted_at is null and not c.blocked and not c.inactive and c.deleted_at is null
+    order by c.id for share of c,z,w`,[zoneId])).rows.map(c=>c.id) : undefined;
+  if(cells && !cells.length) throw new Problem(409,'invalid_zone','В зоне нет доступных ячеек.');
   for (const line of rows) {
     if (!line.nomenclature_id) {
       out.skipped.push(`${line.id}: нет номенклатуры — резервировать нечего`);
@@ -63,14 +71,19 @@ export async function reserveAvailable(
       continue;
     }
 
-    const free = await availableFor(client, line.nomenclature_id);
+    let free = await availableFor(client, line.nomenclature_id);
+    if(cells) {
+      const result=await client.query(`select coalesce(sum(s.on_hand-s.reserved),0) as free
+        from stock_balance s join storage_cell c on c.id=s.cell_id and c.warehouse_id=s.warehouse_id
+        where s.nomenclature_id=$1 and c.id=any($2::uuid[])`,[line.nomenclature_id,cells]);
+      free=Math.min(free,Number(result.rows[0].free));
+      if(free<=0) throw new Problem(409,'empty_zone','В выбранной зоне не осталось свободного товара.');
+    }
     const take = Math.max(0, Math.min(want, free, maxPerRow ?? want));
 
     if (take > 0) {
-      await addMove(client, {
-        nomenclatureId: line.nomenclature_id, kind: 'reserve', quantity: take,
-        lineId: line.id, comment: 'Резерв под заказ (M3)', authorId,
-      });
+      const used=await allocate(client,line.nomenclature_id,line.id,take,authorId,'reserve','Резерв под заказ (M3)',cells);
+      await applyPlace(client,line.id,used,zoneId);
       out.reserved += 1;
       out.reservedQty += take;
       // Состояние «Резерв» ставится строке: зарезервированная часть идёт по процессу
@@ -78,26 +91,30 @@ export async function reserveAvailable(
       // комментарии — отдельного состояния «частично зарезервировано» в модели нет,
       // и вводить его значило бы менять карту процессов.
       await client.query(
-        `update line set status = 'reserve', version = version + 1, updated_at = now() where id = $1`,
+        `update line set status = 'reserve', to_order=false, version = version + 1, updated_at = now() where id = $1`,
         [line.id],
       );
     }
 
+    if (!take) {
+      const changed=await client.query('update line set to_order=true, version=version+1,updated_at=now() where id=$1 and not to_order',[line.id]);
+      if(changed.rowCount){out.backordered++;out.backorderIds.push(line.id);}
+      continue;
+    }
     if (take < want) {
-      const rest = want - take;
+      const rest = Math.round((want-take)*1000)/1000;
       const created = await client.query<{ id: string }>(
         `insert into line (customer_order_id, operation, status, quantity, order_date,
                            nomenclature_id, customer_id, contract_id, supplier_id,
-                           comment, parent_line_id, urgency, territory, author_id)
-         select customer_order_id, operation, 'new', $2, current_date,
+                           sale_price, rrc, coefficient, cost_price, extra_flag,
+                           comment, parent_line_id, urgency, territory, author_id, to_order,internal_order_number,process_id,process_step,warehouse_id)
+         select customer_order_id, operation, 'new', $2, order_date,
                 nomenclature_id, customer_id, contract_id, supplier_id,
-                $3, id, urgency, territory, $4
+                sale_price, rrc, coefficient, cost_price, extra_flag,
+                comment, id, urgency, territory, author_id, true,internal_order_number,process_id,process_step,null
            from line where id = $1 and not deleted
           returning id`,
-        [line.id, rest,
-          take > 0 ? `К дозаказу: не хватило ${rest} из ${want} (частичный резерв)`
-            : `К дозаказу: на складе нет (нужно ${want})`,
-          authorId],
+        [line.id,rest],
       );
       const backorderId = created.rows[0]!.id;
 
@@ -111,20 +128,33 @@ export async function reserveAvailable(
       );
       await client.query(`insert into line_mark (id, marked) values ($1, false)`, [backorderId]);
 
-      if (take > 0) {
-        await client.query(
-          `update line set quantity = $2, comment = coalesce(comment, '') || ' · частичный резерв',
-                  version = version + 1, updated_at = now()
-            where id = $1`,
-          [line.id, take],
-        );
-      }
+      await client.query(`insert into line_order_part(line_id,part_no,inherited_key)
+        select $1,part_no,order_key from line_order_scope where id=$2`,[backorderId,line.id]);
+      await client.query('update line set quantity=$2 where id=$1',[line.id,take]);
       out.backordered += 1;
       out.backorderIds.push(backorderId);
     }
+    // Сначала копируем дефицит на исходном маршруте. На M3 уходит только резерв.
+    await routeReservedLine(client,line.id);
   }
 
   return out;
+}
+
+export async function routeReservedLine(db:PoolClient,id:string) {
+  await db.query(`update line set process_id='stock',process_step=4
+    where id=$1 and operation='sale' and status='reserve'
+      and process_id in ('happy','stock') and process_step=3`,[id]);
+}
+
+async function applyPlace(db:PoolClient,id:string,used:Awaited<ReturnType<typeof allocate>>,zoneId?:string) {
+  const first=used[0];
+  if(!first)return;
+  const warehouse=used.every(p=>p.warehouseId===first.warehouseId)?first.warehouseId:null;
+  const cell=warehouse && used.every(p=>p.cellId===first.cellId)?first.cellId:null;
+  await db.query(`update line set zone_id=coalesce($2::uuid,(select zone_id from storage_cell where id=$4)),
+    warehouse_id=$3,cell_id=$4,batch_id=$5 where id=$1`,
+    [id,zoneId??null,warehouse,cell,used.length===1?first.batchId:null]);
 }
 
 /**
@@ -163,10 +193,10 @@ export async function reserveManual(
         + 'используйте «Резервировать доступное»' };
   }
 
-  await addMove(client, { nomenclatureId: line.nomenclature_id, kind: 'reserve',
-    quantity: want, lineId: line.id, comment: 'Резерв под заказ (M3)', authorId });
+  const used=await allocate(client,line.nomenclature_id,line.id,want,authorId,'reserve','Резерв под заказ (M3)');
+  await applyPlace(client,line.id,used);
   await client.query(
-    `update line set status = 'reserve', version = version + 1, updated_at = now() where id = $1`,
+    `update line set status = 'reserve', to_order=false, version = version + 1, updated_at = now() where id = $1`,
     [line.id],
   );
   return { ok: true, reservedQty: want, reason: null };

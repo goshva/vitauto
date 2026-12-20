@@ -29,17 +29,54 @@ export function checkAuthor(actor: Actor, authorId: string | null): Problem | nu
   // «один админ делает всё за всех».
   if (role === 'admin') return null;
 
-  // Документ без автора правит любой, у кого есть право на действие: он его не
-  // «перехватывает», а заполняет. Иначе заявка, заведённая загрузкой листа,
-  // оказалась бы ничьей и недоступной навсегда.
-  if (!authorId) return null;
-
-  // Работа по заголовку (демо и тесты): пользователя нет, и сверять не с чем.
-  // Отказывать здесь значило бы сломать демонстрацию, ничего не защитив.
-  if (!userId) return null;
-
+  if (!authorId && userId) return null; // Для заказов клиента применяется checkOrderAuthor.
+  if (!userId) return new Problem(403,'not_author','Не удалось подтвердить автора документа. Обратитесь к администратору.');
   if (userId === authorId) return null;
 
   return new Problem(403, 'not_author',
     'Изменить документ может только его автор. Посмотреть — можно, изменить — нет.');
+}
+
+/**
+ * Права ПО АВТОРУ ЗАКАЗА для строки (ФТ v2 п. 20, W1-02).
+ *
+ * Определяющим для правки позиции считается автор `customer_order`, которому
+ * принадлежит строка (`line.customer_order_id`), а не автор самой строки: автор
+ * строки отражает происхождение записи (загрузка листа, дозаказ, наряд), а не
+ * право распоряжаться коммерческой позицией. Отсутствие связи с заказом не
+ * открывает доступ — оно его закрывает (строка ничья, править нечего; только
+ * администратор с полным доступом).
+ *
+ * Читает автора заказа под блокировкой вызывающего (транзакция уже открыта в
+ * путях записи). Возвращает причину отказа или `null` (включая «строки нет»).
+ */
+export async function checkLineOrderAuthor(
+  client: { query: (sql: string, params?: unknown[]) => Promise<{ rowCount: number | null; rows?: { author_id: string | null; order_exists: boolean }[] }> },
+  actor: Actor,
+  lineId: string,
+): Promise<Problem | null> {
+  const r = await client.query(
+    `select co.author_id, co.id is not null as order_exists
+       from line l left join customer_order co on co.id = l.customer_order_id and co.deleted_at is null
+      where l.id = $1 and not l.deleted`,
+    [lineId],
+  );
+  const rows = (r as unknown as { rows: { author_id: string | null; order_exists: boolean }[] }).rows;
+  if (r.rowCount === 0) return null; // строки нет — 404 решит вызывающий
+  const row = rows?.[0];
+  if (!row) return new Problem(404,'not_found','Строка не найдена.');
+  if (!row.order_exists) {
+    // Строка без заказа: коммерческой правке не на что опереться. Право имеет
+    // только администратор (полный доступ); остальным — отказ с причиной.
+    if (actor.role === 'admin') return null;
+    return new Problem(403, 'not_author',
+      'Строка не связана с заказом: править её может только администратор.');
+  }
+  return checkOrderAuthor(actor,row.author_id);
+}
+
+export function checkOrderAuthor(actor:Actor,authorId:string|null) {
+  if(actor.role!=='admin' && !authorId)
+    return new Problem(403,'not_author','У заказа нет автора. Обратитесь к администратору.');
+  return checkAuthor(actor,authorId);
 }

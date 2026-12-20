@@ -1,3 +1,4 @@
+import {zoneCells} from './document-zone.ts';
 import { customerReceiptStep } from './domain/step-move.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
@@ -42,7 +43,7 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
     path,
     tags: ['shipments'],
     summary: title,
-    request: { params: z.object({ id: uuid }) },
+    request: { params: z.object({ id: uuid }),query:z.object({zoneId:uuid.optional()}) },
     responses: {
       200: { description: 'Состояние изменено', content: { 'application/json': { schema: z.object({
         id: uuid, status: z.string(), lines: z.number().int(),
@@ -52,6 +53,7 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
     },
   }), async (c) => {
     const { id } = c.req.valid('param');
+    const {zoneId}=c.req.valid('query');
     const actor=userIdOf(c);
     if (to==='shipped' && (!actor || roleOf(c)!=='storekeeper'))
       return problemResponse(c,new Problem(403,'step_role','Фактическую отгрузку подтверждает кладовщик.'));
@@ -76,10 +78,10 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
       // отказа, но защитой не является: два одновременных запроса прошли бы её оба.
       // Защита — предусловие в самом UPDATE (находка B4 аудита).
       const claimed = await client.query(
-        `update shipment set status = $2, version = version + 1, updated_at = now()
+        `update shipment set zone_id=coalesce($4::uuid,zone_id), status = $2, version = version + 1, updated_at = now()
           where id = $1 and status = $3 and deleted_at is null
-          returning id`,
-        [id, to, head.status],
+          returning id,zone_id,warehouse_id`,
+        [id, to, head.status,to==='shipped'?zoneId??null:null],
       );
       if (claimed.rowCount === 0) {
         await client.query('rollback');
@@ -106,7 +108,9 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
         const routed=rows.some(l=>dispatchStep(l.process_id,l.process_step)==='K5' ||
           needsHandoff(l.process_id,l.process_step));
         if (routed) await checkDispatch(client,rows.map(l=>l.id),'K5');
-        const stock = await shipStock(client, id, head.number ?? '',actor);
+        const doc=claimed.rows[0];
+        const allowed=doc.zone_id ? (await zoneCells(client,doc.zone_id,doc.warehouse_id)).map(c=>c.id) : undefined;
+        const stock = await shipStock(client, id, head.number ?? '',actor,allowed,c);
         if (stock.denial) {
           await client.query('rollback');
           return problemResponse(c, new Problem(409, 'insufficient_stock', stock.denial, 'id'));

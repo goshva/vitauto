@@ -4,6 +4,7 @@ import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
 import { record } from './audit.ts';
+import { userIdOf } from './auth.ts';
 
 // Запчасть в заказ-наряде (1 операция).
 //
@@ -73,12 +74,12 @@ workOrdersParts.openapi(createRoute({
     const line = await client.query<{ id: string }>(
       `insert into line (work_order_id, operation, status, quantity, nomenclature_id,
                          sale_price, cost_price, order_date, comment,
-                         process_id, process_step)
+                         process_id, process_step, author_id)
        values ($1, 'sale', 'new', $2, $3, $4, $5, current_date, $6,
-               'car_repair_in', 1)
+               'car_repair_in', 1, $7)
        returning id`,
       [id, body.quantity, body.nomenclatureId, body.salePrice ?? null,
-        body.costPrice ?? null, body.comment ?? null],
+        body.costPrice ?? null, body.comment ?? null, userIdOf(c)],
     );
     const lineId = line.rows[0]!.id;
 

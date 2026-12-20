@@ -22,8 +22,9 @@
  * (`cost_price`). Закрой мы одно написание — дверь осталась бы открытой рядом.
  */
 const HIDDEN: Record<string, readonly string[]> = {
-  storekeeper: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'total', 'price'],
-  mechanic: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'total', 'price'],
+  municipality:['customerPaid','supplierPaid'],
+  storekeeper: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'total', 'price', 'paidStatus', 'paid_status','customerPaid','supplierPaid'],
+  mechanic: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'total', 'price', 'paidStatus', 'paid_status','customerPaid','supplierPaid'],
 };
 
 /**

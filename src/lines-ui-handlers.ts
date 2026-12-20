@@ -23,14 +23,15 @@ import { sessionHeaders } from './internal-call.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { MAX_FILE_BYTES } from './step-evidence.ts';
 
-async function selectRows(actor:string,ids:string[],op:string,filters:FilterValues,role:string) {
+async function selectRows(actor:string,ids:string[],op:string,filters:FilterValues,role:string,orderScope?:string) {
   let visible:Set<string>|undefined;
   if (filters.queue) {
     const queueIds=(await processLoad()).filter(queueFilter(filters.queue).matches).map(l=>l.id);
-    const rows=await canonLoadRows(op,filters,queueIds.length,actor,filters.tasks==='mine'?role:undefined,queueIds);
+    const taskRole=filters.tasks==='all'?undefined:filters.tasks&&filters.tasks!=='mine'?filters.tasks:role;
+    const rows=await canonLoadRows(op,filters,queueIds.length,actor,taskRole,queueIds);
     visible=new Set(rows.map(r=>String(r.id)));
   }
-  await selectInOrder(actor,ids,op,filters.orderKey,visible);
+  await selectInOrder(actor,ids,op,orderScope ?? filters.orderKey,visible);
 }
 
 export function registerLinesUiActions(ui: Hono): void {
@@ -70,7 +71,8 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const op = operation(typeof form.view === 'string' ? form.view : undefined);
     const actor = actorFor(c);
     if (form.selected === 'true') {
-      await selectRows(actor,ids,op,filtersOfBody(form),roleOf(c));
+      const orderScope=typeof form.orderScope==='string'&&form.orderScope.length<=128?form.orderScope:undefined;
+      await selectRows(actor,ids,op,filtersOfBody(form),roleOf(c),orderScope);
     } else {
       await pool.query('delete from line_selection where actor_id = $2 and line_id = any($1::uuid[])', [ids, actor]);
     }
@@ -171,9 +173,12 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     }
     const result = await res.json() as { step: number; files: string[]; };
     const panel = await linesPanel(op, filters, roleOf(c), actorId);
-    const links = result.files.map(id => `<a href="/lines/step/evidence/${esc(id)}">Скачать приложенный документ</a>`);
-    return c.html(panel.replace('<div class="sheet-toolbar">',
-      `<p role="status">Выполнен переход на шаг ${result.step}.  ${links.join(' ')}</p><div class="sheet-toolbar">`));
+    const notify = JSON.stringify({ 'vitauto:notify': {
+      message: `Выполнен переход на шаг ${result.step}.`,
+      links: result.files.map(id => ({ href: `/lines/step/evidence/${encodeURIComponent(id)}`, label: 'Скачать приложенный документ' })),
+    } }).replace(/[^\x00-\x7F]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    c.header('HX-Trigger', notify);
+    return c.html(panel);
   });
 
   // --- POST /ui/lines/transition — переход по отмеченным ------------------------------

@@ -78,8 +78,9 @@ const kindOf = (key: string): DocKind | undefined => KINDS.find((k) => k.key ===
 import { needsHandoff } from './shipment-dispatch.ts';
 
 async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow[]> {
-  const r = await pool.query<{ id: string; number: string | null; display_date: string; status: string }>(
-    `select id, number, to_char(date,'DD.MM.YYYY') as display_date, status from ${kind.table} where deleted_at is null
+  const r = await pool.query<{ id: string; number: string | null; display_date: string; status: string; supplier:boolean }>(
+    `select id, number, to_char(date,'DD.MM.YYYY') as display_date, status,
+      ${kind.key==='returns'?"kind='supplier'":"false"} as supplier from ${kind.table} where deleted_at is null
       and ($1::uuid is null or id=$1) order by date desc, number limit 200`,[documentId ?? null],
   );
   const blocked=new Set<string>();
@@ -98,9 +99,9 @@ async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow
     number: x.number,
     date: x.display_date,
     status: x.status,
-    statusTitle: kind.states[x.status]?.title ?? x.status,
+    statusTitle: x.supplier && x.status==='accepted' ? 'К передаче поставщику' : kind.states[x.status]?.title ?? x.status,
     next: (kind.states[x.status]?.next ?? []).filter(to=>
-      !(to==='shipped' && blocked.has(x.id)) && !(to==='closed' && awaitingReceipt.has(x.id))).map((to) => ({
+      !(to==='shipped' && blocked.has(x.id)) && !(to==='closed' && (awaitingReceipt.has(x.id) || (x.supplier && x.status==='accepted')))).map((to) => ({
       to,
       title: kind.states[to]?.title ?? to,
     })),
@@ -198,8 +199,10 @@ documentsUi.get('/documents/:kind/:id',async c=>{
   const client=kind.key==='shipments' || (kind.key==='returns' && !!(await pool.query(
     "select 1 from return_order where id=$1 and kind='client' and operation is distinct from 'purchase'",[id.data])).rowCount);
   const {rows} = await pool.query(`select v."internalOrderNumber",v."clientOrderNumber",v.customer,
-    v."stockCell",v.batch,v."nomenclatureArticle",v.nomenclature,v."factName",v."factArticle",v."nomenclatureUnit",v.quantity
-    from line l join line_view v on v.id=l.id where l.${fk}=$1 and not l.deleted order by v."order"`,[id.data]);
+    v."stockCell",v.batch,v."nomenclatureArticle",v.nomenclature,v."factName",v."factArticle",v."nomenclatureUnit",${kind.key==='returns'?'coalesce(ri.quantity,v.quantity)':'v.quantity'} as quantity
+    from line l join line_view v on v.id=l.id
+    ${kind.key==='returns'?'left join return_item ri on ri.line_id=l.id and ri.return_id=$1':''}
+    where (l.${fk}=$1 ${kind.key==='returns'?'or ri.line_id is not null':''}) and not l.deleted order by v."order"`,[id.data]);
   return c.html(layout({role:roleOf(c),active:'documents',testId:'document-detail',title:kind.title+' · '+(doc.number ?? 'Без номера'),
     body:`<a href="/documents/${kind.key}">← ${kind.title}</a> ${documentPrintLink(kind.key,id.data,doc.number)}
       <p>${esc(doc.date)} · <strong>${esc(doc.statusTitle)}</strong></p>${partsTable(rows,client)}`}));

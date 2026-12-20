@@ -39,10 +39,12 @@ values ('${shipId}', 'ОТ-RETURN-001', 'shipped', 'sale', current_date, '${CUST
 on conflict (id) do update set status = 'shipped';
 update line set shipment_doc_id = '${shipId}' where id = '${id}';
 insert into stock_move (id, nomenclature_id, warehouse_id, cell_id, kind, quantity, line_id, comment)
-values ('${moveId}', ${nom}, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888802',
+values ('${moveId.replace(/^c0/, 'c1')}', ${nom}, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888802',
+        'receipt', ${Math.max(1, p.stock)}, '${id}', 'Приход до отгрузки сида ${p.id}'),
+       ('${moveId}', ${nom}, '44444444-4444-4444-4444-444444444401', '88888888-8888-8888-8888-888888888802',
         'expense', ${Math.max(1, p.stock)}, '${id}',
         'Отгрузка сида ${p.id} — фактическое движение (N3, инвариант 4): возврат только по отгруженному')
-on conflict (id) do update set kind = 'expense';
+on conflict (id) do update set kind = excluded.kind;
 `;
 }
 

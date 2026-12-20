@@ -151,7 +151,8 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
     }
     if ((from('G1') || to('G3') || from('G3')) && !f.work) blocks.push('Свяжите строку с заказом-нарядом.');
     if (customerReceiptStep(id,n)) {
-      result = 'shipped';
+      // N2a фиксирует только получение. Статус меняет документ отгрузки.
+      result = status;
       if (status!=='shipped' || !f.shipment || f.shipment_state!=='shipped' || f.expense!=='true')
         blocks.push('Проверьте ведомость и фактическую выдачу товара на K5.');
       if (f.return) blocks.push('По строке оформлен возврат. Проверьте документ возврата.');

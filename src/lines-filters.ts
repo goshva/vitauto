@@ -134,7 +134,7 @@ export function filtersOf(query: Record<string, string | undefined>): Record<str
   if (/^[0-9a-f]{32}$/.test(query.orderKey??'')) {
     out.orderKey=query.orderKey;
   }
-  if (query.tasks === 'mine' || query.tasks === 'all') out.tasks = query.tasks;
+  if (query.tasks === 'mine' || query.tasks === 'all' || ['admin','manager','mechanic','storekeeper'].includes(query.tasks ?? '')) out.tasks = query.tasks;
   for (const k of FORM_KEYS) if (query[k]) out[k] = query[k];
   for (const k of ['qtyFrom', 'qtyTo'] as const) {
     const v = query[k];

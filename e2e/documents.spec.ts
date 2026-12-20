@@ -16,7 +16,7 @@ import { expect, test } from '@playwright/test';
  */
 async function createReturn(page: import('@playwright/test').Page, line: string): Promise<string> {
   await page.request.post(`/lines/${line}/mark`, { data: { marked: true } });
-  const r = await page.request.post('/returns', { data: { kind: 'client' } });
+  const r = await page.request.post('/returns', { data: { kind: 'client', warehouseConfirmed: true } });
   expect(r.status(), `возврат не создан через API: ${await r.text()}`).toBe(201);
   return String(((await r.json()) as { id: string }).id);
 }

@@ -25,6 +25,16 @@ const shipmentRequest=request.extend({kind:z.literal('shipment'),date:z.iso.date
 export const prepareShipment=(c:Context)=>prepare(c,'shipment');
 export const preparePurchase=(c:Context)=>prepare(c,'purchase');
 
+function currentLinesUrl(c:Context) {
+  const base=new URL(c.req.url);
+  try {
+    const current=new URL(c.req.header('HX-Current-URL')??'/lines?view=sales',base);
+    return current.origin===base.origin && current.pathname==='/lines'
+      ? current.pathname+current.search+current.hash
+      : '/lines?view=sales';
+  } catch { return '/lines?view=sales'; }
+}
+
 async function prepare(c:Context,kind:'shipment'|'purchase') {
   const actor=userIdOf(c);
   if (!actor || roleOf(c)!=='manager')
@@ -39,8 +49,8 @@ async function prepare(c:Context,kind:'shipment'|'purchase') {
   const versions=new Map(parsed.data.items.map(l=>[l.id,l.version]));
   const ids=[...versions.keys()];
   const filters=filtersOfBody(form);
-  const mine=filters.tasks==='mine' || !Object.keys(filters).length;
-  const visible=await canonLoadRows('sale',filters,mine || filters.number ? 500 : 100,actor,mine?'manager':undefined);
+  const taskRole=filters.tasks==='all'?undefined:filters.tasks&&filters.tasks!=='mine'?filters.tasks:'manager';
+  const visible=await canonLoadRows('sale',filters,taskRole || filters.number ? 500 : 100,actor,taskRole);
   const page=new Set(visible.map(l=>l.id));
   const changed=()=>new Problem(409,'selection_changed','Состав или данные строк изменились. Обновите список и проверьте выбор.');
   const db=await pool.connect();
@@ -106,7 +116,10 @@ async function prepare(c:Context,kind:'shipment'|'purchase') {
     if (e instanceof Problem) return problemResponse(c,e);
     throw e;
   } finally { db.release(); }
+  if (kind==='purchase') {
+    c.header('HX-Redirect',currentLinesUrl(c));
+    return c.body(null,200);
+  }
   return c.html(await linesPanel('sale',filters,'manager',actor,
-    kind==='purchase'?'Создан заказ поставщику № '+number+' · строк '+ids.length+'. Проверьте заказ перед переходом.':
     'Сформирована ведомость № '+number+' · строк '+ids.length+'. Проверьте документ и передайте кладовщику.'));
 }

@@ -1,4 +1,5 @@
 import { applyOrderMix } from './seed-order-mix.ts';
+import { applyMultiOrders } from './seed-multi-orders.ts';
 import { updateDemoDocuments } from './seed-picking.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -144,6 +145,14 @@ async function seedShowcase(): Promise<void> {
   await runSqlFile('line-services.sql');
 }
 
+/** Привести демонстрационные цены к текущему правилу РРЦ → себестоимость. */
+async function recalculateSeedPrices(): Promise<void> {
+  await pool.query(`update line
+    set sale_price = round(coalesce(nullif(rrc, 0), nullif(cost_price, 0)) * coefficient, 2)
+    where coefficient is not null
+      and coalesce(nullif(rrc, 0), nullif(cost_price, 0)) is not null`);
+}
+
 if (import.meta.main) {
   const arg = process.argv[2];
   await seedRefs();
@@ -160,10 +169,12 @@ if (import.meta.main) {
       console.log(`процесс ${id}: состояние применено`);
     }
     await updateDemoDocuments();
+    await applyMultiOrders(true);
     await applyOrderMix();
     await runSqlFile('line-services.sql');
   } else if (arg === '--nodes') {
     await seedNodes();
+    await applyMultiOrders(true);
     await runSqlFile('line-services.sql');
     console.log('сид проверки: строка на каждый узел каждого процесса');
   } else if (arg === '--sales') {
@@ -179,6 +190,9 @@ if (import.meta.main) {
     await seedProcess(arg);
     console.log(`процесс ${arg}: состояние применено`);
   }
+
+  await recalculateSeedPrices();
+  console.log('демо-цены пересчитаны по РРЦ, при её отсутствии — по себестоимости');
 
   await pool.end();
 }

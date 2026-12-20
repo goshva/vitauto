@@ -4,6 +4,7 @@ import { createApi } from './api.ts';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { uuid } from './domain/uuid.ts';
+import { matchImportedParts } from './import-matching.ts';
 
 // N1 → M1: загрузка листа клиента и создание заказа.
 //
@@ -96,12 +97,13 @@ imports.openapi(route, async (c) => {
     const orderId = order.rows[0]!.id;
 
     const lineIds: string[] = [];
-    for (const row of body.rows) {
+    const matches=body.operation==='sale' ? await matchImportedParts(client,body.rows) : [];
+    for (const [index,row] of body.rows.entries()) {
       const line = await client.query<{ id: string }>(
-        `insert into line (customer_order_id, operation, status, customer_id, contract_id, order_date)
-         values ($1, $2, 'new', $3, $4, current_date)
+        `insert into line (customer_order_id, operation, status, customer_id, contract_id, order_date, nomenclature_id, author_id)
+         values ($1, $2, 'new', $3, $4, current_date,$5,$6)
          returning id`,
-        [orderId, body.operation, body.customerId, body.contractId ?? null],
+        [orderId, body.operation, body.customerId, body.contractId ?? null,matches[index]??null,userIdOf(c)],
       );
       const lineId = line.rows[0]!.id;
       lineIds.push(lineId);

@@ -15,7 +15,8 @@ import { historicalComposition } from '../../src/supplier-orders-card.ts';
 // Физического удаления быть не должно: проверяется, что записи остаются в БД
 // с признаками удаления.
 
-const MANAGER = '11111111-aaaa-1111-1111-111111111102';
+// В положительных тестах резерв снимает поставивший его администратор.
+const OWNER = '11111111-aaaa-1111-1111-111111111101';
 const NOM = '77777777-7777-7777-7777-777777777702';
 
 const json = async (url: string, init: RequestInit = {}, role = 'admin') => {
@@ -32,7 +33,7 @@ async function orderedLine(): Promise<string> {
   const rows = await pool.query<{ id: string }>(`select id from line where not deleted order by id`);
   const id = String(rows.rows[0]!.id);
   await pool.query(
-    `update line set nomenclature_id = $2, status = 'ordered', supplier_order_id = null where id = $1`,
+    `update line set operation='purchase', nomenclature_id = $2, status = 'ordered', supplier_order_id = null where id = $1`,
     [id, NOM]);
   return id;
 }
@@ -66,7 +67,7 @@ async function addMove(lineId: string, kind: 'reserve' | 'unreserve', quantity: 
   await pool.query(
     `insert into stock_move (nomenclature_id, kind, quantity, line_id, author_id, comment)
      values ($1, $2, $3, $4, $5, 'тест TASK 10.11')`,
-    [nom, kind, quantity, lineId, MANAGER]);
+    [nom, kind, quantity, lineId, OWNER]);
 }
 
 /** Приходная операция, привязанная к строке (проведённая или нет — как скажет тест). */
@@ -120,6 +121,8 @@ const deleteAudits = async (orderId: string): Promise<number> =>
 beforeEach(async () => {
   await seedRefs();
   await resetTo('happy');
+  // W1: коммерческие изменения требуют реального автора клиентского заказа.
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
 });
 
 describe('TASK 10.11 · резерв: release (R-1…R-4, R-6, R-8)', () => {
@@ -590,19 +593,25 @@ describe('TASK 10.13 · конкурентные гонки (C-1…C-8)', () => 
     const line = await orderedLine();
     const order = await draftOrder([line]);
 
+    await post(`/lines/${line}/mark`, {marked:true});
     const x = await holdLineOf(order);
-    const receiptPromise = (async () => {
-      await post(`/lines/${line}/mark`, { marked: true });
-      return post('/receipts', {}, 'admin');
-    })();
     const deletePromise = del(`/supplier-orders/${order}`);
-
-    // Освобождаем блокировку ПОСЛЕ запуска обоих запросов: удаление проходит
-    // (строка удалена/отсоединена), приход, получив блокировку, проходит повторную
-    // проверку и не привязывает строку.
+    // Дождаться именно блокировки удаления, прежде чем запускать приход.
+    // Два Promise без этого барьера не определяют очередность операций.
+    const {rows:[pid]}=await x.query('select pg_backend_pid() as id');
+    const deadline=Date.now()+5000;
+    let waiting=false;
+    try {
+      while(Date.now()<deadline) {
+        const {rows:[r]}=await pool.query('select exists(select 1 from pg_stat_activity where datname=current_database() and $1=any(pg_blocking_pids(pid))) as waiting',[pid.id]);
+        if(r.waiting){waiting=true;break;}
+        await Bun.sleep(10);
+      }
+    } catch(e) {await x.query('rollback');x.release();throw e;}
+    const receiptPromise=post('/receipts',{},'admin');
     await x.query('commit');
     x.release();
-
+    expect(waiting).toBe(true);
     const receipt = await receiptPromise;
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(409);
     await deletePromise;
@@ -757,10 +766,40 @@ describe('TASK 10.14 · конкурентные гонки с барьерам�
     return x;
   }
 
-  async function somebodyWaitsOnLine(): Promise<boolean> {
-    const w = await pool.query<{ n: string }>(
-      `select count(*)::text as n from pg_locks l join pg_class c on c.oid = l.relation and c.relname = 'line' where l.granted = false`);
-    return Number(w.rows[0]!.n) > 0;
+  // Сначала X блокирует строку, за ним встаёт удаление A и только затем документ B.
+  // Проверяем цепочку конкретных соединений, чтобы посторонняя блокировка не открыла барьер.
+  async function waiterBehind(blocker: number): Promise<number> {
+    for (let i = 0; i < 80; i++) {
+      const { rows } = await pool.query<{ pid: number }>(
+        `select pid from pg_stat_activity where datname=current_database()
+          and $1=any(pg_blocking_pids(pid))`, [blocker]);
+      if (rows.length === 1) return rows[0]!.pid;
+      await Bun.sleep(25);
+    }
+    throw Error('Нет ожидающего соединения за PID ' + blocker);
+  }
+
+  async function deleteBeforeDocument(order: string, endpoint: '/receipts' | '/shipments') {
+    const x = await holdOrderLine(order);
+    let deletion: ReturnType<typeof del> | undefined;
+    let document: ReturnType<typeof post> | undefined;
+    try {
+      const gate = (await x.query('select pg_backend_pid() as pid')).rows[0].pid;
+      deletion = del(`/supplier-orders/${order}`);
+      const first = await waiterBehind(gate);
+      document = post(endpoint, {}, 'admin');
+      const second = await waiterBehind(first);
+      expect(second).not.toBe(first);
+      expect((await x.query('select 1')).rowCount).toBe(1);
+      await x.query('commit');
+    } catch (error) {
+      await x.query('rollback');
+      await Promise.allSettled([deletion, document]);
+      throw error;
+    } finally {
+      x.release();
+    }
+    return Promise.all([deletion, document] as const);
   }
 
   test('A-1 удаление→приход: B дошёл до ожидания блокировки; после commit A приход 409 и не привязывает строку', async () => {
@@ -768,28 +807,7 @@ describe('TASK 10.14 · конкурентные гонки с барьерам�
     const order = await draftOrder([line]);
     await post(`/lines/${line}/mark`, { marked: true });
 
-    const receiptPromise = post('/receipts', {}, 'admin');
-    const deletePromise = del(`/supplier-orders/${order}`);
-    const x = await holdOrderLine(order);
-    try {
-      // B (приход) и A (удаление) запускаются ДО снятия блокировки X: оба встают на
-      // строковую блокировку. Порядок: launch → observe B ждёт → commit X → await обоих.
-      let seenWaiting = false;
-      for (let i = 0; i < 40; i++) {
-        await new Promise((r) => setTimeout(r, 50));
-        if (await somebodyWaitsOnLine()) { seenWaiting = true; break; }
-      }
-      expect(seenWaiting, 'B не дошёл до ожидания блокировки строки').toBe(true);
-      // X всё ещё держит блокировку и отзывчив — блокировка не снята ранее B.
-      expect((await x.query('select 1')).rowCount).toBe(1);
-
-      // Разблокируем ДО await обоих: удаление и приход получают блокировку и перепроверяют.
-      await x.query('commit');
-    } finally {
-      x.release();
-    }
-
-    const [deleteAnswer, receipt] = await Promise.all([deletePromise, receiptPromise]);
+    const [deleteAnswer, receipt] = await deleteBeforeDocument(order, '/receipts');
     expect(deleteAnswer.status).toBe(200);
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(409);
     const dl = await lineState(line);
@@ -808,25 +826,7 @@ describe('TASK 10.14 · конкурентные гонки с барьерам�
     await pool.query(`update line set status = 'ready_to_ship' where id = $1`, [line]);
     await post(`/lines/${line}/mark`, { marked: true });
 
-    const shipmentPromise = post('/shipments', {}, 'admin');
-    const deletePromise = del(`/supplier-orders/${order}`);
-
-    const x = await holdOrderLine(order);
-    try {
-      let seenWaiting = false;
-      for (let i = 0; i < 40; i++) {
-        await new Promise((r) => setTimeout(r, 50));
-        if (await somebodyWaitsOnLine()) { seenWaiting = true; break; }
-      }
-      expect(seenWaiting).toBe(true);
-      expect((await x.query('select 1')).rowCount).toBe(1);
-      await x.query('commit');
-    } finally {
-      x.release();
-    }
-
-    const [deleteAnswer, shipment] = await Promise.all([deletePromise, shipmentPromise]);
-    console.log('A3: del', deleteAnswer.status, JSON.stringify(deleteAnswer.body), '| ship', shipment.status, JSON.stringify(shipment.body));
+    const [deleteAnswer, shipment] = await deleteBeforeDocument(order, '/shipments');
     expect(deleteAnswer.status).toBe(200);
     expect(shipment.status, JSON.stringify(shipment.body)).toBe(409);
     const dl = await lineState(line);

@@ -1,3 +1,5 @@
+import {checkLineOrderAuthor} from './domain/document-rights.ts';
+import {actorOf} from './auth.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
@@ -178,7 +180,13 @@ unidentified.openapi(createRoute({
     cell = zc.rows[0]?.id ?? null;
   }
 
-  await pool.query(
+  const db=await pool.connect();
+  try {
+    await db.query('begin');
+    await db.query('select id from line where id=$1 for update',[id]);
+    const deny=await checkLineOrderAuthor(db,actorOf(c),id);
+    if(deny) throw deny;
+    await db.query(
     `update line set nomenclature_id = $2,
                       zone_id = coalesce($3, zone_id),
                       cell_id = coalesce($4, cell_id),
@@ -187,6 +195,8 @@ unidentified.openapi(createRoute({
     [id, nomenclatureId, zoneId ?? null, cell],
   );
 
+    await db.query('commit');
+  }catch(e){await db.query('rollback');throw e;}finally{db.release();}
   const zone = zoneId
     ? (await pool.query<{ code: string | null }>(`select code from warehouse_zone where id = $1`, [zoneId])).rows[0]?.code
     : null;

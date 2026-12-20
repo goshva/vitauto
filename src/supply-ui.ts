@@ -1,3 +1,6 @@
+import {reserveZones} from './line-reservation.ts';
+import {purchaseFacts,availableAnalogs} from './purchase-facts.ts';
+import {historyBlock,analogsBlock} from './views/purchase.ts';
 import { physicalSupplier } from './supplier-draft.ts';
 import { Hono, type Context } from 'hono';
 import { pool } from './db.ts';
@@ -41,30 +44,37 @@ supplyUi.get('/ui/supply/:id/:detail', async c => {
     · к получению ${d.remaining} · ${esc(d.due || 'Срок не указан')}${d.receipt?' · Поступление '+esc(d.receipt):''}`);
   if (c.req.param('detail') === 'docs') {
     const related = bills.filter(b=>r.deliveries.some(d=>d.id===b.order_id));
-    return c.html(`<a href="/lines?number=${encodeURIComponent(r.number)}">Строки заказа</a>`+
+    return c.html(`<a href="/lines?number=${encodeURIComponent(r.number)}">Строки заказа</a> · <a href="/order-actions?line=${r.id}">Операции по заказу</a>`+
       list([...docs,...related.map(b=>`<a href="/invoices#invoice-${b.id}">${esc(b.number)}</a>${costVisible(roleOf(c))?' · '+esc(b.amount)+' ₽':''}`)],'Документы поставки не привязаны.'));
   }
   if (c.req.param('detail') === 'stock') {
     const stock = await pool.query(`select w.name,sum(s.on_hand-s.reserved)::float8 as free
       from stock_balance s left join warehouse w on w.id=s.warehouse_id where s.nomenclature_id=$1 group by w.name`,[r.part]);
-    return c.html(`<p>Резерв этой строки · ${r.reserved}</p><p>Свободно всего · ${r.free}</p>`+
+    const zones=r.status==='new' && r.part && r.mayReserve && !r.reserved && !r.deliveries.length && !guard(c,'line.transition') ? await reserveZones(r.part) : [];
+    const actions=zones.map(z=>`<button type="button" class="supply-action" data-action="reserve" data-id="${r.id}" data-version="${r.version}" data-zone="${z.id}">Резерв · ${esc(z.name)} · доступно ${esc(z.free)}</button>`).join(' ');
+    return c.html(actions+`<p>Резерв этой строки · ${r.reserved}</p><p>Свободно всего · ${r.free}</p>`+
       list(stock.rows.map(x=>esc(x.name || 'Склад не указан')+' · '+esc(x.free)),'Нет остатков.')+list(docs,'Ожидаемых партий не привязано.'));
   }
   if (c.req.param('detail') !== 'offers') return c.notFound();
   const offers = r.part ? await optionsFor(r.part,null,roleOf(c)) : [];
+  let hints='';
+  if (r.part && !guard(c,'purchase.create')) {
+    const [history,analogs]=await Promise.all([purchaseFacts(r.part,5),availableAnalogs(r.part,5)]);
+    hints=historyBlock(history.map(h=>({...h,number:h.receiptNumber})))+analogsBlock(analogs);
+  }
   const canOrder = !guard(c,'purchase.create') && !!r.part && !r.deliveries.length &&
     ['new','in_work','ordered'].includes(r.status) && r.buy>0 && r.buy===r.quantity;
   const choices = offers.map(o=>`${esc(o.supplier)} · ${o.price==null?'Цена не указана':esc(o.price)+' ₽'} ·
     ${o.deliveryDays==null?'Срок не указан':o.deliveryDays+' дн.'}
     ${canOrder?`<details><summary>Новая закупка</summary>
       <p>${esc(r.name)} · ${r.buy} · ${esc(o.supplier)}</p>
-      <button type="button" class="supply-action" data-action="buy" data-id="${r.id}" data-supplier="${o.supplierId}" data-offer="${o.id}" data-days="${o.deliveryDays??''}">Создать закупку</button>
+      <button type="button" class="supply-action" data-action="buy" data-id="${r.id}" data-supplier="${o.supplierId}" data-offer="${o.id}" data-price="${esc(o.price)}" data-days="${o.deliveryDays??''}">Создать закупку</button>
     </details>`:''}`);
   if (canOrder && !offers.length) {
     const suppliers = await pool.query(`select id,name from counterparty cp where ${physicalSupplier} order by name`);
-    return c.html(`<details><summary>Новая закупка</summary><p>${esc(r.name)} · ${r.buy}</p>
+    return c.html(hints+`<details><summary>Новая закупка</summary><p>${esc(r.name)} · ${r.buy}</p>
       <label>Поставщик <select class="supply-vendor"><option value="">Выберите</option>${suppliers.rows.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
       <button type="button" class="supply-action" data-action="buy" data-id="${r.id}">Создать закупку</button></details>`);
   }
-  return c.html(list(choices,'Предложений поставщиков пока нет.'));
+  return c.html(hints+list(choices,'Предложений поставщиков пока нет.'));
 });

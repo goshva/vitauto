@@ -1,8 +1,11 @@
+import type { PoolClient } from 'pg';
+import type { ParsedRow } from './import-template.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { guard, userIdOf } from './auth.ts';
 import { problemResponse } from './problem.ts';
 import { excelTemplate, readOrder } from './import-excel.ts';
+import { matchImportedParts } from './import-matching.ts';
 import { templateText } from './import-template.ts';
 import { orderCustomers, selectedContract } from './import-customers.ts';
 import { importPanel, pastePreview, issues } from './views/import-paste.ts';
@@ -48,7 +51,8 @@ importPaste.get('/ui/lines/paste-form', async (c) => {
 // --- POST /ui/lines/paste — разобрать и создать заказ --------------------------------
 importPaste.post('/ui/lines/paste-preview', async c => {
   const form = await c.req.parseBody();
-  return c.html(pastePreview(await readOrder(form.workbook, String(form.pasted ?? ''))));
+  const parsed=await readOrder(form.workbook, String(form.pasted ?? ''));
+  return c.html(pastePreview(parsed,await matchImportedParts(pool,parsed.rows)));
 });
 
 importPaste.post('/ui/lines/paste', async (c) => {
@@ -66,9 +70,9 @@ importPaste.post('/ui/lines/paste', async (c) => {
     return c.html(issues(messages), 400);
   }
 
-  const manual = form.matching === 'manual' || (form.workbook instanceof File && !!form.workbook.name);
+  const routed = form.matching === 'manual' || form.matching === 'exact' || (form.workbook instanceof File && !!form.workbook.name);
   const { rows, errors } = await readOrder(form.workbook, text);
-  if (!rows.length || (manual && errors.length)) {
+  if (!rows.length || (routed && errors.length)) {
     return invalid(errors.length ? errors : ['Ни одной строки с наименованием и количеством.']);
   }
 
@@ -76,8 +80,8 @@ importPaste.post('/ui/lines/paste', async (c) => {
   try {
     await client.query('begin');
     // Старые текстовые запросы без формы не передают договор.
-    const contract = manual || contractId ? await selectedContract(client, customerId, contractId) : null;
-    if ((manual || contractId) && !contract) {
+    const contract = routed || contractId ? await selectedContract(client, customerId, contractId) : null;
+    if ((routed || contractId) && !contract) {
       await client.query('rollback');
       return invalid(['Выберите заказчика и его действующий договор. Если справочник изменился, обновите страницу.']);
     }
@@ -99,34 +103,9 @@ importPaste.post('/ui/lines/paste', async (c) => {
     );
     const orderId = order.rows[0]!.id;
 
-    for (const row of rows) {
-      const id = await client.query<{ id: string }>(
-        `insert into line (customer_order_id, operation, status, quantity, order_date,
-                           nomenclature_id, comment, urgency, territory, internal_order_number,
-                           customer_id, author_id, process_id, process_step, contract_id)
-         values ($1, 'sale', 'new', $2, current_date,
-                 case when $8 then null else (select id from nomenclature
-                   where deleted_at is null and not inactive and (article = $3 or name = $4) limit 1) end,
-                 null, $5, $6, $7, $9, $10, case when $8 then 'happy' end, case when $8 then 3 end, $11)
-         returning id`,
-        [orderId, row.quantity, row.article, row.name,
-          row.urgent ? 'Срочно' : /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, `ВИТ-${number}`, manual, customerId || null, userIdOf(c), contractId || null],
-      );
-      const lineId = id.rows[0]!.id;
-
-      // Факт заявки: как написал клиент, гос. номер и единица. Это то, что видит
-      // оператор, когда позиция ещё не сопоставлена с номенклатурой.
-      await client.query(
-        `insert into line_fact (id, fact_name, fact_qty, fact_unit, vehicle_plate,
-                                client_order_number, fact_article)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
-        [lineId, row.name, row.quantity, row.unit, row.plate, row.clientNumber, row.article],
-      );
-      await client.query(`insert into line_mark (id, marked) values ($1, false)`, [lineId]);
-    }
-
+    await insertImportedRows(client,rows,orderId,`ВИТ-${number}`,customerId,contractId,userIdOf(c),routed);
     await client.query('commit');
-    if (manual && c.req.header('HX-Request')) {
+    if (routed && c.req.header('HX-Request')) {
       c.header('HX-Redirect', '/lines?view=sales&tasks=all&number=' + encodeURIComponent('ВИТ-' + number));
       return c.body(null, 200);
     }
@@ -140,3 +119,32 @@ importPaste.post('/ui/lines/paste', async (c) => {
     client.release();
   }
 });
+
+export async function insertImportedRows(client:PoolClient,rows:ParsedRow[],orderId:string,internalNumber:string,
+  customerId:string,contractId:string,actor:string|null,routed:boolean,start:1|3=3) {
+  const matches=await matchImportedParts(client,rows);
+  for (const [index,row] of rows.entries()) {
+    const id = await client.query<{ id: string }>(
+      `insert into line (customer_order_id, operation, status, quantity, order_date,
+                         nomenclature_id, comment, urgency, territory, internal_order_number,
+                         customer_id, author_id, process_id, process_step, contract_id)
+       values ($1, 'sale', 'new', $2, current_date,
+               $3, null, $4, $5, $6, $8, $9, case when $7 then 'happy' end, case when $7 then $11::int end, $10)
+       returning id`,
+      [orderId, row.quantity, matches[index],
+        /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, internalNumber, routed, customerId || null, actor, contractId || null,start],
+    );
+    const lineId = id.rows[0]!.id;
+
+    // Факт заявки: как написал клиент, гос. номер и единица. Это то, что видит
+    // оператор, когда позиция ещё не сопоставлена с номенклатурой.
+    await client.query(
+      `insert into line_fact (id, fact_name, fact_qty, fact_unit, vehicle_plate,
+                              client_order_number, fact_article)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [lineId, row.name, row.quantity, row.unit, row.plate, row.clientNumber, row.article],
+    );
+    await client.query(`insert into line_mark (id, marked) values ($1, false)`, [lineId]);
+  }
+
+}

@@ -1,4 +1,4 @@
-import { searchParts } from './catalog-search.ts';
+import { matchCandidates, searchParts } from './catalog-search.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { layout } from './views/html.ts';
@@ -41,7 +41,9 @@ export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
 
 unidentifiedUi.get('/ui/unidentified/parts', async c => {
   const query = (c.req.query('q') ?? '').trim();
-  return c.json(query.length >= 3 && query.length <= 200 ? await searchParts(query) : []);
+  if (query.length < 3 || query.length > 200) return c.json([]);
+  const direct = await searchParts(query);
+  return c.json(direct.length ? direct : await matchCandidates(query, null, []));
 });
 
 /** Зоны, куда можно положить опознанную позицию. */

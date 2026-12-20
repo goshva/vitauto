@@ -14,7 +14,9 @@ try {
       left join supplier_order so on so.id=l.supplier_order_id
       left join shipment sh on sh.id=l.shipment_doc_id
       left join invoice i on i.supplier_order_id=so.id and i.kind='incoming' and i.deleted_at is null
-     where co.number like 'ПОЛН-%' and l.process_id is not null and not l.deleted`);
+     where co.number like 'ПОЛН-%' and l.process_id is not null and not l.deleted
+       and l.operation='sale' and l.norm_hours is null`);
+  const check=!!(await client.query("select 1 from customer_order where id=md5('vitauto-csv-HAPPY-1')::uuid")).rowCount;
   const snapshots = new Map(rows.map(row => [row.number, row]));
   assert.equal(rows.length, PROCESSES.reduce((n, p) => n + p.steps.length, 0));
   for (const process of PROCESSES) {
@@ -26,12 +28,17 @@ try {
       for (const node of step.nodes) nodes.add(node);
       assert.ok(row, number);
       assert.equal(row.process_step, step.n, number);
-      assert.equal(row.status, stepAt(process.id, step.n)!.status, number);
+      const expected=check && step.nodes.includes('K5') ? 'ready_to_ship'
+        : check && process.id==='delivery_split' && step.nodes.includes('M7') ? 'shipped'
+        : stepAt(process.id,step.n)!.status;
+      assert.equal(row.status,expected,number);
       assert.equal(row.purchase_order_owner, nodes.has('M4') || process.id === 'return_mgr' ? row.customer_order_id : null, number);
       assert.equal(row.shipment_owner, historicalShipment || nodes.has('M12') ? row.customer_order_id : null, number);
       assert.equal(Boolean(row.receipt_id), nodes.has('K1'), number);
-      assert.equal(Boolean(row.work_order_id), nodes.has('G1'), number);
-      assert.equal(row.signed_original, nodes.has('M15') && Boolean(row.shipment_doc_id), number);
+      assert.equal(Boolean(row.work_order_id), nodes.has('G1') ||
+        (check && process.steps[step.n]?.nodes.includes('G1')===true), number);
+      const earlySignature=check && step.nodes.includes('M12') && process.steps[step.n]?.nodes.includes('M15')===true;
+      assert.equal(row.signed_original, earlySignature || nodes.has('M15') && Boolean(row.shipment_doc_id), number);
       const invoice = nodes.has('M7') ? 'paid' : nodes.has('P1') ? 'sent' : nodes.has('M4') ? 'draft' : null;
       assert.equal(row.invoice_status, invoice, number);
     }

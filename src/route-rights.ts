@@ -31,7 +31,7 @@ const RULES: { method: string; path: RegExp; action: Action }[] = [
   { method: 'POST', path: /^\/receipts\/[^/]+\/post$/, action: 'receipt.create' },
   { method: 'POST', path: /^\/shipments$/, action: 'shipment.create' },
   { method: 'POST', path: /^\/shipments\/[^/]+\/ship$/, action: 'shipment.create' },
-  { method: 'POST', path: /^\/stock\/moves$/, action: 'stock.issue' },
+  { method: 'POST', path: /^\/stock\/moves$/, action: 'line.transition' },
   // Закупка и счета — менеджер (ТЗ 4.1).
   { method: 'POST', path: /^\/supplier-orders$/, action: 'purchase.create' },
   { method: 'POST', path: /^\/supplier-orders\/[^/]+\/(confirm|cancel|receive)$/, action: 'purchase.create' },

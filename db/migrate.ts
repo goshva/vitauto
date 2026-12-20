@@ -1,3 +1,4 @@
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { resolve } from 'node:path';
@@ -82,6 +83,38 @@ export async function runMigrations(pool: Pool, dir: string): Promise<MigrationR
     }
   } else {
     result.journalRead = 'ok';
+  }
+
+  // В одной ранней сборке 0052 попала в журнал вместо 0051. Drizzle
+  // пропускает более ранние даты. Восстанавливаем только этот точный набор хэшей.
+  const expected = inv.fileTags.map(tag => inv.fileHashes.get(tag));
+  const gap = before.rows.length === 52 && inv.fileTags[51] === '0051_line_document_dates'
+    && inv.fileTags[52] === '0052_line_to_order'
+    && before.rows.every((row,i) => row.hash === expected[i===51 ? 52 : i]);
+  if (gap) {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await client.query('lock table drizzle.__drizzle_migrations in exclusive mode');
+      const current = await client.query('select hash,created_at from drizzle.__drizzle_migrations order by created_at,id');
+      const file = readMigrationFiles({migrationsFolder:dir})[51]!;
+      if (current.rows.length !== 52 || current.rows.some((r,i)=>r.hash!==before.rows[i]?.hash)
+        || file.hash !== expected[51] || Number(current.rows[50].created_at)>=file.folderMillis
+        || Number(current.rows[51].created_at)<=file.folderMillis)
+        throw Error('Журнал изменился или нарушен порядок дат');
+      for (const statement of file.sql) if (statement.trim()) await client.query(statement);
+      await client.query('insert into drizzle.__drizzle_migrations(hash,created_at) values ($1,$2)',[file.hash,file.folderMillis]);
+      await client.query('commit');
+    } catch (e) {
+      await client.query('rollback');
+      result.exitCode = 1;
+      result.problems.push('Восстановление 0051: '+String(e));
+      return result;
+    } finally { client.release(); }
+  } else if (before.rows.some((row,i)=>row.hash!==expected[i])) {
+    result.exitCode=1;
+    result.problems.push('Журнал БД не совпадает с началом истории миграций. Изменения не применены.');
+    return result;
   }
 
   // 3. Накатка — единственный механизм применения SQL (штатный Drizzle).

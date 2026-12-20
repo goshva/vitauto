@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   summary: '<rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/>',
   // Строки: список с отметками.
   lines: '<path d="M2 4h2M2 8h2M2 12h2"/><path d="M7 4h7M7 8h7M7 12h7"/>',
+  orders: '<rect x="2.5" y="1.5" width="11" height="13" rx="1.5"/><path d="M5 5h6M5 8h6M5 11h4"/>',
   // Снабжение: грузовик.
   supply: '<path d="M1.5 4h8v7h-8z"/><path d="M9.5 7h3l2 2v2h-5z"/><circle cx="4" cy="13" r="1.5"/><circle cx="12" cy="13" r="1.5"/>',
   // Документы: лист с загнутым углом.

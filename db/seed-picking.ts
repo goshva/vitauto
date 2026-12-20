@@ -7,6 +7,7 @@ import { PROCESSES } from '../src/domain/process-map.ts';
 import { savePicking } from '../src/picking.ts';
 
 const manager = '11111111-aaaa-1111-1111-111111111102';
+const keeper = '11111111-aaaa-1111-1111-111111111103';
 const customer = '66666666-6666-6666-6666-666666666601';
 const contract = 'ee000000-0000-0000-0000-000000000003';
 const warehouse = '44444444-4444-4444-4444-444444444401';
@@ -17,9 +18,9 @@ async function createOrders(db:PoolClient, step:number) {
   for (const suffix of ['01','02']) {
     const number = 'ДЕМО-КОМПЛ-'+suffix;
     const order = await db.query(`insert into customer_order
-      (id,number,date,operation,client_order_number,counterparty_id,contract_id,organization_id,ship_date,total)
-      values(md5($1)::uuid,$1,current_date,'sale',$1,$2,$3,'55555555-5555-5555-5555-555555555501',current_date+1,0)
-      on conflict (id) do nothing returning id`,[number,customer,contract]);
+      (id,number,date,operation,client_order_number,counterparty_id,contract_id,organization_id,ship_date,total,author_id)
+      values(md5($1)::uuid,$1,current_date,'sale',$1,$2,$3,'55555555-5555-5555-5555-555555555501',current_date+1,0,$4)
+      on conflict (id) do nothing returning id`,[number,customer,contract,manager]);
     if (!order.rowCount) continue;
     const orderId = order.rows[0].id;
     for (const n of [1,3,4,5,6]) {
@@ -36,8 +37,8 @@ async function createOrders(db:PoolClient, step:number) {
         [line.id,number,String(qty),item]);
       await db.query('insert into line_mark(id,marked) values ($1,false)',[line.id]);
       for (const kind of ['receipt','reserve'])
-        await db.query(`insert into stock_move(line_id,nomenclature_id,warehouse_id,cell_id,kind,quantity,comment)
-          values($1,$2,$3,$4,$5,$6,$7)`,[line.id,item,warehouse,cell,kind,qty,number]);
+        await db.query(`insert into stock_move(line_id,nomenclature_id,warehouse_id,cell_id,kind,quantity,comment,author_id)
+          values($1,$2,$3,$4,$5,$6,$7,$8)`,[line.id,item,warehouse,cell,kind,qty,number,kind==='reserve'?manager:keeper]);
       await savePicking(db,line.id,'stock',step-1,manager,false);
     }
     await db.query(`update customer_order set total=(select sum(quantity*sale_price) from line

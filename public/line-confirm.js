@@ -2,7 +2,48 @@ const lineWarnings = (() => {
   const dialog = document.querySelector('#line-warning');
   const restore = document.querySelector('#restore-line-warnings');
   const checkbox = dialog.querySelector('[name=mute]');
+  let foldedRows = [];
+  let foldTimer;
+  let folding = false;
+  let beforeApplyAction;
   const storageKey = 'vitauto.warnings.v1.' + dialog.dataset.actor;
+  function restoreFoldedRows() {
+    clearTimeout(foldTimer);
+    for (const row of foldedRows) {
+      row.classList.remove('step-folding','step-folded');
+      row.style.removeProperty('height');
+      for (const cell of row.cells) cell.style.removeProperty('height');
+    }
+    foldedRows = [];
+  }
+  async function foldRows(ids) {
+    foldedRows = ids.map(id => [...document.querySelectorAll('#lines-body tr[data-row-id]')]
+      .find(row => row.dataset.rowId === id)).filter(Boolean);
+    for (const row of foldedRows) {
+      const height = row.getBoundingClientRect().height;
+      row.style.height = `${height}px`;
+      for (const cell of row.cells) cell.style.height = `${cell.getBoundingClientRect().height}px`;
+      row.offsetHeight;
+      row.classList.add('step-folding');
+    }
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 25 : 270;
+    requestAnimationFrame(() => foldedRows.forEach(row => row.classList.add('step-folded')));
+    await new Promise(resolve => setTimeout(resolve, duration));
+    foldTimer = setTimeout(restoreFoldedRows, 12000);
+  }
+  document.body.addEventListener('htmx:responseError', event => {
+    if (event.detail?.elt?.matches?.('[data-step-warning]')) restoreFoldedRows();
+  });
+  document.body.addEventListener('htmx:sendError', event => {
+    if (event.detail?.elt?.matches?.('[data-step-warning]')) restoreFoldedRows();
+  });
+  document.body.addEventListener('htmx:afterSwap', event => {
+    if (event.detail?.target?.id === 'lines-panel') {
+      clearTimeout(foldTimer);
+      foldedRows = [];
+    }
+  });
+  dialog.addEventListener('cancel', event => { if (folding) event.preventDefault(); });
   function read() {
     try {
       const keys = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -31,9 +72,9 @@ const lineWarnings = (() => {
   refresh();
 
   function ask(button, title, before, after, effect, context,
-    {field='Этап', item='', extra=[], action=button.dataset.actionLabel || 'Подтвердить'} = {}) {
+    {field='Этап', item='', extra=[], action=button.dataset.actionLabel || 'Подтвердить', beforeApply} = {}) {
     const key = button.dataset.warningKey;
-    if (read().has(key)) return Promise.resolve(true);
+    if (read().has(key)) return beforeApply ? Promise.resolve(beforeApply()).then(() => true) : Promise.resolve(true);
     if (dialog.open) return Promise.resolve(false);
     dialog.querySelector('h2').textContent = title;
     const description = dialog.querySelector('#warning-item');
@@ -62,8 +103,13 @@ const lineWarnings = (() => {
     dialog.querySelector('#warning-context').textContent = context + ' Действие будет записано в журнал под вашим именем.';
     checkbox.checked = false;
     dialog.returnValue = '';
+      dialog.classList.remove('step-transitioning');
+      beforeApplyAction = beforeApply;
     return new Promise(resolve => {
       dialog.addEventListener('close', () => {
+          dialog.classList.remove('step-transitioning');
+          folding = false;
+          beforeApplyAction = undefined;
         const choice = dialog.returnValue;
         if (checkbox.checked && (choice === 'apply' || choice === 'cancel')) {
           const muted = read();
@@ -78,9 +124,23 @@ const lineWarnings = (() => {
     });
   }
   for (const button of dialog.querySelectorAll('[data-choice]')) {
-    button.onclick = () => dialog.close(button.dataset.choice);
+    button.onclick = async () => {
+      const choice = button.dataset.choice;
+      if (choice === 'apply' && typeof beforeApplyAction === 'function') {
+        folding = true;
+        dialog.classList.add('step-transitioning');
+        dialog.querySelectorAll('[data-choice]').forEach(control => { control.disabled = true; });
+        try {
+          await Promise.race([
+            Promise.resolve().then(beforeApplyAction).catch(() => {}),
+            new Promise(resolve => setTimeout(resolve, 650)),
+          ]);
+        }
+        finally { dialog.close(choice); }
+      } else dialog.close(choice);
+    };
   }
-  return {ask, label};
+  return {ask, label, foldRows};
 })();
 
 // Общая проверка перед отправкой правки из таблицы и карточки.
@@ -88,8 +148,9 @@ function confirmLineEdit(button, field, title, before, after, status) {
   const consequences = {
     quantity: 'Изменятся суммы и потребность в деталях. Проверьте уже оформленные закупки, резерв и отгрузку.',
     cost_price: 'Изменятся себестоимость и прибыль в отчётах.',
-    sale_price: 'Цена будет задана вручную. Коэффициент сбросится, сумма продажи изменится.',
-    coefficient: 'При ненулевой РРЦ цена продажи будет пересчитана по новому коэффициенту.',
+    sale_price: 'Цена будет задана вручную. Коэффициент будет рассчитан от себестоимости, сумма продажи изменится.',
+    markup_percent: '20 означает наценку 20% и коэффициент 1,20. Цена пересчитается от РРЦ или, если она не задана, от себестоимости.',
+    coefficient: 'Множитель 1,20 означает наценку 20%. Цена пересчитается от РРЦ или, если она не задана, от себестоимости.',
     rrc: 'Изменится база для расчёта цены. Проверьте цену продажи и коэффициент.',
     norm_hours: 'Количество нормо-часов влияет на стоимость работ.',
     signed_original: 'Отметка о подписи влияет на возможность закрытия строки.',

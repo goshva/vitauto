@@ -19,6 +19,7 @@ export const sectionRoles = {
   tasks: rolesFor('line.transition','work.execute'),
   audit: rolesFor('audit.read'),
   lines: rolesFor('request.view'),
+  orders: rolesFor('request.view'),
   'client-import': rolesFor('request.create'),
   supply: rolesFor('purchase.create'),
   documents: Object.keys(ROLES).filter(role => Object.values(documentRoles).some(rs => rs.includes(role))),

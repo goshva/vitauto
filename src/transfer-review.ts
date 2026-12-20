@@ -23,8 +23,8 @@ export async function reviewTransfers(c:Context) {
     return problemResponse(c,new Problem(400,'bad_request','Подтвердите просмотр выбранных заданий.'));
   const op=form.view==='purchases'?'purchase':'sale';
   const filters=filtersOfBody(form);
-  const mine=filters.tasks==='mine' || !Object.keys(filters).length;
-  const page=await canonLoadRows(op,filters,mine || filters.number ? 500 : 100,actor,mine?'storekeeper':undefined);
+  const taskRole=filters.tasks==='all'?undefined:filters.tasks&&filters.tasks!=='mine'?filters.tasks:'storekeeper';
+  const page=await canonLoadRows(op,filters,taskRole || filters.number ? 500 : 100,actor,taskRole);
   const visible=new Set(page.map(r=>r.id));
   const ids=parsed.data.map(t=>t.id);
   const db=await pool.connect();

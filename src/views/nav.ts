@@ -5,6 +5,7 @@ import { icon } from './icons.ts';
 export const NAV = ([
   { key: 'dashboard', href: '/', title: 'Сводка', icon: 'summary', testId: 'nav-dashboard' },
   { key: 'lines', href: '/lines', title: 'Строки', icon: 'lines', testId: 'nav-lines' },
+  { key: 'orders', href: '/lines?mode=orders&view=sales', title: 'Список заказов', icon: 'orders', testId: 'nav-orders' },
   { key: 'tasks', href: '/tasks', title: 'Задачи', icon: 'tasks', testId: 'nav-tasks' },
   { key: 'client-import', href: '/ui/lines/paste-form', title: 'Новый заказ', icon: 'documents', testId: 'nav-client-import' },
   { key: 'supply', href: '/supply', title: 'Снабжение', icon: 'supply', testId: 'nav-supply' },

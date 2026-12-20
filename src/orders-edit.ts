@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
-import { guard, actorOf } from './auth.ts';
-import { checkAuthor } from './domain/document-rights.ts';
+import { guard, actorOf, roleOf } from './auth.ts';
+import { checkOrderAuthor } from './domain/document-rights.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
@@ -66,7 +66,7 @@ ordersEdit.openapi(createRoute({
   //
   // Проверка стоит ДО правки и ПОСЛЕ поиска документа: отказ на несуществующем
   // заказе был бы 403 вместо 404 и запутал бы разбор.
-  const authorDenial = checkAuthor(actorOf(c), current.rows[0]!.author_id);
+  const authorDenial = checkOrderAuthor(actorOf(c), current.rows[0]!.author_id);
   if (authorDenial) return problemResponse(c, authorDenial);
 
   const version = Number(current.rows[0]!.version);
@@ -101,6 +101,10 @@ ordersEdit.openapi(createRoute({
 }), async (c) => {
   const { id } = c.req.valid('param');
 
+  const head=await pool.query('select author_id from customer_order where id=$1 and deleted_at is null',[id]);
+  if(!head.rowCount) throw new Problem(404,'not_found','Заказ не найден.');
+  const denied=checkOrderAuthor(actorOf(c),head.rows[0].author_id);
+  if(denied) throw denied;
   const lines = await pool.query<{ id: string; status: string }>(
     `select id, status from line where customer_order_id = $1 and not deleted order by id`, [id],
   );
@@ -156,6 +160,15 @@ ordersEdit.openapi(createRoute({
   const noRight = guard(c, 'data.delete');
   if (noRight) return problemResponse(c, noRight);
 
+  // W1-03: удаление заказа вместе со строками — только администратор. Менеджер
+  // не «снимает» заказ: для позиции у него есть «Отказ клиента» (orders-refusal),
+  // а шапка не должна обходить запрет на удаление строк (ФТ §3: удаление заказа
+  // не удаляет клиентские строки обходом ограничения). Отказ с причиной, не 401.
+  if (roleOf(c) !== 'admin') {
+    return problemResponse(c, new Problem(403, 'forbidden',
+      'Удалить заказ целиком может только администратор. Для отдельной позиции используйте «Отказ клиента».'));
+  }
+
   const { id } = c.req.valid('param');
 
   const exists = await pool.query(`select 1 from customer_order where id = $1 and deleted_at is null`, [id]);
@@ -179,6 +192,12 @@ ordersEdit.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    await client.query('select id from line where customer_order_id=$1 and not deleted order by id for update',[id]);
+    const protectedLines=await client.query(`select id from line l where customer_order_id=$1 and not deleted and
+      (receipt_id is not null or shipment_doc_id is not null or status in ('shipped','closed') or
+       (select sum(case kind when 'reserve' then quantity when 'unreserve' then -quantity else 0 end)
+        from stock_move where line_id=l.id)>0)`,[id]);
+    if(protectedLines.rowCount) throw new Problem(409,'order_in_use','Сначала разберите складские документы и резервы.');
     const lines = await client.query(
       `update line set deleted = true, deleted_at = now(), version = version + 1
         where customer_order_id = $1 and not deleted`,

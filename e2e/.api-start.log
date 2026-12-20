@@ -1,0 +1,55 @@
+[api-start] 2026-12-15T00:01:45.743Z pid=22312 port=18190
+[api-start] 2026-12-15T00:01:45.793Z health 200 OK
+[api-out] 2026-12-15T00:01:46.005Z vitauto-proto слушает http://127.0.0.1:18190
+[api-err] 2026-12-15T00:01:46.008Z 143 |   const port = Number(Bun.env.PORT ?? 18190);
+144 |   console.log(`vitauto-proto слушает http://127.0.0.1:${port}`);
+145 | 
+146 |   // WebSocket реального времени /ws — тот же Bun entrypoint (§2.1/§12): Bun.serve upgrade на /ws,
+147 |   // без отдельной Go-службы (hub.go → src/ws-hub.ts 95). Не открывает второго сервера/порта.
+148 |   const server = Bun.serve({
+                           ^
+error: Failed to start server. Is port 18190 in use?
+ syscall: "listen",
+   errno: 0,
+    code: "EADDRINUSE"
+
+      at C:\soft\bun\vitauto\src\server.ts:148:22
+[api-err] 2026-12-15T00:01:46.009Z 
+Bun v1.4.4 (Windows x64)
+[seed] 2026-12-20T06:42:53.690Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[api-start] 2026-12-20T06:42:53.703Z pid=19292 port=18190
+[api-start] 2026-12-20T06:42:53.734Z health 200 OK
+[api-out] 2026-12-20T06:42:53.982Z vitauto-proto слушает http://127.0.0.1:18190
+[api-err] 2026-12-20T06:42:53.989Z 153 |   const port = Number(Bun.env.PORT ?? 18190);
+154 |   console.log(`vitauto-proto слушает http://127.0.0.1:${port}`);
+155 | 
+156 |   // WebSocket реального времени /ws — тот же Bun entrypoint (§2.1/§12): Bun.serve upgrade на /ws,
+157 |   // без отдельной Go-службы (hub.go → src/ws-hub.ts 95). Не открывает второго сервера/порта.
+158 |   const server = Bun.serve({
+                           ^
+error: Failed to start server. Is port 18190 in use?
+ syscall: "listen",
+   errno: 0,
+    code: "EADDRINUSE"
+
+      at C:\soft\bun\vitauto\src\server.ts:158:22
+[api-err] 2026-12-20T06:42:53.989Z 
+Bun v1.4.4 (Windows x64)
+[seed] 2026-12-20T10:06:31.844Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:12:48.319Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:14:52.857Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:43:03.928Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:45:24.293Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:53:34.186Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:55:08.164Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:55:31.204Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T10:56:12.213Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T11:08:45.469Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T11:13:38.812Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T11:16:17.780Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T11:37:45.951Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T11:48:04.407Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T11:57:14.129Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T12:07:19.686Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T19:24:22.273Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)
+[seed] 2026-12-20T19:25:32.396Z пропущен флагом SKIP_GLOBAL_SETUP_SEED=1 (база уже сидирована)

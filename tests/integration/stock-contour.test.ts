@@ -216,7 +216,7 @@ describe('возврат: инварианты', () => {
   test('11. возврат после отгрузки: создан и принят, приход создан', async () => {
     const id = await shippedLine('2');
     await mark(id);
-    const ret = await post('/returns', { kind: 'client' });
+    const ret = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     expect(ret.status, JSON.stringify(ret.body)).toBe(201);
     const accept = await post(`/returns/${String(ret.body.id)}/accept`, {});
     expect(accept.status).toBe(200);
@@ -228,7 +228,7 @@ describe('возврат: инварианты', () => {
   test('12. возврат без отгрузки — отказ', async () => {
     const id = await newLine('2');
     await mark(id);
-    const r = await post('/returns', { kind: 'client' });
+    const r = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     expect(r.status).toBe(409);
     expect(String(r.body.code)).toBe('not_shipped');
     expect(await num(`select count(*)::int n from return_order`)).toBe(0);
@@ -238,24 +238,24 @@ describe('возврат: инварианты', () => {
     const id = await shippedLine('2');
     await patch(`/lines/${id}`, 'quantity', '50');
     await mark(id);
-    const r = await post('/returns', { kind: 'client' });
+    const r = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     expect(r.status).toBe(409);
   });
 
   test('14. повторный возврат — отказ', async () => {
     const id = await shippedLine('2');
     await mark(id);
-    const ret = await post('/returns', { kind: 'client' });
+    const ret = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     await post(`/returns/${String(ret.body.id)}/accept`, {});
     await patch(`/lines/${id}`, 'quantity', '1');
-    const again = await post('/returns', { kind: 'client' });
+    const again = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     expect(again.status).toBe(409);
   });
 
   test('15. конкурентная приёмка одного возврата: одно движение return', async () => {
     const id = await shippedLine('2');
     await mark(id);
-    const ret = await post('/returns', { kind: 'client' });
+    const ret = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     const rid = String(ret.body.id);
     const [a, b] = await Promise.all([
       post(`/returns/${rid}/accept`, {}),
@@ -268,7 +268,7 @@ describe('возврат: инварианты', () => {
   test('16. права: механик и заказчик не двигают возврат, менеджер и кладовщик — могут', async () => {
     const id = await shippedLine('2');
     await mark(id);
-    const ret = await post('/returns', { kind: 'client' });
+    const ret = await post('/returns', { kind: 'client', warehouseConfirmed: true });
     const rid = String(ret.body.id);
     const mech = await request(`/returns/${rid}/accept`, { method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' }, body: '{}' });

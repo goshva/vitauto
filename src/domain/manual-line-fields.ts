@@ -14,5 +14,12 @@ export const sourceFields = new Set(byColumn.values());
 export const requestFields = new Set(Object.values(factFields));
 
 export function manualLineField(columnId: string, role: string) {
-  return role === 'admin' ? byColumn.get(columnId) ?? null : null;
+  if (columnId==='markup_percent' && (role==='admin'||role==='manager')) return 'markup_percent';
+  const field = byColumn.get(columnId) ?? null;
+  if (role === 'admin') return field;
+  // Менеджеру нужны обычные поля строки для ведения заказа и аудита изменений.
+  // Фактические данные заявки и учётную себестоимость оставляем администратору.
+  if (role === 'manager' && field && !requestFields.has(field) && field !== 'cost_price'
+      && field !== 'internal_order_number' && field !== 'order_date') return field;
+  return null;
 }

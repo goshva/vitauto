@@ -1,3 +1,4 @@
+import {purchaseFacts,availableAnalogs,purchaseCount} from './purchase-facts.ts';
 import { physicalSupplier } from './supplier-draft.ts';
 import { actorOfId } from './selection.ts';
 import { Hono } from 'hono';
@@ -52,41 +53,14 @@ export async function purchaseForm(actorId: string): Promise<string> {
 
   const suppliers = await pool.query<{ id: string; name: string; purchases: string }>(
     `select cp.id, cp.name,
-            (select count(*) from line l where l.supplier_id = cp.id and not l.deleted)::text as purchases
+            ${purchaseCount} as purchases
        from counterparty cp
       where ${physicalSupplier}
       order by cp.name`,
   );
 
-  const history = line.nomenclature_id
-    ? (await pool.query<{
-        supplier: string | null; price: string | null; date: string | null; number: string | null;
-      }>(
-        `select cp.name as supplier, l.cost_price::text as price,
-                to_char(l.order_date, 'DD.MM.YYYY') as date, so.number
-           from line l
-           left join counterparty cp on cp.id = l.supplier_id and cp.deleted_at is null
-           left join supplier_order so on so.id = l.supplier_order_id and so.deleted_at is null
-          where l.nomenclature_id = $1 and not l.deleted and l.supplier_id is not null
-          order by l.order_date desc nulls last, l.id desc
-          limit 5`,
-        [line.nomenclature_id],
-      )).rows
-    : [];
-
-  const analogs = line.nomenclature_id
-    ? (await pool.query<{ id: string; name: string; article: string | null; on_hand: string }>(
-        `select n.id, n.name, n.article,
-                coalesce((select sum(sb.on_hand) from stock_balance sb
-                           where sb.nomenclature_id = n.id), 0)::text as on_hand
-           from nomenclature n
-          where n.deleted_at is null and not n.inactive and n.id <> $1
-            and (n.analog_id = $1
-                 or n.id = (select analog_id from nomenclature where id = $1))
-          order by n.name limit 5`,
-        [line.nomenclature_id],
-      )).rows
-    : [];
+  const history=line.nomenclature_id ? await purchaseFacts(line.nomenclature_id,5) : [];
+  const analogs=line.nomenclature_id ? await availableAnalogs(line.nomenclature_id,5) : [];
 
   return purchasePanel({
     lineId: line.id,
@@ -97,12 +71,8 @@ export async function purchaseForm(actorId: string): Promise<string> {
     suppliers: suppliers.rows.map((s) => ({
       id: s.id, name: s.name, purchases: Number(s.purchases),
     })),
-    history: history.map((h) => ({
-      supplier: h.supplier, price: h.price, date: h.date, number: h.number,
-    })),
-    analogs: analogs.map((a) => ({
-      id: a.id, name: a.name, article: a.article, onHand: a.on_hand,
-    })),
+    history: history.map(h=>({...h,number:h.receiptNumber})),
+    analogs,
   });
 }
 
