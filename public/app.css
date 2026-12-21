@@ -725,7 +725,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .grid-scroll table.canon-lines { width: max-content; min-width: 100%; border: 0; border-radius: 0; overflow: visible; }
 .grid-scroll thead { position: sticky; top: 0; z-index: 3; }
 .grid-scroll th { position: static; }
-.grid-scroll .c-group { padding: 7px 12px; background: #254550; color: white; font-size: 12px; border-right: 1px solid #587078; }
+.grid-scroll .c-group { padding: 7px 12px; background: var(--surface-2); color: var(--fg-2); font-size: 12px; border-right: 1px solid var(--line);; }
 .grid-scroll .c-col { vertical-align: middle; padding: 10px 12px; }
 .grid-scroll td {
   vertical-align: middle; padding: 0 6px; border-right: 1px solid var(--line);
