@@ -1,7 +1,7 @@
 ﻿{
     "artifact_id":  "evidence-manifest",
     "task":  "DEMO-01-B",
-    "generated_at":  "2026-12-12T05:21:19+03:00",
+    "generated_at":  "2026-12-14T20:53:13+03:00",
     "evidence_root":  "reports/demo-01/phase-b/",
     "artifact_sha256_list":  [
                                  {
@@ -203,6 +203,11 @@
                                      "path":  "reports/demo-01/phase-b/21-contour-epilogue.md",
                                      "sha256":  "964BE3B169FD61716E52661690EF0B09B90DC60F18A1F052692DE4F61E5D07FE",
                                      "bytes":  6237
+                                 },
+                                 {
+                                     "path":  "reports/demo-01/phase-b/22-contour-closure-and-revival.md",
+                                     "sha256":  "6B94D7EF535FAFE946D1A85DA218CF847AE3B6402C5619DC06739F08927C2AE6",
+                                     "bytes":  13369
                                  }
                              ],
     "self_exclusion":  "evidence-manifest.json НЕ входит в artifact_sha256_list (механизм B12: манифест исключён из собственного списка)",
