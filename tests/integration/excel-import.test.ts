@@ -3,8 +3,8 @@ import { utils, write } from '@e965/xlsx';
 import { request } from '../helpers/request.ts';
 import { pool } from '../../src/db.ts';
 import { seedRefs, seedExtra } from '../../db/seed.ts';
-import { readOrder } from '../../src/import-excel.ts';
-import { parsePasted } from '../../src/import-template.ts';
+import { readOrder } from '../../src/import-book.ts';
+import { parsePasted } from '../../src/import-tpl.ts';
 
 test('реестр заказчика: колонки ФАКТ сопоставлены с полями заявки и не смешаны с внутренними', () => {
   const pasted = [

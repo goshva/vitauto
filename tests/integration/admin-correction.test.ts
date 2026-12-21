@@ -3,7 +3,7 @@ import { request, USERS } from '../helpers/request.ts';
 import { seedRefs, resetTo } from '../../db/seed.ts';
 import { pool } from '../../src/db.ts';
 import { STATUSES } from '../../src/domain/status.ts';
-import { sourceFields } from '../../src/domain/manual-line-fields.ts';
+import { sourceFields } from '../../src/domain/line-edit-rights.ts';
 
 const id = 'b0000000-0000-0000-0000-000000000001';
 const row = async () => (await pool.query('select * from line where id=$1',[id])).rows[0];

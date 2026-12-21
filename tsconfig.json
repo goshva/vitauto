@@ -17,5 +17,6 @@
     "noUncheckedIndexedAccess": true,
     "types": ["@types/bun"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "db/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "db/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts"],
+  "exclude": ["src/import-template.ts", "src/import-excel.ts", "src/import-paste.ts", "src/audit-line.ts", "src/domain/manual-line-fields.ts", "src/line-card.ts", "src/views/import-paste.ts"]
 }

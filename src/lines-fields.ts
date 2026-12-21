@@ -5,7 +5,7 @@ import { Problem, problemResponse } from './problem.ts';
 import { uuid } from './domain/uuid.ts';
 import { deniedColumn } from './domain/columns.ts';
 import { roleOf } from './auth.ts';
-import { changeLineField } from './audit-line.ts';
+import { changeLineField } from './line-field-edit.ts';
 
 export const fields = createApi();
 

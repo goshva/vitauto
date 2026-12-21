@@ -13,7 +13,7 @@ import { projectCanonLine } from '../domain/canon-projection.ts';
 import { pricingCells, pricingTitles, canPrice } from '../domain/line-pricing.ts';
 import { effectiveCell } from '../domain/cell-policy.ts';
 import { finalLine } from '../domain/final-line.ts';
-import { manualLineField } from '../domain/manual-line-fields.ts';
+import { manualLineField } from '../domain/line-edit-rights.ts';
 
 export interface CanonRowInput { id: string; [k: string]: unknown; }
 export interface CanonViewOptions {

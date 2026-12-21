@@ -1,6 +1,6 @@
 import type {PoolClient} from 'pg';
-import {readOrder} from '../src/import-excel.ts';
-import {insertImportedRows} from '../src/import-paste.ts';
+import {readOrder} from '../src/import-book.ts';
+import {insertImportedRows} from '../src/import-persist.ts';
 
 export async function seedHappyCsv(db:PoolClient) {
   const file=new File([await Bun.file(new URL('./seed/HAPPY-1.csv',import.meta.url)).text()],'HAPPY-1.csv');
