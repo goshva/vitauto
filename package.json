@@ -53,7 +53,9 @@
     "backup:restore": "bun run scripts/restore.ts",
     "e2e": "bunx playwright test",
     "e2e:mutation": "bunx playwright test --grep @mutation --workers=1",
-    "e2e:ui": "bunx playwright test --ui"
+    "e2e:ui": "bunx playwright test --ui",
+    "test:canon": "bun test tests/canon --timeout=300000",
+    "verify:process-map": "bun test tests/canon/process-step-matrix.test.ts"
   },
   "dependencies": {
     "@e965/xlsx": "^0.20.3",
