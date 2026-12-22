@@ -1,0 +1,10 @@
+login HTTP=302
+/ -> 200 0.090703
+/lines -> 200 0.850510
+/lines?view=purchases -> 200 0.241636
+/supply -> 200 4.063707
+/processes -> 200 0.006414
+/documents/returns -> 200 0.003077
+/invoices -> 200 0.011442
+/stock -> 200 0.279001
+/directories -> 200 0.003928

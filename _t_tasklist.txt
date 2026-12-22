@@ -1,0 +1,425 @@
+
+»Ïˇ Ó·‡Á‡                     PID »Ïˇ ÒÂÒÒËË          π ÒÂ‡ÌÒ‡       œ‡ÏˇÚ¸
+========================= ======== ================ =========== ============
+System Idle Process              0 Services                   0         8  ¡
+System                           4 Services                   0       156  ¡
+Registry                       144 Services                   0   107†056  ¡
+smss.exe                       492 Services                   0     1†204  ¡
+csrss.exe                      616 Services                   0     6†348  ¡
+wininit.exe                    688 Services                   0     7†356  ¡
+csrss.exe                      696 Console                    1     5†388  ¡
+winlogon.exe                   756 Console                    1    11†356  ¡
+services.exe                   828 Services                   0    13†024  ¡
+lsass.exe                      848 Services                   0    36†636  ¡
+svchost.exe                    976 Services                   0     4†068  ¡
+svchost.exe                   1000 Services                   0    24†296  ¡
+WUDFHost.exe                   116 Services                   0    92†980  ¡
+fontdrvhost.exe                120 Console                    1     6†880  ¡
+fontdrvhost.exe                108 Services                   0     5†348  ¡
+svchost.exe                    592 Services                   0    16†368  ¡
+svchost.exe                    820 Services                   0    14†612  ¡
+svchost.exe                   1144 Services                   0   115†008  ¡
+svchost.exe                   1184 Services                   0    10†140  ¡
+svchost.exe                   1200 Services                   0    12†248  ¡
+svchost.exe                   1304 Services                   0     6†392  ¡
+LogonUI.exe                   1344 Console                    1    47†648  ¡
+dwm.exe                       1352 Console                    1   157†904  ¡
+svchost.exe                   1412 Services                   0    22†852  ¡
+WUDFHost.exe                  1512 Services                   0     8†396  ¡
+svchost.exe                   1536 Services                   0    12†124  ¡
+svchost.exe                   1580 Services                   0     6†148  ¡
+svchost.exe                   1588 Services                   0     7†932  ¡
+svchost.exe                   1596 Services                   0    12†064  ¡
+svchost.exe                   1604 Services                   0     9†136  ¡
+svchost.exe                   1720 Services                   0     9†244  ¡
+svchost.exe                   1800 Services                   0    10†496  ¡
+svchost.exe                   1848 Services                   0    17†024  ¡
+svchost.exe                   1884 Services                   0    12†808  ¡
+svchost.exe                   1944 Services                   0     9†928  ¡
+svchost.exe                   1952 Services                   0    11†300  ¡
+svchost.exe                   2008 Services                   0     6†392  ¡
+svchost.exe                   1684 Services                   0     9†536  ¡
+svchost.exe                   1080 Services                   0    18†880  ¡
+svchost.exe                   2136 Services                   0    10†664  ¡
+svchost.exe                   2172 Services                   0    12†800  ¡
+svchost.exe                   2300 Services                   0     9†312  ¡
+svchost.exe                   2308 Services                   0     8†956  ¡
+svchost.exe                   2356 Services                   0     8†372  ¡
+svchost.exe                   2568 Services                   0    10†500  ¡
+svchost.exe                   2748 Services                   0     9†156  ¡
+svchost.exe                   2808 Services                   0    13†168  ¡
+svchost.exe                   2872 Services                   0    18†840  ¡
+svchost.exe                   2912 Services                   0     8†440  ¡
+svchost.exe                   3016 Services                   0    17†128  ¡
+spoolsv.exe                   3104 Services                   0    22†288  ¡
+svchost.exe                   3296 Services                   0    45†784  ¡
+svchost.exe                   3304 Services                   0     7†504  ¡
+ast_service.exe               3312 Services                   0    26†356  ¡
+svchost.exe                   3344 Services                   0    15†040  ¡
+ragent.exe                    3320 Services                   0    67†940  ¡
+svchost.exe                   3352 Services                   0    23†320  ¡
+svchost.exe                   3360 Services                   0     6†872  ¡
+pg_ctl.exe                    3380 Services                   0     7†064  ¡
+svchost.exe                   3388 Services                   0     7†612  ¡
+svchost.exe                   3404 Services                   0    11†196  ¡
+svchost.exe                   3412 Services                   0    14†208  ¡
+MsMpEng.exe                   3420 Services                   0   539†324  ¡
+MpDefenderCoreService.exe     3432 Services                   0    24†452  ¡
+svchost.exe                   3440 Services                   0    20†576  ¡
+YandexTelemostUpdateServi     3460 Services                   0    13†496  ¡
+svchost.exe                   3480 Services                   0     5†860  ¡
+svchost.exe                   3612 Services                   0     8†724  ¡
+svchost.exe                   3984 Services                   0    12†444  ¡
+svchost.exe                   4008 Services                   0    12†580  ¡
+crashpad_handler.exe          4468 Services                   0     4†572  ¡
+postgres.exe                  4936 Services                   0    25†696  ¡
+conhost.exe                   5020 Services                   0    12†940  ¡
+svchost.exe                   5968 Services                   0    13†740  ¡
+svchost.exe                   2260 Services                   0     6†904  ¡
+postgres.exe                  3752 Services                   0   144†232  ¡
+postgres.exe                  3472 Services                   0   144†128  ¡
+postgres.exe                  5424 Services                   0   144†584  ¡
+postgres.exe                   168 Services                   0   139†308  ¡
+postgres.exe                  2968 Services                   0   148†444  ¡
+postgres.exe                  6200 Services                   0    13†696  ¡
+postgres.exe                  6208 Services                   0    27†204  ¡
+postgres.exe                  6216 Services                   0    10†380  ¡
+dllhost.exe                   6304 Services                   0    12†508  ¡
+rmngr.exe                     6480 Services                   0   333†640  ¡
+conhost.exe                   6488 Services                   0    13†220  ¡
+rphost.exe                    7116 Services                   0 2†242†716  ¡
+conhost.exe                   7136 Services                   0    13†212  ¡
+assistant.exe                 4004 Console                    1    27†624  ¡
+dbda.exe                      7308 Services                   0    48†828  ¡
+conhost.exe                   7316 Services                   0    13†232  ¡
+NisSrv.exe                    8012 Services                   0    19†832  ¡
+svchost.exe                   2840 Services                   0    28†988  ¡
+msdtc.exe                     5984 Services                   0    10†756  ¡
+svchost.exe                   6188 Services                   0    14†012  ¡
+svchost.exe                   7812 Services                   0    39†920  ¡
+svchost.exe                   7324 Services                   0    15†012  ¡
+csrss.exe                     7776 RDP-Tcp#74                 2    37†984  ¡
+winlogon.exe                  5716 RDP-Tcp#74                 2    12†464  ¡
+fontdrvhost.exe               1780 RDP-Tcp#74                 2    11†612  ¡
+dwm.exe                       4168 RDP-Tcp#74                 2   138†088  ¡
+DefenderSessionHelper.exe     5924 RDP-Tcp#74                 2     4†096  ¡
+rdpclip.exe                   4592 RDP-Tcp#74                 2    12†992  ¡
+sihost.exe                    6272 RDP-Tcp#74                 2    28†916  ¡
+svchost.exe                   2896 RDP-Tcp#74                 2    15†452  ¡
+svchost.exe                   5768 RDP-Tcp#74                 2    31†712  ¡
+svchost.exe                   6232 Services                   0    15†616  ¡
+svchost.exe                   2024 Services                   0     7†584  ¡
+ctfmon.exe                    3952 RDP-Tcp#74                 2    17†012  ¡
+taskhostw.exe                 4088 RDP-Tcp#74                 2    16†148  ¡
+explorer.exe                  1820 RDP-Tcp#74                 2   238†224  ¡
+ShellExperienceHost.exe       4212 RDP-Tcp#74                 2    81†392  ¡
+svchost.exe                   6644 Services                   0     6†524  ¡
+SearchUI.exe                  7344 RDP-Tcp#74                 2   158†972  ¡
+RuntimeBroker.exe             4480 RDP-Tcp#74                 2    24†232  ¡
+RuntimeBroker.exe             5980 RDP-Tcp#74                 2    32†344  ¡
+RuntimeBroker.exe             8812 RDP-Tcp#74                 2    23†556  ¡
+smartscreen.exe               5016 RDP-Tcp#74                 2    30†652  ¡
+YandexTelemost.exe            8668 RDP-Tcp#74                 2   184†556  ¡
+crashpad_handler.exe          8976 RDP-Tcp#74                 2     7†152  ¡
+svchost.exe                   9336 Services                   0     9†456  ¡
+QtWebEngineProcess.exe        9944 RDP-Tcp#74                 2   124†976  ¡
+chrome.exe                    9956 RDP-Tcp#74                 2   313†464  ¡
+chrome.exe                    9976 RDP-Tcp#74                 2     8†800  ¡
+chrome.exe                   10192 RDP-Tcp#74                 2   148†200  ¡
+chrome.exe                   10204 RDP-Tcp#74                 2    51†320  ¡
+chrome.exe                    9196 RDP-Tcp#74                 2    22†116  ¡
+chrome.exe                   10364 RDP-Tcp#74                 2    16†764  ¡
+chrome.exe                   10948 RDP-Tcp#74                 2   100†732  ¡
+chrome.exe                    9708 RDP-Tcp#74                 2    64†820  ¡
+chrome.exe                   10280 RDP-Tcp#74                 2   807†056  ¡
+dllhost.exe                   2648 RDP-Tcp#74                 2    12†788  ¡
+Code.exe                     11408 RDP-Tcp#74                 2   171†052  ¡
+Code.exe                     11528 RDP-Tcp#74                 2    18†912  ¡
+Code.exe                      9144 RDP-Tcp#74                 2   126†720  ¡
+Code.exe                     11652 RDP-Tcp#74                 2    35†724  ¡
+Code.exe                      8232 RDP-Tcp#74                 2   577†720  ¡
+Code.exe                     10412 RDP-Tcp#74                 2   152†596  ¡
+Code.exe                      8224 RDP-Tcp#74                 2   103†264  ¡
+Code.exe                      8268 RDP-Tcp#74                 2   106†368  ¡
+DeepSeek Harness.exe         10816 RDP-Tcp#74                 2   199†784  ¡
+DeepSeek Harness.exe          9480 RDP-Tcp#74                 2    50†872  ¡
+DeepSeek Harness.exe          5740 RDP-Tcp#74                 2    32†808  ¡
+DeepSeek Harness.exe         10640 RDP-Tcp#74                 2   308†768  ¡
+DeepSeek Harness.exe          1164 RDP-Tcp#74                 2   337†656  ¡
+svchost.exe                   8360 Services                   0     9†304  ¡
+AdobeCollabSync.exe           5156 RDP-Tcp#74                 2     4†972  ¡
+AdobeCollabSync.exe          10584 RDP-Tcp#74                 2    36†280  ¡
+svchost.exe                  13244 Services                   0    10†060  ¡
+DeepSeek Harness.exe          2680 RDP-Tcp#74                 2    78†772  ¡
+DeepSeek Harness.exe          5076 RDP-Tcp#74                 2    80†080  ¡
+powershell.exe               11036 RDP-Tcp#74                 2   115†864  ¡
+conhost.exe                   6320 RDP-Tcp#74                 2    14†508  ¡
+powershell.exe                9648 RDP-Tcp#74                 2   102†204  ¡
+powershell.exe               10440 RDP-Tcp#74                 2   135†248  ¡
+cmd.exe                      12312 RDP-Tcp#74                 2     4†864  ¡
+conhost.exe                  11128 RDP-Tcp#74                 2    14†484  ¡
+svchost.exe                   2064 Services                   0    19†128  ¡
+bash.exe                      4100 RDP-Tcp#74                 2     5†552  ¡
+bash.exe                      4160 RDP-Tcp#74                 2    10†024  ¡
+bash.exe                     12692 RDP-Tcp#74                 2     5†540  ¡
+bash.exe                     12792 RDP-Tcp#74                 2     9†816  ¡
+chrome.exe                    3648 RDP-Tcp#74                 2   193†520  ¡
+git-bash.exe                 12512 RDP-Tcp#74                 2     5†648  ¡
+mintty.exe                    8112 RDP-Tcp#74                 2    19†860  ¡
+conhost.exe                   5448 RDP-Tcp#74                 2    14†316  ¡
+bash.exe                     11396 RDP-Tcp#74                 2     9†516  ¡
+chrome.exe                   12528 RDP-Tcp#74                 2    99†752  ¡
+chrome.exe                   12640 RDP-Tcp#74                 2    24†084  ¡
+chrome.exe                   11360 RDP-Tcp#74                 2    23†660  ¡
+powershell.exe               13884 RDP-Tcp#74                 2   127†144  ¡
+git-bash.exe                 13628 RDP-Tcp#74                 2     5†652  ¡
+mintty.exe                   12540 RDP-Tcp#74                 2    19†576  ¡
+conhost.exe                  13444 RDP-Tcp#74                 2    14†312  ¡
+bash.exe                     10020 RDP-Tcp#74                 2     9†536  ¡
+Code.exe                      9468 RDP-Tcp#74                 2    78†920  ¡
+Code.exe                      6932 RDP-Tcp#74                 2   340†580  ¡
+Code.exe                     13916 RDP-Tcp#74                 2    50†452  ¡
+Code.exe                      5540 RDP-Tcp#74                 2   218†884  ¡
+Code.exe                      9056 RDP-Tcp#74                 2   544†712  ¡
+Code.exe                      6184 RDP-Tcp#74                 2    69†744  ¡
+conhost.exe                   3252 RDP-Tcp#74                 2     7†664  ¡
+powershell.exe                8152 RDP-Tcp#74                 2   122†512  ¡
+conhost.exe                  10580 RDP-Tcp#74                 2     7†608  ¡
+bash.exe                      5300 RDP-Tcp#74                 2     5†544  ¡
+bash.exe                     12844 RDP-Tcp#74                 2     9†676  ¡
+copilot-runtime.exe            268 RDP-Tcp#74                 2    68†884  ¡
+conhost.exe                   3372 RDP-Tcp#74                 2    11†756  ¡
+bash.exe                     14268 RDP-Tcp#74                 2     6†584  ¡
+postgres.exe                  5948 RDP-Tcp#74                 2    11†032  ¡
+postgres.exe                  8372 RDP-Tcp#74                 2    13†012  ¡
+postgres.exe                 10576 RDP-Tcp#74                 2     9†520  ¡
+postgres.exe                 12420 RDP-Tcp#74                 2     8†944  ¡
+postgres.exe                 12212 RDP-Tcp#74                 2    14†328  ¡
+postgres.exe                 12752 RDP-Tcp#74                 2    10†304  ¡
+postgres.exe                 11488 RDP-Tcp#74                 2    13†120  ¡
+postgres.exe                  6280 RDP-Tcp#74                 2     9†880  ¡
+postgres.exe                 13344 RDP-Tcp#74                 2     9†768  ¡
+conhost.exe                    596 RDP-Tcp#74                 2     7†656  ¡
+bash.exe                      5000 RDP-Tcp#74                 2     5†536  ¡
+bash.exe                     12268 RDP-Tcp#74                 2     9†752  ¡
+conhost.exe                  11236 RDP-Tcp#74                 2     7†620  ¡
+bash.exe                     13668 RDP-Tcp#74                 2     5†544  ¡
+bash.exe                      8660 RDP-Tcp#74                 2    10†284  ¡
+powershell.exe               10964 RDP-Tcp#74                 2   195†580  ¡
+conhost.exe                  13340 RDP-Tcp#74                 2    18†208  ¡
+taskhostw.exe                14032 RDP-Tcp#74                 2    24†912  ¡
+chrome.exe                   10680 RDP-Tcp#74                 2   104†716  ¡
+CodeSetup-stable-c1c08d4b    10548 RDP-Tcp#74                 2    12†808  ¡
+CodeSetup-stable-c1c08d4b    10428 RDP-Tcp#74                 2    40†052  ¡
+csrss.exe                     9040                            3    38†300  ¡
+winlogon.exe                 11972                            3    11†892  ¡
+fontdrvhost.exe               2768                            3     6†016  ¡
+dwm.exe                      12780                            3   145†052  ¡
+DefenderSessionHelper.exe    13596                            3     3†952  ¡
+rdpclip.exe                  12564                            3    12†212  ¡
+sihost.exe                   13744                            3    25†372  ¡
+svchost.exe                   9288                            3    15†448  ¡
+svchost.exe                   7280                            3    29†776  ¡
+taskhostw.exe                12676                            3    13†512  ¡
+explorer.exe                 14736                            3   123†856  ¡
+ctfmon.exe                    9604                            3    15†496  ¡
+ShellExperienceHost.exe       5800                            3    64†744  ¡
+SearchUI.exe                  7828                            3    65†156  ¡
+RuntimeBroker.exe             9540                            3    20†952  ¡
+RuntimeBroker.exe            15028                            3    41†280  ¡
+RuntimeBroker.exe            12840                            3    15†080  ¡
+smartscreen.exe              14492                            3    26†540  ¡
+AdobeCollabSync.exe          10700                            3    17†896  ¡
+AdobeCollabSync.exe          15196                            3    46†464  ¡
+chrome.exe                   14896                            3   260†312  ¡
+chrome.exe                    8440                            3     8†128  ¡
+chrome.exe                   10768                            3   101†112  ¡
+chrome.exe                   12260                            3    46†064  ¡
+chrome.exe                   15392                            3    19†256  ¡
+chrome.exe                   15528                            3    78†800  ¡
+chrome.exe                   15724                            3    16†740  ¡
+chrome.exe                   15860                            3   105†720  ¡
+chrome.exe                   16328                            3    62†160  ¡
+chrome.exe                   16412                            3   111†116  ¡
+chrome.exe                   16468                            3   256†928  ¡
+chrome.exe                   16916                            3    23†064  ¡
+psql.exe                     16144 RDP-Tcp#74                 2     8†888  ¡
+postgres.exe                 16244 RDP-Tcp#74                 2    19†588  ¡
+armsvc.exe                   15960 Services                   0     6†680  ¡
+chrome.exe                   14788 RDP-Tcp#74                 2   144†136  ¡
+chrome.exe                   17116                            3   572†352  ¡
+chrome.exe                   14780 RDP-Tcp#74                 2    64†740  ¡
+DeepSeek Harness.exe         14724 RDP-Tcp#74                 2    77†952  ¡
+powershell.exe               13032 RDP-Tcp#74                 2    70†296  ¡
+conhost.exe                  15844 RDP-Tcp#74                 2    10†408  ¡
+bun.exe                      14932 RDP-Tcp#74                 2    20†408  ¡
+bun.exe                       8560 RDP-Tcp#74                 2    20†368  ¡
+postgres.exe                  5596 Services                   0    16†904  ¡
+chrome.exe                    2160 RDP-Tcp#74                 2   148†016  ¡
+chrome.exe                   15656 RDP-Tcp#74                 2   159†228  ¡
+Koda Desktop.exe              8728 RDP-Tcp#74                 2   506†808  ¡
+Koda Desktop.exe              6512 RDP-Tcp#74                 2    55†732  ¡
+Koda Desktop.exe             12756 RDP-Tcp#74                 2    25†460  ¡
+Koda Desktop.exe             17232 RDP-Tcp#74                 2   307†944  ¡
+git-bash.exe                 15768 RDP-Tcp#74                 2     5†548  ¡
+mintty.exe                    9896 RDP-Tcp#74                 2    20†648  ¡
+conhost.exe                   9580 RDP-Tcp#74                 2    13†692  ¡
+bash.exe                     17128 RDP-Tcp#74                 2     9†360  ¡
+chrome.exe                    8552 RDP-Tcp#74                 2   145†268  ¡
+chrome.exe                   14416 RDP-Tcp#74                 2    79†848  ¡
+chrome.exe                   12688 RDP-Tcp#74                 2    31†464  ¡
+Koda Desktop.exe             17088 RDP-Tcp#74                 2 1†527†468  ¡
+Koda Desktop.exe              3888 RDP-Tcp#74                 2    21†636  ¡
+Code.exe                     12848 RDP-Tcp#74                 2    51†952  ¡
+conhost.exe                   8460 RDP-Tcp#74                 2     6†760  ¡
+conhost.exe                   2764 RDP-Tcp#74                 2     6†752  ¡
+conhost.exe                  13608 RDP-Tcp#74                 2     6†752  ¡
+conhost.exe                  14876 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  13320 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  16028 RDP-Tcp#74                 2     6†708  ¡
+conhost.exe                   7852 RDP-Tcp#74                 2     6†780  ¡
+conhost.exe                  15240 RDP-Tcp#74                 2     6†728  ¡
+conhost.exe                  15080 RDP-Tcp#74                 2     6†780  ¡
+conhost.exe                  10636 RDP-Tcp#74                 2     6†796  ¡
+conhost.exe                  16880 RDP-Tcp#74                 2     6†736  ¡
+conhost.exe                  11548 RDP-Tcp#74                 2     6†776  ¡
+conhost.exe                   4520 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  17800 RDP-Tcp#74                 2     6†780  ¡
+conhost.exe                  17496 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  18060 RDP-Tcp#74                 2     6†712  ¡
+conhost.exe                  17788 RDP-Tcp#74                 2     6†708  ¡
+conhost.exe                  17424 RDP-Tcp#74                 2     6†728  ¡
+conhost.exe                  18256 RDP-Tcp#74                 2     6†716  ¡
+conhost.exe                  17692 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  18268 RDP-Tcp#74                 2     6†736  ¡
+conhost.exe                  18340 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  18300 RDP-Tcp#74                 2     6†780  ¡
+conhost.exe                  18316 RDP-Tcp#74                 2     6†772  ¡
+conhost.exe                  11176 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                   8576 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  18320 RDP-Tcp#74                 2     6†812  ¡
+conhost.exe                   5248 RDP-Tcp#74                 2     6†744  ¡
+conhost.exe                  17924 RDP-Tcp#74                 2     6†792  ¡
+conhost.exe                   9236 RDP-Tcp#74                 2     6†776  ¡
+conhost.exe                   9060 RDP-Tcp#74                 2     6†752  ¡
+conhost.exe                  18332 RDP-Tcp#74                 2     6†748  ¡
+conhost.exe                  11856 RDP-Tcp#74                 2     6†984  ¡
+conhost.exe                  14344 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  16672 RDP-Tcp#74                 2     6†752  ¡
+conhost.exe                  15268 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  18176 RDP-Tcp#74                 2     6†952  ¡
+conhost.exe                  18168 RDP-Tcp#74                 2     6†748  ¡
+conhost.exe                  15848 RDP-Tcp#74                 2     6†740  ¡
+conhost.exe                  13732 RDP-Tcp#74                 2     6†904  ¡
+conhost.exe                  17204 RDP-Tcp#74                 2     6†904  ¡
+conhost.exe                  16312 RDP-Tcp#74                 2     6†928  ¡
+conhost.exe                  14452 RDP-Tcp#74                 2     6†716  ¡
+conhost.exe                  17696 RDP-Tcp#74                 2     6†748  ¡
+conhost.exe                  14564 RDP-Tcp#74                 2     6†924  ¡
+conhost.exe                  14940 RDP-Tcp#74                 2     6†704  ¡
+conhost.exe                  17016 RDP-Tcp#74                 2     6†736  ¡
+conhost.exe                  16968 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  17628 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  17508 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  17244 RDP-Tcp#74                 2     6†736  ¡
+conhost.exe                  17864 RDP-Tcp#74                 2     6†708  ¡
+conhost.exe                  17960 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  15256 RDP-Tcp#74                 2     6†740  ¡
+conhost.exe                  17940 RDP-Tcp#74                 2     6†728  ¡
+conhost.exe                  17872 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  13680 RDP-Tcp#74                 2     6†728  ¡
+conhost.exe                  12468 RDP-Tcp#74                 2     6†716  ¡
+conhost.exe                  15312 RDP-Tcp#74                 2     6†712  ¡
+conhost.exe                   3232 RDP-Tcp#74                 2     6†736  ¡
+conhost.exe                  17688 RDP-Tcp#74                 2     6†748  ¡
+conhost.exe                  15948 RDP-Tcp#74                 2     6†716  ¡
+conhost.exe                  17820 RDP-Tcp#74                 2     6†728  ¡
+conhost.exe                  18164 RDP-Tcp#74                 2     6†740  ¡
+conhost.exe                  17472 RDP-Tcp#74                 2     6†916  ¡
+conhost.exe                  14432 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  17144 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  17828 RDP-Tcp#74                 2     6†740  ¡
+conhost.exe                  18040 RDP-Tcp#74                 2     6†736  ¡
+conhost.exe                  17276 RDP-Tcp#74                 2     6†920  ¡
+conhost.exe                  17956 RDP-Tcp#74                 2     6†944  ¡
+conhost.exe                  18612 RDP-Tcp#74                 2     6†976  ¡
+conhost.exe                  12432 RDP-Tcp#74                 2     6†724  ¡
+conhost.exe                  18936 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                   1288 RDP-Tcp#74                 2     6†760  ¡
+conhost.exe                  15048 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                  17444 RDP-Tcp#74                 2     6†716  ¡
+conhost.exe                  19104 RDP-Tcp#74                 2     6†760  ¡
+conhost.exe                   1560 RDP-Tcp#74                 2     6†752  ¡
+conhost.exe                  15632 RDP-Tcp#74                 2     6†952  ¡
+conhost.exe                  18848 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  15064 RDP-Tcp#74                 2     6†732  ¡
+conhost.exe                  15112 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  17380 RDP-Tcp#74                 2     6†728  ¡
+LogonUI.exe                  11168                            3    28†496  ¡
+chrome.exe                   20028                            3    23†912  ¡
+conhost.exe                  19508 RDP-Tcp#74                 2     6†956  ¡
+conhost.exe                  19600 RDP-Tcp#74                 2     6†784  ¡
+conhost.exe                   2800 RDP-Tcp#74                 2     6†788  ¡
+conhost.exe                  19860 RDP-Tcp#74                 2     6†784  ¡
+conhost.exe                   6008 RDP-Tcp#74                 2     6†776  ¡
+conhost.exe                  14748 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                  18576 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  18568 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                   7192 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                  20084 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  17720 RDP-Tcp#74                 2     6†760  ¡
+conhost.exe                  12340 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                  15996 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                  20036 RDP-Tcp#74                 2     6†756  ¡
+conhost.exe                  20396 RDP-Tcp#74                 2     6†760  ¡
+conhost.exe                  14260 RDP-Tcp#74                 2     6†776  ¡
+conhost.exe                  19068 RDP-Tcp#74                 2     6†768  ¡
+conhost.exe                  20228 RDP-Tcp#74                 2     6†772  ¡
+conhost.exe                  19480 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  19384 RDP-Tcp#74                 2     6†804  ¡
+conhost.exe                  15628 RDP-Tcp#74                 2     6†776  ¡
+conhost.exe                  19616 RDP-Tcp#74                 2     6†772  ¡
+conhost.exe                  19488 RDP-Tcp#74                 2     6†780  ¡
+conhost.exe                  17592 RDP-Tcp#74                 2     6†776  ¡
+conhost.exe                  19180 RDP-Tcp#74                 2     6†772  ¡
+conhost.exe                  20076 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  18364 RDP-Tcp#74                 2     6†792  ¡
+conhost.exe                  10652 RDP-Tcp#74                 2     6†764  ¡
+conhost.exe                  17716 RDP-Tcp#74                 2     6†776  ¡
+conhost.exe                  18736 RDP-Tcp#74                 2     6†780  ¡
+Koda Desktop.exe             17700 RDP-Tcp#74                 2   225†100  ¡
+conhost.exe                  17044 RDP-Tcp#74                 2     6†160  ¡
+conhost.exe                   9724 RDP-Tcp#74                 2     6†152  ¡
+conhost.exe                  17192 RDP-Tcp#74                 2     6†096  ¡
+conhost.exe                  20364 RDP-Tcp#74                 2     6†048  ¡
+conhost.exe                  18384 RDP-Tcp#74                 2     6†076  ¡
+conhost.exe                  12984 RDP-Tcp#74                 2     6†104  ¡
+conhost.exe                  18916 RDP-Tcp#74                 2     6†064  ¡
+conhost.exe                  12152 RDP-Tcp#74                 2     6†072  ¡
+conhost.exe                  14384 RDP-Tcp#74                 2     6†068  ¡
+conhost.exe                  18912 RDP-Tcp#74                 2     6†068  ¡
+conhost.exe                  16732 RDP-Tcp#74                 2     6†052  ¡
+conhost.exe                  11024 RDP-Tcp#74                 2     6†048  ¡
+conhost.exe                  17728 RDP-Tcp#74                 2     6†056  ¡
+conhost.exe                  19372 RDP-Tcp#74                 2     6†020  ¡
+conhost.exe                  15424 RDP-Tcp#74                 2     6†092  ¡
+Koda Desktop.exe             10708 RDP-Tcp#74                 2   203†812  ¡
+conhost.exe                  20120 RDP-Tcp#74                 2     6†152  ¡
+conhost.exe                  16960 RDP-Tcp#74                 2     6†136  ¡
+conhost.exe                  13908 RDP-Tcp#74                 2     6†028  ¡
+conhost.exe                  20080 RDP-Tcp#74                 2     6†192  ¡
+conhost.exe                  19440 RDP-Tcp#74                 2     6†220  ¡
+WmiPrvSE.exe                 20484 Services                   0    12†592  ¡
+conhost.exe                  20644 RDP-Tcp#74                 2     6†252  ¡
+chrome.exe                   21360                            3    29†268  ¡
+conhost.exe                  20432 RDP-Tcp#74                 2     6†228  ¡
+conhost.exe                  21472 RDP-Tcp#74                 2     6†100  ¡
+conhost.exe                  20592 RDP-Tcp#74                 2     6†352  ¡
+conhost.exe                  20664 RDP-Tcp#74                 2     6†076  ¡
+PING.EXE                     20972 RDP-Tcp#74                 2     3†380  ¡
+conhost.exe                  20860 RDP-Tcp#74                 2     6†096  ¡
+conhost.exe                  19720 RDP-Tcp#74                 2     6†044  ¡
+bash.exe                     20632 RDP-Tcp#74                 2     5†592  ¡
+bash.exe                     18608 RDP-Tcp#74                 2     8†140  ¡
+bash.exe                     19248 RDP-Tcp#74                 2     5†836  ¡
+tasklist.exe                 20468 RDP-Tcp#74                 2     7†912  ¡

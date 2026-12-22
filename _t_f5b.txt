@@ -1,0 +1,16 @@
+Updating 3a319b3..d7db23e
+Fast-forward
+ public/app.css                         |   2 +
+ public/line-card.js                    |   2 +-
+ public/line-process.js                 |  49 ++++++++++++++++
+ src/line-card.ts                       |  15 ++++-
+ src/line-receipt.ts                    | 102 +++++++++++++++++++++++++++++++++
+ src/lines-steps.ts                     |   9 ++-
+ src/process-review.ts                  |   5 ++
+ src/step-evidence.ts                   |   8 +++
+ src/supplier-billing.ts                |   7 +--
+ src/zone-tasks.ts                      |   1 +
+ tests/integration/line-receipt.test.ts |  69 ++++++++++++++++++++++
+ 11 files changed, 257 insertions(+), 12 deletions(-)
+ create mode 100644 src/line-receipt.ts
+ create mode 100644 tests/integration/line-receipt.test.ts

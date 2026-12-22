@@ -1,0 +1,8 @@
+12c0080 Automated commit: 2026-12-10 16:13:46
+bf671bc Automated commit: 2026-12-10 14:30:15
+00bde7c Automated commit: 2026-12-10 10:30:56
+a6be881 Automated commit: 2026-12-10 08:47:15
+5bc6e29 feat(db/seed-arm): эталонный снимок happy (R7.2-C1) — шаг 9 'Размещение по складам', контроль 4.3 12/1/11, проверочный SQL, гейт --process
+49cb068 Automated commit: 2026-12-09 20:18:56
+62314b0 fix(seed): build unique deterministic schema-driven process apply plan (C1-B/C/D)
+96cffd1 fix(seed): reject incomplete and invalid process apply plans (C1-A)

@@ -1,0 +1,6 @@
+From https://github.com/goshva/vitauto
+   6bd11ed..8bbb2e4  master     -> origin/master
+--- HEAD ---
+--- new master ---
+8bbb2e4 Показать подбор деталей по артикулу и названию в примерах импорта Excel и CSV
+--- tracked status ---

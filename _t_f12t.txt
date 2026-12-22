@@ -1,0 +1,10 @@
+--- log ---
+$ bun run src/server.ts
+vitauto-proto слушает http://127.0.0.1:18190
+планировщик поднят: проверка каждые 60 с
+--- health ---
+{"status":"ok","service":"vitauto-proto","version":"0.1.0","db":"up"}
+HTTP=200
+--- ready ---
+{"ready":true,"db":"up","version":"0.1.0"}
+HTTP=200

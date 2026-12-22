@@ -1,0 +1,47 @@
+$ bun run db/migrate.ts
+db:migrate · current_database=vitauto_proto current_user=postgres dir=C:\soft\bun\vitauto\db\migrations
+  индексы/ограничения public (101): app_user_login_idx, app_user_pkey, audit_at_idx, audit_entity_idx, audit_log_pkey, audit_user_idx, batch_pkey, batch_supplier_idx, brand_name_idx, brand_pkey, car_attribute_car_idx, car_attribute_kind_idx, car_attribute_pkey, car_pkey, car_status_idx, car_vin_idx, contract_counterparty_idx, contract_pkey, counterparty_inn_idx, counterparty_name_idx, counterparty_pkey, customer_order_number_idx, customer_order_pkey, demo_line_examples_pkey, department_code_idx, department_pkey, employee_department_idx, employee_pkey, employee_role_idx, idempotency_key_created_idx, idempotency_key_pkey, idempotency_key_uniq, invoice_order_idx, invoice_pkey, invoice_status_idx, invoice_supplier_order_idx, job_pkey, job_state_idx, line_customer_order_idx, line_fact_pkey, line_id_version_idx, line_mark_pkey, line_nomenclature_idx, line_parent_line_idx, line_pkey, line_selection_actor_idx, line_selection_pkey, line_status_idx, line_supplier_order_idx, maintenance_rule_model_idx, maintenance_rule_pkey, nomenclature_analog_code_idx, nomenclature_analog_idx, nomenclature_article_idx, nomenclature_code_idx, nomenclature_ext_code_idx, nomenclature_name_idx, nomenclature_pkey, notice_node_idx, notice_pkey, notice_unread_idx, organization_pkey, payment_form_pkey, receipt_number_idx, receipt_pkey, return_order_kind_idx, return_order_number_idx, return_order_pkey, return_order_status_idx, scheduled_job_pkey, scheduled_job_run_name_idx, scheduled_job_run_pkey, scheduled_job_run_started_idx, service_kind_pkey, shipment_number_idx, shipment_pkey, shipment_status_idx, step_evidence_pkey, stock_move_kind_idx, stock_move_line_idx, stock_move_nomenclature_idx, stock_move_pkey, stock_move_place_idx, stock_move_work_order_idx, storage_cell_pkey, storage_cell_zone_idx, supplier_offer_nomenclature_idx, supplier_offer_pair_idx, supplier_offer_pkey, supplier_offer_supplier_idx, supplier_order_number_idx, supplier_order_pkey, supplier_order_status_idx, unit_pkey, warehouse_pkey, warehouse_zone_code_idx, warehouse_zone_pkey, work_order_closed_idx, work_order_number_idx, work_order_pkey, work_order_status_idx
+0000_wealthy_alice.sql: APPLIED-NEW
+0001_neat_expediter.sql: APPLIED-NEW
+0002_quick_bulldozer.sql: APPLIED-NEW
+0003_chubby_blazing_skull.sql: APPLIED-NEW
+0004_views.sql: APPLIED-NEW
+0005_damp_loa.sql: APPLIED-NEW
+0006_line_view.sql: APPLIED-NEW
+0007_icy_leopardon.sql: APPLIED-NEW
+0008_nice_caretaker.sql: APPLIED-NEW
+0009_black_jean_grey.sql: APPLIED-NEW
+0010_cynical_ben_grimm.sql: APPLIED-NEW
+0011_salty_jimmy_woo.sql: APPLIED-NEW
+0012_bored_hellion.sql: APPLIED-NEW
+0013_demonic_zzzax.sql: APPLIED-NEW
+0014_next_carnage.sql: APPLIED-NEW
+0015_sharp_rocket_raccoon.sql: APPLIED-NEW
+0016_broken_joseph.sql: APPLIED-NEW
+0017_real_proudstar.sql: APPLIED-NEW
+0018_rapid_morlun.sql: APPLIED-NEW
+0019_chubby_pride.sql: APPLIED-NEW
+0020_loud_shotgun.sql: APPLIED-NEW
+0021_parallel_smasher.sql: APPLIED-NEW
+0022_modern_ben_parker.sql: APPLIED-NEW
+0023_long_lizard.sql: APPLIED-NEW
+0024_orange_veda.sql: APPLIED-NEW
+0025_misty_big_bertha.sql: APPLIED-NEW
+0026_offer_links.sql: APPLIED-NEW
+0027_known_spitfire.sql: APPLIED-NEW
+0028_audit_details.sql: APPLIED-NEW
+0029_broken_nicolaos.sql: APPLIED-NEW
+0030_process_step.sql: APPLIED-NEW
+0031_long_hellfire_club.sql: APPLIED-NEW
+0032_unusual_menace.sql: APPLIED-NEW
+0033_audit_immutable.sql: APPLIED-NEW
+0034_audit_no_truncate.sql: APPLIED-NEW
+0035_stock_links.sql: APPLIED-NEW
+0036_line_author_id.sql: APPLIED-NEW
+0037_line_selection.sql: APPLIED-NEW
+0038_step_evidence.sql: APPLIED-NEW
+0039_demo_line_examples.sql: APPLIED-NEW
+0040_nomenclature_analog_code.sql: APPLIED-NEW
+миграции применены: 41 из 41 файлов (строк журнала: 41)
+line: 46 столбцов; author_id=true
+журнал: drizzle.__drizzle_migrations строк=41

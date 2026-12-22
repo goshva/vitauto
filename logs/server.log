@@ -1,0 +1,7 @@
+$ bun run src/server.ts
+vitauto-proto слушает http://127.0.0.1:18190
+планировщик поднят: проверка каждые 60 с
+[job:backup] ok за 8265 мс — 2026-12-14T21:36:43.967Z
+[job:stock-check] ok за 120 мс — 2026-12-14T21:36:43.967Z
+[job:notices-daily] ok за 6 мс — 2026-12-14T21:36:43.967Z
+^C

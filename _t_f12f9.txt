@@ -1,0 +1,13 @@
+$ bun run db/seed-purchase-repair.ts
+19 | try {
+20 |   await db.query('begin');
+21 |   await db.query('select pg_advisory_xact_lock(hashtext($1))',[number]);
+22 |   const partResult = await db.query("select id,name,article from nomenclature where code='881030' and deleted_at is null");
+23 |   const customerResult = await db.query("select id from counterparty where inn='7728254300' and is_customer and not inactive and deleted_at is null");
+24 |   if (partResult.rowCount !== 1 || customerResult.rowCount !== 1) throw Error('Проверьте справочники: требуется деталь 881030 и заказчик с ИНН 7728254300.');
+                                                                             ^
+error: Проверьте справочники: требуется деталь 881030 и заказчик с ИНН 7728254300.
+      at C:\soft\bun\vitauto\db\seed-purchase-repair.ts:24:73
+
+Bun v1.4.4 (Windows x64)
+error: script "db:seed:purchase-repair" exited with code 1

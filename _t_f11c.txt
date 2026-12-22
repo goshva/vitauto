@@ -1,0 +1,4 @@
+[0.15ms] ".env"
+bun install v1.4.4 (38afee6c8)
+
+Checked 49 installs across 141 packages (no changes) [15.00ms]

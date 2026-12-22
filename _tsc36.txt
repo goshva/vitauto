@@ -1,0 +1,2 @@
+scripts/r201-gate.ts(83,16): error TS2532: Object is possibly 'undefined'.
+tsc=1

@@ -1,0 +1,2 @@
+From https://github.com/goshva/vitauto
+ * branch            master     -> FETCH_HEAD

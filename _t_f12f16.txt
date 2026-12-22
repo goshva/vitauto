@@ -1,0 +1,2 @@
+$ bun run db/seed-multi-orders.ts
+Добавлено многопозиционных заказов: 2

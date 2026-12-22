@@ -1,0 +1,32 @@
+=== full-grid изменения в коммите ===
+commit 7986ab4a244e61cfe7bcb8a2e9551abf5a5d5fe6
+Author: goshva <sha.egor@gmail.com>
+Date:   Mon Dec 14 22:58:52 2026 +0300
+
+    Добавить импорт Excel и подбор деталей на M2, услуги механика и доступ по ролям
+    
+    Сгруппировать строки заказов по цвету, ускорить поиск по каталогу и загрузку реестра, обновить форму входа, сиды и тесты.
+
+ db/seed-full-grid.ts | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 7986ab4a244e61cfe7bcb8a2e9551abf5a5d5fe6
+Author: goshva <sha.egor@gmail.com>
+Date:   Mon Dec 14 22:58:52 2026 +0300
+
+    Добавить импорт Excel и подбор деталей на M2, услуги механика и доступ по ролям
+    
+    Сгруппировать строки заказов по цвету, ускорить поиск по каталогу и загрузку реестра, обновить форму входа, сиды и тесты.
+
+diff --git a/db/seed-full-grid.ts b/db/seed-full-grid.ts
+index 2d9d631..260d4e4 100644
+--- a/db/seed-full-grid.ts
++++ b/db/seed-full-grid.ts
+@@ -159,6 +159,7 @@ try {
+   await seedMultiOrders(db);
+   await seedPicking(db);
+   await seedOrderMix(db);
++  await db.query(await Bun.file(new URL('./seed/line-services.sql',import.meta.url)).text());
+   await db.query('commit');
+   console.log(`Проверочные строки ПОЛН-: ${count}. Процессы: ${PROCESSES.length}.`);
+ } catch (error) {

@@ -1,0 +1,4 @@
+rc=1
+HEAD is now at 83699fe pre finish
+reset_rc=0
+83699fe pre finish

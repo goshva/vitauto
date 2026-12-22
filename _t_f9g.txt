@@ -1,0 +1,29 @@
+=== PARTS ===
+$ bun run db/seed-parts.ts
+689 |         result = new this._Promise((resolve, reject) => {
+690 |           query.callback = (err, res) => (err ? reject(err) : resolve(res))
+691 |         }).catch((err) => {
+692 |           // replace the stack trace that leads to `TCP.onStreamRead` with one that leads back to the
+693 |           // application that created the query
+694 |           Error.captureStackTrace(err)
+                      ^
+error: Query read timeout
+      at <anonymous> (C:\soft\bun\vitauto\node_modules\pg\lib\client.js:694:17)
+
+Bun v1.4.4 (Windows x64)
+error: script "db:seed:parts" exited with code 1
+
+=== FG ===
+$ bun run db/seed-full-grid.ts
+689 |         result = new this._Promise((resolve, reject) => {
+690 |           query.callback = (err, res) => (err ? reject(err) : resolve(res))
+691 |         }).catch((err) => {
+692 |           // replace the stack trace that leads to `TCP.onStreamRead` with one that leads back to the
+693 |           // application that created the query
+694 |           Error.captureStackTrace(err)
+                      ^
+error: Query read timeout
+      at <anonymous> (C:\soft\bun\vitauto\node_modules\pg\lib\client.js:694:17)
+
+Bun v1.4.4 (Windows x64)
+error: script "db:seed:full-grid" exited with code 1

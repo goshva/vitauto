@@ -1,0 +1,6 @@
+scripts/junit-parser.ts(44,16): error TS2532: Object is possibly 'undefined'.
+scripts/junit-parser.ts(52,16): error TS2532: Object is possibly 'undefined'.
+scripts/r201-gate.ts(88,16): error TS2532: Object is possibly 'undefined'.
+tests/integration/r201a-machine-gate.test.ts(15,3): error TS6133: 'preflightByTcp' is declared but its value is never read.
+tests/integration/r201a-machine-gate.test.ts(18,8): error TS6133: 'PreflightOutcome' is declared but its value is never read.
+exit=1

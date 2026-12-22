@@ -1,0 +1,8 @@
+From https://github.com/goshva/vitauto
+   2727b27..4acd2f1  task/10-19-ui02-r4 -> origin/task/10-19-ui02-r4
+   b0b5171..fb52038  master             -> origin/master
+--- status ---
+--- HEAD...origin/master ---
+0	1
+--- new master ---
+fb52038 Добавить единый раздел справочников и переименовать загрузку заявки в «Новый заказ»

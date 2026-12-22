@@ -1,0 +1,1 @@
+<?xml version="1.0"?><testsuites tests="2" failures="0" skipped="0"><testsuite tests="2"><testcase classname="c" time="0.1" assertions="2" file="f.ts" line="9" name="T11: reordered" /><testcase assertions="3" name="T12: late-name" time="0.2"></testcase></testsuite></testsuites>

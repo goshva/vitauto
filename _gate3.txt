@@ -1,0 +1,6 @@
+warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
+r201a-gate: verdict=R201_GATE_NOT_ACCEPTED g01=true g09=false liveDb=true
+r201a-gate: statuses T01=NOT_RUN T02=NOT_RUN T03=NOT_RUN T04=NOT_RUN T05=NOT_RUN T06=NOT_RUN T07=NOT_RUN T08=NOT_RUN T09=NOT_RUN T10=NOT_RUN T11=NOT_RUN T12=NOT_RUN T13=NOT_RUN T14=NOT_RUN
+gate_exit=1

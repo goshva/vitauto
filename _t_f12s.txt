@@ -1,0 +1,1 @@
+-rwxr-xr-x 2 User02 197121 115281496 Nov 13 00:04 /c/Users/User02/AppData/Roaming/npm/node_modules/bun/bin/bun.exe

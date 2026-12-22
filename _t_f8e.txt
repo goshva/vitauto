@@ -1,0 +1,55 @@
+$ bun run db/migrate.ts
+db:migrate · current_database=vitauto_proto current_user=postgres dir=C:\soft\bun\vitauto\db\migrations
+  индексы/ограничения public (111): app_user_login_idx, app_user_pkey, audit_at_idx, audit_entity_idx, audit_log_pkey, audit_user_idx, batch_pkey, batch_supplier_idx, brand_name_idx, brand_pkey, car_attribute_car_idx, car_attribute_kind_idx, car_attribute_pkey, car_pkey, car_status_idx, car_vin_idx, contract_counterparty_idx, contract_pkey, counterparty_inn_idx, counterparty_name_idx, counterparty_pkey, customer_order_number_idx, customer_order_pkey, demo_line_examples_pkey, department_code_idx, department_pkey, employee_department_idx, employee_pkey, employee_role_idx, idempotency_key_created_idx, idempotency_key_pkey, idempotency_key_uniq, invoice_order_idx, invoice_pkey, invoice_status_idx, invoice_supplier_order_idx, job_pkey, job_state_idx, labor_name, line_customer_order_idx, line_fact_pkey, line_id_version_idx, line_mark_pkey, line_nomenclature_idx, line_parent_line_idx, line_pkey, line_selection_actor_idx, line_selection_pkey, line_service_pkey, line_status_idx, line_supplier_order_idx, maintenance_rule_model_idx, maintenance_rule_pkey, mechanic_plan_open, mechanic_plan_pkey, nomenclature_analog_code_idx, nomenclature_analog_idx, nomenclature_article_idx, nomenclature_article_key_idx, nomenclature_code_idx, nomenclature_ext_code_idx, nomenclature_name_idx, nomenclature_name_key_idx, nomenclature_pkey, notice_node_idx, notice_pkey, notice_unread_idx, organization_pkey, payment_form_pkey, receipt_number_idx, receipt_pkey, return_order_kind_idx, return_order_number_idx, return_order_pkey, return_order_status_idx, scheduled_job_pkey, scheduled_job_run_name_idx, scheduled_job_run_pkey, scheduled_job_run_started_idx, service_kind_pkey, shipment_number_idx, shipment_pkey, shipment_status_idx, step_evidence_line_process_idx, step_evidence_pkey, stock_move_kind_idx, stock_move_line_idx, stock_move_nomenclature_idx, stock_move_pkey, stock_move_place_idx, stock_move_work_order_idx, storage_cell_pkey, storage_cell_zone_idx, supplier_offer_nomenclature_idx, supplier_offer_pair_idx, supplier_offer_pkey, supplier_offer_supplier_idx, supplier_order_number_idx, supplier_order_pkey, supplier_order_status_idx, unit_pkey, warehouse_pkey, warehouse_zone_code_idx, warehouse_zone_pkey, work_order_closed_idx, work_order_number_idx, work_order_pkey, work_order_status_idx, zone_task_history, zone_task_open, zone_task_pkey
+0044_mechanic_services.sql: APPLIED-NEW
+0045_line_services.sql: APPLIED-NEW
+0046_line_service_names.sql: APPLIED-NEW
+0047_catalog_search.sql: APPLIED-NEW
+0048_catalog_cyrillic.sql: APPLIED-NEW
+0000_wealthy_alice.sql: ALREADY-APPLIED
+0001_neat_expediter.sql: ALREADY-APPLIED
+0002_quick_bulldozer.sql: ALREADY-APPLIED
+0003_chubby_blazing_skull.sql: ALREADY-APPLIED
+0004_views.sql: ALREADY-APPLIED
+0005_damp_loa.sql: ALREADY-APPLIED
+0006_line_view.sql: ALREADY-APPLIED
+0007_icy_leopardon.sql: ALREADY-APPLIED
+0008_nice_caretaker.sql: ALREADY-APPLIED
+0009_black_jean_grey.sql: ALREADY-APPLIED
+0010_cynical_ben_grimm.sql: ALREADY-APPLIED
+0011_salty_jimmy_woo.sql: ALREADY-APPLIED
+0012_bored_hellion.sql: ALREADY-APPLIED
+0013_demonic_zzzax.sql: ALREADY-APPLIED
+0014_next_carnage.sql: ALREADY-APPLIED
+0015_sharp_rocket_raccoon.sql: ALREADY-APPLIED
+0016_broken_joseph.sql: ALREADY-APPLIED
+0017_real_proudstar.sql: ALREADY-APPLIED
+0018_rapid_morlun.sql: ALREADY-APPLIED
+0019_chubby_pride.sql: ALREADY-APPLIED
+0020_loud_shotgun.sql: ALREADY-APPLIED
+0021_parallel_smasher.sql: ALREADY-APPLIED
+0022_modern_ben_parker.sql: ALREADY-APPLIED
+0023_long_lizard.sql: ALREADY-APPLIED
+0024_orange_veda.sql: ALREADY-APPLIED
+0025_misty_big_bertha.sql: ALREADY-APPLIED
+0026_offer_links.sql: ALREADY-APPLIED
+0027_known_spitfire.sql: ALREADY-APPLIED
+0028_audit_details.sql: ALREADY-APPLIED
+0029_broken_nicolaos.sql: ALREADY-APPLIED
+0030_process_step.sql: ALREADY-APPLIED
+0031_long_hellfire_club.sql: ALREADY-APPLIED
+0032_unusual_menace.sql: ALREADY-APPLIED
+0033_audit_immutable.sql: ALREADY-APPLIED
+0034_audit_no_truncate.sql: ALREADY-APPLIED
+0035_stock_links.sql: ALREADY-APPLIED
+0036_line_author_id.sql: ALREADY-APPLIED
+0037_line_selection.sql: ALREADY-APPLIED
+0038_step_evidence.sql: ALREADY-APPLIED
+0039_demo_line_examples.sql: ALREADY-APPLIED
+0040_nomenclature_analog_code.sql: ALREADY-APPLIED
+0041_supplier_invoice_files.sql: ALREADY-APPLIED
+0042_line_mix.sql: ALREADY-APPLIED
+0043_zone_tasks.sql: ALREADY-APPLIED
+миграции применены: 49 из 49 файлов (строк журнала: 49)
+line: 46 столбцов; author_id=true
+журнал: drizzle.__drizzle_migrations строк=49

@@ -1,0 +1,12 @@
+--- health ---
+{"status":"ok","service":"vitauto-proto","version":"0.1.0","db":"up"}
+HTTP=200
+login HTTP=302
+/ -> 200 0.089661
+/lines -> 200 0.831828
+/lines?view=purchases -> 200 0.233277
+/supply -> 200 3.908593
+/processes -> 200 0.016655
+/documents/returns -> 200 0.002958
+/invoices -> 200 0.010558
+/stock -> 200 0.282740

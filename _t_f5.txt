@@ -1,0 +1,7 @@
+From https://github.com/goshva/vitauto
+   3a319b3..d7db23e  master     -> origin/master
+--- tracked status ---
+--- HEAD...origin/master ---
+0	1
+--- new master commits ---
+d7db23e Добавить приёмку по УПД на K1, автоматическое задание K2 и переходы по маршруту happy

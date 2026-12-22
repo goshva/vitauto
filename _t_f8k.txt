@@ -1,0 +1,25 @@
+import { demoCells, demoZone, demoWarehouse, storageZone } from './seed-zones.ts';
+import { seedOrderMix } from './seed-order-mix.ts';
+import { seedPicking } from './seed-picking.ts';
+import { createHash } from 'node:crypto';
+import { pool } from '../src/db.ts';
+import canon from '../spec/canon/processes.json' with { type: 'json' };
+import { PROCESSES } from '../src/domain/process-map.ts';
+import { stepAt } from '../src/domain/step-move.ts';
+import { customerForOrder, seedMoscowCustomers } from './seed-moscow-customers.ts';
+import { partForOrder, seedParts } from './seed-parts.ts';
+import { seedInvoices } from './seed-invoices.ts';
+import { seedReturns } from './seed-returns.ts';
+import { seedMultiOrders } from './seed-multi-orders.ts';
+
+// Новое пространство идентификаторов. Повторный запуск сохраняет ручные изменения.
+const id = (key: string) => createHash('md5').update('vitauto-full-grid-v1/' + key).digest('hex')
+  .replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
+const db = await pool.connect();
+// Имена таблиц и полей задаются только литералами ниже; значения параметризованы.
+async function insert(table: string, key: string, data: Record<string, unknown>) {
+1:import { Pool } from 'pg';
+18:export const pool = new Pool({
+24:  // `statement_timeout` ограничивает запрос на стороне Postgres, `query_timeout` —
+26:  statement_timeout: 30_000,
+27:  query_timeout: 30_000,

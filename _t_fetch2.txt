@@ -1,0 +1,12 @@
+fetch_rc=1
+83699fe pre finish
+ff04e7b Объединить изменения master и сохранить проверку услуг при резервировании
+f6cd0ee Связать закупки, оплату и складские задания с маршрутами заказов и дашбордами ролей
+0345eac Добавить переход к заказу на P1 и закупку на M13, исключить резерв услуг на M3
+27f8544 Добавить подзаказы, клонирование строк, групповые действия и проверку готовности заказа
+master
+fatal: ambiguous argument 'MERGE_HEAD': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+MERGE_HEAD
+mergehead_rc=128

@@ -1,0 +1,22 @@
+bun test v1.4.4 (38afee6c8)
+
+tests\unit\junit-parser.test.ts:
+(pass) P01: оригинальный JUnit XML разбирается как 14 PASS [0.98ms]
+(pass) P02: самозакрывающийся testcase → PASS [5.44ms]
+(pass) P03: testcase с failure → FAIL [6.01ms]
+(pass) P04: testcase с error → FAIL [4.27ms]
+(pass) P05: testcase со skipped → SKIP [5.35ms]
+(pass) P06: смешанные самозакрывающиеся и обычные элементы → корректный результат каждого [5.34ms]
+(pass) P07: дубликат обязательного идентификатора → ошибка [1.38ms]
+(pass) P08: повреждённый XML → ошибка [0.97ms]
+(pass) P09: несоответствие счётчиков XML фактическим результатам → ошибка [4.72ms]
+(pass) P10: отсутствующий обязательный идентификатор → NOT_RUN, не PASS [5.16ms]
+(pass) P11: изменённый порядок атрибутов → корректный результат [5.36ms]
+(pass) P12: несколько testsuite → корректная агрегация [5.46ms]
+(pass) P13: XML-экранирование → корректный разбор [1.10ms]
+
+ 13 pass
+ 0 fail
+ 51 expect() calls
+Ran 13 tests across 1 file. [87.00ms]
+rc=0

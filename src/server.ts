@@ -126,7 +126,7 @@ app.get('/fleet', async (c, next) => {
 
 app.get('/unidentified', async (c, next) => {
   if (!wantsHtml(c)) return next();
-  return c.html(await unidentifiedPage());
+  return c.html(await unidentifiedPage(roleOf(c) === 'admin', userIdOf(c) ?? '00000000-0000-0000-0000-000000000001'));
 });
 
 app.get('/invoices', async (c, next) => {

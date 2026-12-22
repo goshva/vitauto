@@ -1,0 +1,4 @@
+24:  // `statement_timeout` ограничивает запрос на стороне Postgres, `query_timeout` —
+26:  statement_timeout: 30_000,
+27:  query_timeout: 30_000,
+--- parts count в БД ---

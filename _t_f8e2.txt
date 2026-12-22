@@ -1,0 +1,7 @@
+0044_mechanic_services.sql: APPLIED-NEW
+0045_line_services.sql: APPLIED-NEW
+0046_line_service_names.sql: APPLIED-NEW
+0047_catalog_search.sql: APPLIED-NEW
+0048_catalog_cyrillic.sql: APPLIED-NEW
+миграции применены: 49 из 49 файлов (строк журнала: 49)
+журнал: drizzle.__drizzle_migrations строк=49

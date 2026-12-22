@@ -1,0 +1,12 @@
+===== db/seed-parts.ts =====
+39:if (import.meta.main) {
+===== db/seed-moscow-customers.ts =====
+35:if (import.meta.main) {
+===== db/seed-invoices.ts =====
+36:if (import.meta.main) {
+===== db/seed-returns.ts =====
+68:if (import.meta.main) {
+===== db/seed-multi-orders.ts =====
+46:if (import.meta.main) {
+===== db/seed-full-grid.ts =====
+===== db/seed-purchase-repair.ts =====

@@ -1,0 +1,58 @@
+{
+  "objects": {
+    "line_table": "line",
+    "line_mark_table": "line_mark",
+    "line_selection_table": "line_selection",
+    "customer_order_table": "customer_order",
+    "line_view": "line_view"
+  },
+  "line_selection_columns": [
+    {
+      "column_name": "line_id",
+      "data_type": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "column_name": "actor_id",
+      "data_type": "uuid",
+      "is_nullable": "NO",
+      "column_default": "'00000000-0000-0000-0000-000000000001'::uuid"
+    },
+    {
+      "column_name": "marked_at",
+      "data_type": "timestamp with time zone",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    }
+  ],
+  "line_selection_pk": [
+    {
+      "column_name": "line_id",
+      "ordinal_position": 1
+    },
+    {
+      "column_name": "actor_id",
+      "ordinal_position": 2
+    }
+  ],
+  "line_selection_fk": [
+    {
+      "constraint_name": "line_selection_line_id_fkey",
+      "local_col": "line_id",
+      "ref_table": "line",
+      "ref_col": "id",
+      "delete_rule": "CASCADE"
+    }
+  ],
+  "line_selection_indexes": [
+    {
+      "indexname": "line_selection_pkey",
+      "indexdef": "CREATE UNIQUE INDEX line_selection_pkey ON public.line_selection USING btree (line_id, actor_id)"
+    },
+    {
+      "indexname": "line_selection_actor_idx",
+      "indexdef": "CREATE INDEX line_selection_actor_idx ON public.line_selection USING btree (actor_id)"
+    }
+  ]
+}

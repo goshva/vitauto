@@ -1,0 +1,45 @@
+Updating fb52038..30b1b59
+Fast-forward
+ db/migrations/0049_directory_activity.sql | 23 ++++++++
+ db/migrations/meta/_journal.json          |  7 +++
+ db/schema/brand.ts                        |  3 +-
+ db/schema/fleet.ts                        |  3 ++
+ db/schema/ref-auto.ts                     |  2 +
+ db/schema/ref-stock.ts                    |  3 ++
+ db/schema/ref.ts                          |  3 ++
+ docs/access-matrix.md                     | 10 ++--
+ public/directories.css                    |  5 ++
+ src/catalog-search.ts                     |  6 +--
+ src/directories.ts                        | 90 +++++++++++++++++++++++++------
+ src/directory-spec.ts                     | 16 +++---
+ src/domain/sections.ts                    |  2 +-
+ src/fleet-query.ts                        |  4 +-
+ src/import-paste.ts                       |  2 +-
+ src/imports.ts                            |  2 +-
+ src/line-catalog.ts                       |  2 +-
+ src/line-receipt.ts                       |  2 +-
+ src/lines-ui-actions.ts                   |  4 +-
+ src/lines-ui-warehouse.ts                 |  6 +--
+ src/matching-lines.ts                     |  4 +-
+ src/matching-routes.ts                    |  3 +-
+ src/mechanic-services.ts                  | 10 ++--
+ src/operations.ts                         |  2 +-
+ src/purchase-ui.ts                        |  4 +-
+ src/purchase.ts                           |  4 +-
+ src/ref-cells.ts                          |  4 +-
+ src/refs.ts                               |  3 +-
+ src/staff.ts                              |  2 +-
+ src/supplier-orders.ts                    |  2 +-
+ src/unidentified.ts                       |  6 +--
+ src/views/directories.ts                  | 58 ++++++++++++++------
+ src/views/mechanic-services.ts            |  5 +-
+ src/views/nav.ts                          |  1 -
+ src/work-orders-flow.ts                   |  2 +-
+ src/work-orders-parts.ts                  |  2 +-
+ src/work-orders.ts                        |  2 +-
+ src/zone-tasks.ts                         |  2 +-
+ src/zones.ts                              | 10 ++--
+ tests/integration/directories.test.ts     | 74 ++++++++++++++++---------
+ tests/integration/nav-access.test.ts      |  8 +--
+ 41 files changed, 284 insertions(+), 119 deletions(-)
+ create mode 100644 db/migrations/0049_directory_activity.sql

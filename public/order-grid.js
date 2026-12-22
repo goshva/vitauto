@@ -341,7 +341,16 @@ document.addEventListener('click', event => {
         body:JSON.stringify({field,value,confirmed:true}),
       });
       if (!response.ok) throw Error((await response.json()).message || 'Не удалось сохранить.');
-      document.querySelector('#lines-filter').requestSubmit();
+      const unidPanel = document.querySelector('#unidentified-panel');
+      if (unidPanel) {
+        const refresh = await fetch('/ui/unidentified/panel', {method:'GET', cache:'no-store'});
+        if (refresh.ok) {
+          unidPanel.outerHTML = await refresh.text();
+          if (window.htmx) window.htmx.process(document.body);
+        } else document.querySelector('#lines-filter')?.requestSubmit();
+      } else {
+        document.querySelector('#lines-filter')?.requestSubmit();
+      }
       close();
     } catch (error) { message.textContent = error.message; }
     finally { save.disabled = cancel.disabled = input.disabled = false; }

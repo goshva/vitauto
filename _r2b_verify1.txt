@@ -1,0 +1,8 @@
+$ bun run scripts/db-verify.ts
+db:verify · current_database=vitauto_admin_ux_r2 current_user=postgres
+db:verify: инвентарь: файл есть, записи журнала нет: 0037_line_selection.sql — штатный мигратор этот файл НИКОГДА не применит
+db:verify: инвентарь: записей журнала (37) != файлов (38) — пропуск или лишняя запись
+db:verify: журнал БД недоступен: relation "drizzle.__drizzle_migrations" does not exist
+db:verify: 3 нарушений
+error: script "db:verify" exited with code 1
+VERIFY_EXIT=1

@@ -1,0 +1,27 @@
+Updating 30b1b59..6bd11ed
+Fast-forward
+ public/inline-catalog.css              |  2 +
+ public/line-card.js                    | 34 +++++++++++++--
+ src/document-print.ts                  | 11 +++--
+ src/documents-ui.ts                    | 16 ++++---
+ src/domain/part-identity.ts            | 16 +++++++
+ src/import-template.ts                 |  8 ++--
+ src/line-card.ts                       | 17 ++++++--
+ src/lines-filters.ts                   |  4 +-
+ src/lines-ui.ts                        |  2 +-
+ src/orders.ts                          |  2 +-
+ src/print-repair.ts                    |  5 ++-
+ src/print.ts                           |  4 +-
+ src/returns-find.ts                    |  2 +-
+ src/returns.ts                         |  2 +-
+ src/shipments.ts                       |  2 +-
+ src/views/html.ts                      |  2 +-
+ src/views/inline-catalog.ts            |  5 ++-
+ src/views/print.ts                     |  7 ++-
+ start-local.bat                        |  7 +++
+ start-local.ps1                        | 79 ++++++++++++++++++++++++++++++++++
+ tests/integration/excel-import.test.ts | 22 ++++++++++
+ 21 files changed, 214 insertions(+), 35 deletions(-)
+ create mode 100644 src/domain/part-identity.ts
+ create mode 100644 start-local.bat
+ create mode 100644 start-local.ps1

@@ -1,8 +1,9 @@
 import { matchCandidates, searchParts } from './catalog-search.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
+import { roleOf } from './auth.ts';
 import { layout } from './views/html.ts';
-import { unidentifiedSummary, unidentifiedTable, type Option, type UnidentifiedRow } from './views/unidentified.ts';
+import { lineWarningDialog, unidentifiedSummary, unidentifiedTable, type Option, type UnidentifiedRow } from './views/unidentified.ts';
 import { esc } from './views/html.ts';
 import { sessionHeaders } from './internal-call.ts';
 
@@ -11,18 +12,23 @@ import { sessionHeaders } from './internal-call.ts';
 // `GET /unidentified` живёт здесь как ФУНКЦИЯ, а HTML отдаёт middleware в
 // `server.ts`: адрес занят API-маршрутом, и второй адрес для того же ресурса
 // разошёлся бы с первым (та же причина, что у `/fleet` и `/invoices`).
+//
+// Правка состава заявки (количество и поля «факт») — тот же контракт, что у
+// реестра строк (`PATCH /lines/{id}` + `order-grid.js`): логика правки в одном
+// месте, экран лишь даёт кнопки и обновляет список. Редактирование осмысленно
+// ДО связи с номенклатурой — а это ровно строки этого экрана.
 
 export const unidentifiedUi = new Hono();
 
 /** Позиции, ждущие опознания: строки без номенклатуры. */
 export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
   const r = await pool.query<{
-    id: string; status: string; quantity: string | null;
+    id: string; version: string; status: string; quantity: string | null;
     fact_name: string | null; fact_article: string | null;
     plate: string | null; cell: string | null; comment: string | null;
   }>(
-    `select l.id, l.status, l.quantity::text,
-            f.fact_name, f.fact_article, f.vehicle_plate as plate,
+    `select l.id, l.version::text, l.status, l.quantity::text,
+            f.fact_name, f.fact_article, f.fact_qty, f.vehicle_plate as plate,
             (select code from storage_cell c where c.id = l.cell_id) as cell,
             l.comment
        from line l
@@ -33,8 +39,8 @@ export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
   );
 
   return r.rows.map((x) => ({
-    id: x.id, status: x.status, quantity: x.quantity,
-    factName: x.fact_name, factArticle: x.fact_article,
+    id: x.id, version: Number(x.version), status: x.status, quantity: x.quantity,
+    factName: x.fact_name, factArticle: x.fact_article, factQty: x.fact_qty,
     plate: x.plate, cell: x.cell, comment: x.comment,
   }));
 }
@@ -59,7 +65,7 @@ async function loadZones(): Promise<Option[]> {
   return r.rows;
 }
 
-export async function unidentifiedPanel(message?: string, messageId = 'unidentified-message'): Promise<string> {
+export async function unidentifiedPanel(message?: string, messageId = 'unidentified-message', admin = false): Promise<string> {
   const [rows, zones] = await Promise.all([loadUnidentified(), loadZones()]);
   const matches = rows.length ? `<div id="matches-panel" data-testid="matches-panel"
       hx-get="/ui/unidentified/matches" hx-trigger="load, retry" hx-swap="outerHTML" hx-sync="this:drop">
@@ -70,23 +76,34 @@ export async function unidentifiedPanel(message?: string, messageId = 'unidentif
   return `<div id="unidentified-panel" data-testid="unidentified-panel">
     ${message ? `<p class="hint-partial" data-testid="${esc(messageId)}">${esc(message)}</p>` : ''}
     ${unidentifiedSummary(rows)}
-    ${unidentifiedTable(rows, zones)}
+    ${unidentifiedTable(rows, zones, admin)}
     ${matches}
   </div>`;
 }
 
-/** Страница целиком. */
-export async function unidentifiedPage(): Promise<string> {
+/** Страница целиком. Роль и действующее лицо приходят из маршрута (как у реестра строк). */
+export async function unidentifiedPage(admin: boolean, actorId: string): Promise<string> {
   return layout({
     title: 'Неопознанные позиции',
     testId: 'page-unidentified',
     active: 'unidentified',
     body: `<p class="hint">Сюда попадают строки БЕЗ номенклатуры: пришло не то,
       что заказывали, или артикул не читается. Пока позиция не опознана, её нельзя
-      ни зарезервировать, ни отгрузить.</p>
-      ${await unidentifiedPanel()}`,
+      ни зарезервировать, ни отгрузить. До связи с номенклатурой состав заявки
+      (количество и поля «факт») правит администратор.</p>
+      ${await unidentifiedPanel(undefined, 'unidentified-message', admin)}
+      ${admin ? lineWarningDialog(actorId) + '<button type="button" id="restore-line-warnings" hidden>Вернуть предупреждения</button>' : ''}`,
   });
 }
+
+// --- GET /ui/unidentified/panel — фрагмент (обновление списка после правки) -----------
+// Тот же адрес, что у POST bind: панель перерисовывается целиком (outerHTML), а
+// правка состава заявки идёт через `PATCH /lines/{id}` (контракт реестра строк).
+
+unidentifiedUi.get('/ui/unidentified/panel', async (c) => {
+  const admin = roleOf(c) === 'admin';
+  return c.html(await unidentifiedPanel(undefined, 'unidentified-message', admin));
+});
 
 // --- POST /ui/unidentified/bind — опознать позицию (K8) ------------------------------
 
@@ -95,6 +112,7 @@ unidentifiedUi.post('/ui/unidentified/bind', async (c) => {
   const lineId = String(form.lineId ?? '');
   const nomenclatureId = String(form.nomenclatureId ?? '');
   const zoneId = String(form.zoneId ?? '');
+  const admin = roleOf(c) === 'admin';
 
   // Делегируем ТОМУ ЖЕ адресу API, что и внешний клиент: логика сопоставления
   // остаётся в одном месте. Экран лишь передаёт запрос и перерисовывает список.
@@ -107,9 +125,9 @@ unidentifiedUi.post('/ui/unidentified/bind', async (c) => {
 
   if (!res.ok) {
     const problem = (await res.json()) as { message?: string };
-    return c.html(await unidentifiedPanel(problem.message ?? 'Опознать не удалось'), res.status as 400);
+    return c.html(await unidentifiedPanel(problem.message ?? 'Опознать не удалось', 'unidentified-message', admin), res.status as 400);
   }
 
   const body = (await res.json()) as { nomenclature: string };
-  return c.html(await unidentifiedPanel(`Позиция опознана: ${body.nomenclature}.`));
+  return c.html(await unidentifiedPanel(`Позиция опознана: ${body.nomenclature}.`, 'unidentified-message', admin));
 });

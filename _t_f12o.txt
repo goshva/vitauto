@@ -1,0 +1,7 @@
+Bun not found.
+C:\soft\bun\vitauto\start-local.ps1:12 знак:14
++ if (!$bun) { throw 'Bun not found.' }
++              ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Bun not found.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Bun not found.
+ 

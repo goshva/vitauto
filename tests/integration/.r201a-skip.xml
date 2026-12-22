@@ -1,0 +1,1 @@
+<?xml version="1.0"?><testsuites tests="3" failures="0" skipped="1"><testsuite tests="3"><testcase name="T02: a" /><testcase name="T05: b"><skipped/></testcase><testcase name="T09: c" /></testsuite></testsuites>

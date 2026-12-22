@@ -1,0 +1,7 @@
+From https://github.com/goshva/vitauto
+   fa2a5bb..3a319b3  master     -> origin/master
+--- status tracked ---
+--- ahead/behind HEAD...origin/master ---
+0	1
+--- new master commits ---
+3a319b3 Добавить складские перемещения, работу со счетами и многопозиционные демозаказы
