@@ -9,7 +9,7 @@ import { requestFields, sourceFields } from './domain/manual-line-fields.ts';
 
 type Value = string | number | boolean | null;
 const numeric = new Set(['quantity','sale_price','cost_price','norm_hours','rrc','coefficient']);
-const references = new Set(['nomenclature_id','batch_id','cell_id','zone_id','warehouse_id']);
+const references = new Set(['nomenclature_id','batch_id','cell_id','zone_id','warehouse_id','car_id']);
 
 function normalize(field: string, value: Value) {
   if (value === null) return null;
@@ -35,10 +35,13 @@ export async function changeLineField(c: Context, id: string, field: string, inp
   if (['markup_percent','coefficient','sale_price','rrc','cost_price'].includes(field) && !canPrice(roleOf(c)))
     throw new Problem(403,'forbidden','Нет права редактировать цены.');
   if (percent) {
-    const multiplier = multiplierFromPercent(String(input));
-    if (multiplier == null) throw new Problem(400,'bad_request','Введите наценку от −100% с точностью до 0,1%.',field);
-    field='coefficient';
-    input=multiplier;
+    const trimmed = String(input).trim();
+    if (trimmed === '') { field='coefficient'; input='1.000'; }
+    else {
+      const multiplier = multiplierFromPercent(trimmed);
+      if (multiplier == null) throw new Problem(400,'bad_request','Введите наценку от −100% с точностью до 0,1%.',field);
+      field='coefficient'; input=multiplier;
+    }
   }
   const fact = requestFields.has(field);
   const adminOnly = fact || field === 'internal_order_number' || field === 'order_date';
