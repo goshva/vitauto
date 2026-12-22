@@ -1,0 +1,4 @@
+error TS2688: Cannot find type definition file for '@types/bun'.
+  The file is in the program because:
+    Entry point of type library '@types/bun' specified in compilerOptions
+exit=

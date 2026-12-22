@@ -1,0 +1,52 @@
+rc=1
+ Том в устройстве C имеет метку BOOTCAMP
+ Серийный номер тома: 0246-9FF7
+
+ Содержимое папки C:\soft\bun\vitauto\node_modules
+
+14.12.2026  23:03    <DIR>          .
+14.12.2026  23:03    <DIR>          ..
+14.12.2026  23:03    <DIR>          .bin
+10.12.2026  17:23    <DIR>          @asteasolutions
+10.12.2026  17:23    <DIR>          @drizzle-team
+14.12.2026  23:03    <DIR>          @e965
+10.12.2026  17:23    <DIR>          @esbuild
+10.12.2026  17:23    <DIR>          @esbuild-kit
+10.12.2026  17:23    <DIR>          @hono
+10.12.2026  17:23    <DIR>          @playwright
+10.12.2026  17:23    <DIR>          @types
+10.12.2026  17:23    <DIR>          @typescript
+10.12.2026  17:23    <DIR>          buffer-from
+10.12.2026  17:23    <DIR>          bun-types
+10.12.2026  17:23    <DIR>          drizzle-kit
+10.12.2026  17:23    <DIR>          drizzle-orm
+10.12.2026  17:23    <DIR>          esbuild
+10.12.2026  17:23    <DIR>          get-tsconfig
+10.12.2026  17:23    <DIR>          hono
+10.12.2026  17:23    <DIR>          openapi3-ts
+10.12.2026  17:23    <DIR>          pg
+10.12.2026  17:23    <DIR>          pg-cloudflare
+10.12.2026  17:23    <DIR>          pg-connection-string
+10.12.2026  17:23    <DIR>          pg-int8
+10.12.2026  17:23    <DIR>          pg-pool
+10.12.2026  17:23    <DIR>          pg-protocol
+10.12.2026  17:23    <DIR>          pg-types
+10.12.2026  17:23    <DIR>          pgpass
+10.12.2026  17:23    <DIR>          playwright
+10.12.2026  17:23    <DIR>          playwright-core
+10.12.2026  17:23    <DIR>          postgres-array
+10.12.2026  17:23    <DIR>          postgres-bytea
+10.12.2026  17:23    <DIR>          postgres-date
+10.12.2026  17:23    <DIR>          postgres-interval
+10.12.2026  17:23    <DIR>          resolve-pkg-maps
+10.12.2026  17:23    <DIR>          source-map
+10.12.2026  17:23    <DIR>          source-map-support
+10.12.2026  17:23    <DIR>          split2
+10.12.2026  17:23    <DIR>          tsx
+10.12.2026  17:23    <DIR>          typescript
+10.12.2026  17:23    <DIR>          undici-types
+10.12.2026  17:23    <DIR>          xtend
+10.12.2026  17:23    <DIR>          yaml
+10.12.2026  17:23    <DIR>          zod
+               0 файлов              0 байт
+              44 папок  54 330 134 528 байт свободно

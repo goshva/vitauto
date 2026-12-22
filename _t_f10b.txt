@@ -1,0 +1,25 @@
+Updating b0b5171..fb52038
+Fast-forward
+ docs/access-matrix.md                 |   8 +--
+ e2e/nav-collapse.spec.ts              |   6 +-
+ public/directories.css                |  30 ++++++++++
+ src/directories.ts                    | 108 ++++++++++++++++++++++++++++++++++
+ src/directory-spec.ts                 |  77 ++++++++++++++++++++++++
+ src/domain/sections.ts                |   1 +
+ src/fleet-ui.ts                       |  10 ++--
+ src/import-paste.ts                   |   2 +-
+ src/refs.ts                           |   5 +-
+ src/routes.ts                         |   2 +
+ src/views/directories.ts              |  76 ++++++++++++++++++++++++
+ src/views/html.ts                     |   1 +
+ src/views/icons.ts                    |   1 +
+ src/views/nav.ts                      |   4 +-
+ tests/integration/directories.test.ts |  51 ++++++++++++++++
+ tests/integration/nav-access.test.ts  |   4 +-
+ tests/integration/screens.test.ts     |   2 +-
+ 17 files changed, 367 insertions(+), 21 deletions(-)
+ create mode 100644 public/directories.css
+ create mode 100644 src/directories.ts
+ create mode 100644 src/directory-spec.ts
+ create mode 100644 src/views/directories.ts
+ create mode 100644 tests/integration/directories.test.ts

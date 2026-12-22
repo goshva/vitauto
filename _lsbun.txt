@@ -1,0 +1,9 @@
+total 8064
+drwxr-xr-x 1 User02 197121       0 Dec 10 16:18 .
+drwxr-xr-x 1 User02 197121       0 Nov 20 14:41 ..
+drwxr-xr-x 1 User02 197121       0 Nov 21 18:30 dds
+-rw-r--r-- 1 User02 197121    6961 Nov 22 18:50 dds-repo-audit.zip
+-rw-r--r-- 1 User02 197121 2135959 Nov 22 21:05 har.har
+-rw-r--r-- 1 User02 197121   82925 Nov 22 21:26 har.zip
+-rw-r--r-- 1 User02 197121 5985868 Nov 20 14:47 list.txt
+drwxr-xr-x 1 User02 197121       0 Dec 10 19:14 vitauto

@@ -1,0 +1,5 @@
+ current_database |                                 version                                 
+------------------+-------------------------------------------------------------------------
+ vitauto_proto    | PostgreSQL 18.4 on x86_64-windows, compiled by msvc-19.41.34120, 64-bit
+(1 row)
+

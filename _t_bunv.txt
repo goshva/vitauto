@@ -1,0 +1,4 @@
+
+rc=1
+-rw-r--r-- 1 User02 197121 663 Dec 21 11:24 _dbg_probe.ts
+/c/Users/User02/AppData/Roaming/npm/bun

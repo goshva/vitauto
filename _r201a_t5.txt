@@ -1,0 +1,58 @@
+bun test v1.4.4 (38afee6c8)
+
+tests\integration\r201a-machine-gate.test.ts:
+(pass) A01: оригинальный XML разбирается как 14 PASS (счётчик заголовка = факт) [0.56ms]
+(pass) A02: извлечение идентификаторов — T01–T14, без пропусков [0.33ms]
+(pass) A03: полный статус — PASS, не «P» и не однобуквенное сокращение [0.19ms]
+(pass) A04: XML с failure → FAIL (не PASS, не NOT_RUN) [0.19ms]
+61 |   expect(junitCounts(FAIL_XML).fail).toBe(1);
+62 | });
+63 | 
+64 | test('A05: XML со skipped → SKIP (не PASS)', () => {
+65 |   const jc = junitCounts(SKIP_XML);
+66 |   expect(jc.byName.get('T05')).toBe('SKIP');
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: "SKIP"
+Received: undefined
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:66:32)
+(fail) A05: XML со skipped → SKIP (не PASS) [0.52ms]
+(pass) A06: отсутствующий testcase → NOT_RUN (не PASS) [0.11ms]
+(pass) A07: отсутствующий XML → ошибка доказательства (пустые счётчики, не PASS) [0.10ms]
+(pass) A08: повреждённый XML → ошибка доказательства (не PASS) [0.08ms]
+(pass) A09: exit code null → неуспешный запуск (не успех) [0.12ms]
+(pass) A10: exit code 1 → FAIL запуска (не 0) [0.06ms]
+(pass) A11: отсутствующий обязательный Gate → NOT_ACCEPTED [0.10ms]
+error: Cannot find package 'pg' from 'C:\soft\bun\vitauto\scripts\junit-parser.ts'
+(fail) A12: недоступная БД на порту 5433 → BLOCKED_ENV (не PASS) [0.34ms]
+error: Cannot find package 'pg' from 'C:\soft\bun\vitauto\scripts\junit-parser.ts'
+(fail) A13: доступная БД на другом порту → доступна (по preflight, не по строке URL) [0.13ms]
+112 | });
+113 | 
+114 | test('A14: очистка чужой БД запрещена — в Gate нет DROP по фиксированным именам', () => {
+115 |   const gate = readFileSync(join(ROOT, 'scripts', 'r201a-gate.ts'), 'utf8');
+116 |   const parser = readFileSync(join(ROOT, 'scripts', 'junit-parser.ts'), 'utf8');
+117 |   expect(gate.toLowerCase().includes('drop database')).toBe(false);
+                                                             ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:117:56)
+(fail) A14: очистка чужой БД запрещена — в Gate нет DROP по фиксированным именам [0.36ms]
+(pass) GREEN-1: подменить один PASS на FAIL → итог не ACCEPTED [0.10ms]
+(pass) GREEN-2: удалить один обязательный testcase → итог не ACCEPTED [0.11ms]
+(pass) GREEN-3: повреждённый XML → итог не ACCEPTED [0.10ms]
+(pass) GREEN-4: дубликат идентификатора → итог не ACCEPTED (последний факт FAIL доминирует) [0.10ms]
+(pass) GREEN-5: аварийное завершение процесса → итог не ACCEPTED [0.06ms]
+(pass) GREEN-6: старый XML от другого запуска → итог не ACCEPTED [0.06ms]
+(pass) GREEN-7: валидный XML со всеми обязательными PASS → парсер возвращает корректный результат [1.27ms]
+
+ 17 pass
+ 4 fail
+ 47 expect() calls
+Ran 21 tests across 1 file. [28.00ms]
+exit=

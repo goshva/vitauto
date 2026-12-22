@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="14" assertions="31" failures="0" skipped="0" time="1.0296282">
+  <testsuite name="tests/integration/r201a-matrix.test.ts" tests="14" failures="0" skipped="0">
+    <testcase name="T01: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T02: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T03: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T04: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T05: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T06: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T07: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T08: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T09: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T10: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T11: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T12: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T13: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+    <testcase name="T14: ok" file="tests/integration/r201a-matrix.test.ts" line="1" assertions="2" />
+  </testsuite>
+</testsuites>

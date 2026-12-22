@@ -1,0 +1,76 @@
+bun test v1.4.4 (38afee6c8)
+
+tests\integration\r201a-machine-gate.test.ts:
+(pass) A01: оригинальный XML разбирается как 14 PASS [0.71ms]
+36 |   expect(jc.skip).toBe(0);
+37 | });
+38 | 
+39 | test('A02: извлечение идентификаторов T01–T14', () => {
+40 |   const ids = Array.from(parseJunitCounts(ORIGINAL_XML).byName.keys()).sort();
+41 |   expect(ids).toEqual(MANDATORY);
+                   ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "T01",
+-   "T02",
+-   "T03",
+-   "T04",
+-   "T05",
+-   "T06",
+-   "T07",
+-   "T08",
+-   "T09",
+-   "T10",
+-   "T11",
+-   "T12",
+-   "T13",
+-   "T14",
+- ]
++ []
+
+- Expected  - 16
++ Received  + 1
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:41:15)
+(fail) A02: извлечение идентификаторов T01–T14 [14.73ms]
+43 | 
+44 | test('A03: извлечение полного статуса — PASS, не P', () => {
+45 |   const byName = parseJunitCounts(ORIGINAL_XML).byName;
+46 |   for (const id of MANDATORY) {
+47 |     const s = byName.get(id);
+48 |     expect(s).toBe('PASS'); // полное значение, не однобуквенное сокращение
+                   ^
+error: expect(received).toBe(expected)
+
+Expected: "PASS"
+Received: undefined
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:48:15)
+(fail) A03: извлечение полного статуса — PASS, не P [0.68ms]
+(pass) A06: отсутствующий testcase даёт NOT_RUN (не PASS) [1.54ms]
+(pass) A07: отсутствующий XML — ошибка доказательства (не PASS) [0.09ms]
+(pass) A08: повреждённый XML — ошибка доказательства (не PASS) [0.83ms]
+(pass) A11: отсутствующий обязательный Gate → NOT_ACCEPTED [0.15ms]
+(pass) A12: недоступная БД на порту 5433 → BLOCKED_ENV (не PASS) [0.01ms]
+(pass) A13: доступная БД на другом порту → доступна (по preflight, не по строке)
+90 |   expect(url.includes('5433')).toBe(false); // доступность решает preflight, не подстрока URL
+91 | });
+92 | 
+93 | test('A14: очистка чужой БД запрещена — нет безусловного DROP по фиксированным именам', () => {
+94 |   const gate = readFileSync(join(ROOT, 'scripts', 'r201-gate.ts'), 'utf8');
+95 |   expect(gate.includes("drop database if exists vitauto_r201_scratch")).toBe(false);
+                                                                             ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:95:73)
+(fail) A14: очистка чужой БД запрещена — нет безусловного DROP по фиксированным именам [0.21ms]
+
+ 7 pass
+ 3 fail
+ 14 expect() calls
+Ran 10 tests across 1 file. [31.00ms]
+exit=

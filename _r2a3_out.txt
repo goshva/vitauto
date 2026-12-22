@@ -1,0 +1,37 @@
+{
+  "db": "vitauto_proto_r2a3_hf0_mxij6gpt",
+  "databases_before": [
+    "postgres",
+    "ui02_baseline_ui02r1",
+    "ui02_final_ui02r1",
+    "ui02_mutation_ui02r1",
+    "vitauto_acceptance_1019"
+  ],
+  "created": true,
+  "select_1": {
+    "connection_ok": 1,
+    "db": "vitauto_proto_r2a3_hf0_mxij6gpt",
+    "usr": "postgres",
+    "addr": "127.0.0.1/32",
+    "port": 55432,
+    "ver": "18.4"
+  },
+  "txn_insert_rows": {
+    "n": 1
+  },
+  "rollback": "ok",
+  "post_rollback": {
+    "temp_gone": null,
+    "public_objects": 0
+  },
+  "closed": true,
+  "verdict": "PG_CONNECTION_ACCEPTED",
+  "dropped": true,
+  "databases_after": [
+    "postgres",
+    "ui02_baseline_ui02r1",
+    "ui02_final_ui02r1",
+    "ui02_mutation_ui02r1",
+    "vitauto_acceptance_1019"
+  ]
+}

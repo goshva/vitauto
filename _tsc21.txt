@@ -1,0 +1,2 @@
+scripts/r201-gate.ts(220,127): error TS1005: '}' expected.
+tsc=1

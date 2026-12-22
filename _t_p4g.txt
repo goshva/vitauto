@@ -1,0 +1,1 @@
+customer_order=2235, invoice=666, line=16115, nomenclature=214843, receipt=675, return_order=24, shipment=1413, stock_move=36440, storage_cell=12, supplier_order=718, work_order=30, zone_task=8

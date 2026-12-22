@@ -1,0 +1,17 @@
+total 79
+drwxr-xr-x 1 User02 197121    0 Dec 10 17:23 .
+drwxr-xr-x 1 User02 197121    0 Dec 10 17:23 ..
+-rw-r--r-- 1 User02 197121   62 Dec 10 17:23 drizzle-kit.bunx
+-rwxr-xr-x 1 User02 197121 8192 Dec 10 17:23 drizzle-kit.exe
+-rw-r--r-- 1 User02 197121   66 Dec 10 17:23 esbuild.bunx
+-rwxr-xr-x 1 User02 197121 8192 Dec 10 17:23 esbuild.exe
+-rw-r--r-- 1 User02 197121   68 Dec 10 17:23 playwright-core.bunx
+-rwxr-xr-x 1 User02 197121 8192 Dec 10 17:23 playwright-core.exe
+-rw-r--r-- 1 User02 197121   70 Dec 10 17:23 playwright.bunx
+-rwxr-xr-x 1 User02 197121 8192 Dec 10 17:23 playwright.exe
+-rw-r--r-- 1 User02 197121   60 Dec 10 17:23 tsc.bunx
+-rwxr-xr-x 1 User02 197121 8192 Dec 10 17:23 tsc.exe
+-rw-r--r-- 1 User02 197121   56 Dec 10 17:23 tsx.bunx
+-rwxr-xr-x 1 User02 197121 8192 Dec 10 17:23 tsx.exe
+-rw-r--r-- 1 User02 197121   48 Dec 10 17:23 yaml.bunx
+-rwxr-xr-x 1 User02 197121 8192 Dec 10 17:23 yaml.exe

@@ -1,0 +1,23 @@
+=== кто рендерит /lines: linesPage vs views/lines ===
+src/lines-ui.ts:108:async function linesPage(operation: string, filters: FilterValues, role: string, actorId: string): Promise<string> {
+src/lines-ui.ts:136:export { linesPage, wantsHtml as htmlRequested };
+src/server.ts:7:import { linesPage, wantsHtml } from './lines-ui.ts';
+src/server.ts:84:  return c.html(await linesPage(
+src/supplier-orders-card.ts:94:  const linesRows = history ? history.lines : (await pool.query(
+src/supplier-orders-card.ts:107:    lines: hideColumns(roleOf(c), linesRows) as never[],
+src/supply-ui.ts:4:import { linesTable, type Row } from './views/lines.ts';
+src/supply-ui.ts:50:    : linesTable(rows, 'supply')}
+=== baseline integration tests (stash my changes) ===
+Saved working directory and index state WIP on task/10-19-ui02-r4: 55d51ad fix(lines): безопасный выбор одной строки — персональный actorMarked + идемпотентный toggle без line_mark
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\ui-lines.test.ts:186:19)
+(fail) фильтр продажи/закупки > переключатель вида возвращает панель нужной операции [91.52ms]
+
+ 12 pass
+ 6 fail
+ 38 expect() calls
+Ran 18 tests across 1 file. [1.96s]
+=== restore ===
+
+no changes added to commit (use "git add" and/or "git commit -a")
+Dropped refs/stash@{0} (1209ad12768e0ddd22f75db9f6d5fbe1ed9ffb22)

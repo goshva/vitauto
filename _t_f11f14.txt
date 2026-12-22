@@ -1,0 +1,2 @@
+$ bun run db/seed-invoices.ts
+Добавлено счетов по заказам ПОЛН: 0

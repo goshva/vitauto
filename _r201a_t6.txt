@@ -1,0 +1,43 @@
+bun test v1.4.4 (38afee6c8)
+
+tests\integration\r201a-machine-gate.test.ts:
+(pass) A01: оригинальный XML разбирается как 14 PASS (счётчик заголовка = факт) [0.80ms]
+(pass) A02: извлечение идентификаторов — T01–T14, без пропусков [0.30ms]
+(pass) A03: полный статус — PASS, не «P» и не однобуквенное сокращение [0.17ms]
+(pass) A04: XML с failure → FAIL (не PASS, не NOT_RUN) [0.15ms]
+(pass) A05: XML со skipped → SKIP (не PASS) [0.15ms]
+(pass) A06: отсутствующий testcase → NOT_RUN (не PASS) [0.11ms]
+(pass) A07: отсутствующий XML → ошибка доказательства (пустые счётчики, не PASS) [0.13ms]
+(pass) A08: повреждённый XML → ошибка доказательства (не PASS) [0.11ms]
+(pass) A09: exit code null → неуспешный запуск (не успех) [0.13ms]
+(pass) A10: exit code 1 → FAIL запуска (не 0) [0.07ms]
+(pass) A11: отсутствующий обязательный Gate → NOT_ACCEPTED [0.10ms]
+(pass) A12: недоступная БД на порту 5433 → BLOCKED_ENV (не PASS), решает preflight, не подстрока URL [0.04ms]
+(pass) A13: доступная БД на другом порту → доступна (по preflight, не по строке URL) [0.02ms]
+116 | });
+117 | 
+118 | test('A14: очистка чужой БД запрещена — в Gate нет очистки БД (§9)', () => {
+119 |   const gate = readFileSync(join(ROOT, 'scripts', 'r201a-gate.ts'), 'utf8');
+120 |   const parser = readFileSync(join(ROOT, 'scripts', 'junit-parser.ts'), 'utf8');
+121 |   expect(gate.toLowerCase().includes('drop database')).toBe(false);
+                                                             ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:121:56)
+(fail) A14: очистка чужой БД запрещена — в Gate нет очистки БД (§9) [0.56ms]
+(pass) GREEN-1: подменить один PASS на FAIL → итог не ACCEPTED [0.09ms]
+(pass) GREEN-2: удалить один обязательный testcase → итог не ACCEPTED [0.10ms]
+(pass) GREEN-3: повреждённый XML → итог не ACCEPTED [0.10ms]
+(pass) GREEN-4: дубликат идентификатора → итог не ACCEPTED (последний факт FAIL доминирует) [0.11ms]
+(pass) GREEN-5: аварийное завершение процесса → итог не ACCEPTED [0.06ms]
+(pass) GREEN-6: старый XML от другого запуска → итог не ACCEPTED [0.06ms]
+(pass) GREEN-7: валидный XML со всеми обязательными PASS → парсер возвращает корректный результат [0.99ms]
+
+ 20 pass
+ 1 fail
+ 50 expect() calls
+Ran 21 tests across 1 file. [43.00ms]
+exit=

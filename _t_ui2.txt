@@ -1,0 +1,12 @@
+--- логин ---
+HTTP=302
+/ -> HTTP=200 bytes=21618
+/lines -> HTTP=200 bytes=131197
+/lines?view=purchases -> HTTP=200 bytes=79649
+/supply -> HTTP=200 bytes=280207
+/processes -> HTTP=200 bytes=38791
+/documents/returns -> HTTP=200 bytes=38307
+/unidentified -> HTTP=200 bytes=5922
+/fleet -> HTTP=200 bytes=2265
+/invoices -> HTTP=200 bytes=21887
+--- заголовок /lines ---

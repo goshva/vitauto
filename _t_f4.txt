@@ -1,0 +1,2 @@
+pipe_rc=1
+-rw-r--r-- 1 User02 197121 10 Dec 21 10:50 _t_f4.txt

@@ -1,0 +1,3 @@
+LEN=3214
+FIRST=355
+"<testcase name=\"T01: недоступный адрес классифицируется preflight как DB_UNREACHABLE (не PASS)\" classname=\"\" time=\"0.001026\" file=\"tests\\integration\\r201-test-classification.test.ts\" line=\"64\" assertions=\"5\" />\r\n    <testcase name=\"T02: SQL-ошибка (деление на ноль) пробрасывается → FAIL\" classname=\"\" time=\"0.182305\" file=\"tests\\integration\\r201-test-classification.test.ts\" line=\"47\" assertions=\"1\" />\r\n    <testcase name=\"T03: имитация нарушения FK пробрасывается → FAIL (не BLOCKED)\" classname=\"\""

@@ -1,0 +1,18 @@
+{
+  "cluster-55432-db-postgres:identity": {
+    "db": "postgres",
+    "usr": "postgres",
+    "addr": "127.0.0.1/32",
+    "port": 55432,
+    "ver": "18.4"
+  },
+  "cluster-55432-db-postgres:databases": [
+    "postgres",
+    "ui02_baseline_ui02r1",
+    "ui02_final_ui02r1",
+    "ui02_mutation_ui02r1",
+    "vitauto_acceptance_1019"
+  ],
+  "cluster-55432-db-postgres": "CONNECTED",
+  "cluster-55432-db-postgres:closed": true
+}

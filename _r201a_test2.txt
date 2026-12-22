@@ -1,0 +1,154 @@
+bun test v1.4.4 (38afee6c8)
+
+tests\integration\r201a-machine-gate.test.ts:
+38 | function originalCounts() { return junitCounts(ORIGINAL_XML); }
+39 | 
+40 | // ── §4 RED: оригинальный дефект ────────────────────────────────────────────────────
+41 | test('A01: оригинальный XML разбирается как 14 PASS (счётчик заголовка = факт)', () => {
+42 |   const jc = originalCounts();
+43 |   expect(jc.pass).toBe(14);
+                       ^
+error: expect(received).toBe(expected)
+
+Expected: 14
+Received: 0
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:43:19)
+(fail) A01: оригинальный XML разбирается как 14 PASS (счётчик заголовка = факт) [1.06ms]
+47 |   expect(jc.countsMatchHeader).toBe(true);
+48 | });
+49 | 
+50 | test('A02: извлечение идентификаторов — T01–T14, без пропусков', () => {
+51 |   const ids = Array.from(originalCounts().byName.keys()).sort();
+52 |   expect(ids).toEqual(MANDATORY_IDS);
+                   ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "T01",
+-   "T02",
+-   "T03",
+-   "T04",
+-   "T05",
+-   "T06",
+-   "T07",
+-   "T08",
+-   "T09",
+-   "T10",
+-   "T11",
+-   "T12",
+-   "T13",
+-   "T14",
+- ]
++ []
+
+- Expected  - 16
++ Received  + 1
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:52:15)
+(fail) A02: извлечение идентификаторов — T01–T14, без пропусков [0.54ms]
+54 | 
+55 | test('A03: извлечение полного статуса — PASS, не «P» и не однобуквенное сокращение', () => {
+56 |   const byName = originalCounts().byName;
+57 |   for (const id of MANDATORY_IDS) {
+58 |     const s = gateRowStatus(byName, id);
+59 |     expect(s).toBe('PASS'); // полное значение
+                   ^
+error: expect(received).toBe(expected)
+
+Expected: "PASS"
+Received: "NOT_RUN"
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:59:15)
+(fail) A03: извлечение полного статуса — PASS, не «P» и не однобуквенное сокращение [0.24ms]
+59 |     expect(s).toBe('PASS'); // полное значение
+60 |   }
+61 | });
+62 | 
+63 | test('A04: XML с failure → FAIL (не PASS, не NOT_RUN)', () => {
+64 |   expect(junitCounts(FAIL_XML).byName.get('T02')).toBe('FAIL');
+                                                       ^
+error: expect(received).toBe(expected)
+
+Expected: "FAIL"
+Received: undefined
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:64:51)
+(fail) A04: XML с failure → FAIL (не PASS, не NOT_RUN) [2.38ms]
+65 |   expect(junitCounts(FAIL_XML).fail).toBe(1);
+66 | });
+67 | 
+68 | test('A05: XML со skipped → SKIP (не PASS)', () => {
+69 |   const jc = junitCounts(SKIP_XML);
+70 |   expect(jc.byName.get('T05')).toBe('SKIP');
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: "SKIP"
+Received: undefined
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:70:32)
+(fail) A05: XML со skipped → SKIP (не PASS) [0.48ms]
+(pass) A06: отсутствующий testcase → NOT_RUN (не PASS) [0.11ms]
+(pass) A07: отсутствующий XML → ошибка доказательства (пустые счётчики, не PASS) [0.12ms]
+(pass) A08: повреждённый XML → ошибка доказательства (не PASS) [0.09ms]
+(pass) A09: exit code null → неуспешный запуск (не успех) [0.15ms]
+(pass) A10: exit code 1 → FAIL запуска (не 0, не успех) [0.07ms]
+(pass) A11: отсутствующий обязательный Gate → NOT_ACCEPTED [0.15ms]
+error: Cannot find package 'pg' from 'C:\soft\bun\vitauto\scripts\junit-parser.ts'
+(fail) A12: недоступная БД на порту 5433 → BLOCKED_ENV (не PASS) [0.39ms]
+error: Cannot find package 'pg' from 'C:\soft\bun\vitauto\scripts\junit-parser.ts'
+(fail) A13: доступная БД на другом порту → доступна (по preflight, не по строке URL) [0.14ms]
+121 | });
+122 | 
+123 | test('A14: очистка чужой БД запрещена — в Gate нет DROP по фиксированным именам', () => {
+124 |   const gate = readFileSync(join(ROOT, 'scripts', 'r201a-gate.ts'), 'utf8');
+125 |   const parser = readFileSync(join(ROOT, 'scripts', 'junit-parser.ts'), 'utf8');
+126 |   expect(gate.toLowerCase().includes('drop database')).toBe(false);
+                                                             ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:126:56)
+(fail) A14: очистка чужой БД запрещена — в Gate нет DROP по фиксированным именам [0.40ms]
+(pass) GREEN-1: подменить один PASS на FAIL → итог не ACCEPTED [0.10ms]
+(pass) GREEN-2: удалить один обязательный testcase → итог не ACCEPTED [0.10ms]
+(pass) GREEN-3: повреждённый XML → итог не ACCEPTED [0.13ms]
+147 |   expect(allPass).toBe(false); // повреждённый JUnit не PASS
+148 | });
+149 | 
+150 | test('GREEN-4: дубликат идентификатора → итог не ACCEPTED (последний факт FAIL доминирует)', () => {
+151 |   const jc = junitCounts(DUP_XML);
+152 |   expect(jc.byName.get('T01')).toBe('FAIL'); // дубликат: побеждает фактический FAIL, не PASS
+                                     ^
+error: expect(received).toBe(expected)
+
+Expected: "FAIL"
+Received: undefined
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:152:32)
+(fail) GREEN-4: дубликат идентификатора → итог не ACCEPTED (последний факт FAIL доминирует) [0.73ms]
+(pass) GREEN-5: аварийное завершение процесса → итог не ACCEPTED [0.09ms]
+(pass) GREEN-6: старый XML от другого запуска → итог не ACCEPTED [0.07ms]
+170 | });
+171 | 
+172 | test('GREEN-7: валидный XML со всеми обязательными PASS → парсер возвращает корректный результат', () => {
+173 |   const file = writeXml('.r201a-all-pass.xml', PASS_XML_14);
+174 |   const jc = junitCounts(file);
+175 |   expect(jc.pass).toBe(14);
+                        ^
+error: expect(received).toBe(expected)
+
+Expected: 14
+Received: 0
+
+      at <anonymous> (C:\soft\bun\vitauto\tests\integration\r201a-machine-gate.test.ts:175:19)
+(fail) GREEN-7: валидный XML со всеми обязательными PASS → парсер возвращает корректный результат [6.67ms]
+
+ 11 pass
+ 10 fail
+ 25 expect() calls
+Ran 21 tests across 1 file. [50.00ms]
+exit=

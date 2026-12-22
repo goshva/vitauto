@@ -1,0 +1,32 @@
+{
+  "sha": "12c0080d11fc49a982f28417ce5304ef79b01e3d",
+  "redSha": "bf671bcddd6a70ca17ccb72f4574b05c5250b649",
+  "generatedAt": "2026-12-10T15:59:50.047Z",
+  "gates": {
+    "g01_redReproduced": true,
+    "g02_originalXml14pass": true,
+    "g03_failSkipNotRunDistinct": true,
+    "g04_crashNotSuccessful": true,
+    "g05_envByPreflightNotUrl": false,
+    "g06_noUnconditionalDrop": true,
+    "g07_businessLogicUntouched": true,
+    "g08_noNewRegressions": false,
+    "g09_gatesComputed": false,
+    "g10_redShaFixed": false,
+    "changedFiles": [
+      "scripts/r201-gate.ts"
+    ],
+    "changedSrc": []
+  },
+  "livePreflight": {
+    "ok": true,
+    "reason": null
+  },
+  "typecheck": {
+    "exitCode": 1
+  },
+  "lint": {
+    "exitCode": 0
+  },
+  "matrixStatuses": "A01=PASS A02=PASS A03=PASS A04=PASS A05=PASS A06=PASS A07=PASS A08=PASS A09=PASS A10=PASS A11=PASS A12=PASS A13=PASS A14=PASS GREEN-1=PASS GREEN-2=PASS GREEN-3=PASS GREEN-4=PASS GREEN-5=PASS GREEN-6=PASS GREEN-7=PASS"
+}

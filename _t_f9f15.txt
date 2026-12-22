@@ -1,0 +1,2 @@
+$ bun run db/seed-returns.ts
+Добавлено документов возврата: 0

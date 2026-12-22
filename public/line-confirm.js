@@ -1,6 +1,11 @@
 const lineWarnings = (() => {
   const dialog = document.querySelector('#line-warning');
   const restore = document.querySelector('#restore-line-warnings');
+  if (!dialog) {
+    // Экран без модального окна правки (неопознанные позиции не-админу не дают кнопок).
+    window.confirmLineEdit = () => Promise.resolve(true);
+    return { ask: () => Promise.resolve(true), label: () => {}, foldRows: () => {} };
+  }
   const checkbox = dialog.querySelector('[name=mute]');
   let foldedRows = [];
   let foldTimer;
@@ -57,12 +62,12 @@ const lineWarnings = (() => {
   }
   function refresh() {
     const muted = read();
-    restore.hidden = !muted.size;
+    if (restore) restore.hidden = !muted.size;
     for (const button of document.querySelectorAll('button[data-warning-key]')) {
       label(button, button.dataset.warningKey, button.dataset.actionLabel);
     }
   }
-  restore.onclick = () => {
+  if (restore) restore.onclick = () => {
     try { localStorage.removeItem(storageKey); }
     catch { restore.textContent = 'Хранилище браузера недоступно'; return; }
     refresh();

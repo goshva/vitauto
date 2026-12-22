@@ -1,0 +1,40 @@
+=== seed:all ===
+ALL=0
+=== parts ===
+PARTS=1
+Bun v1.4.4 (Windows x64)
+error: script "db:seed:parts" exited with code 1
+=== customers ===
+CUST=0
+$ bun run db/seed-moscow-customers.ts
+Московские заказчики: 139
+=== showcase ===
+SHOW=0
+=== sales ===
+SALES=0
+=== off ===
+OFF=0
+=== nodes ===
+NODES=0
+=== full-grid ===
+FG=1
+Bun v1.4.4 (Windows x64)
+error: script "db:seed:full-grid" exited with code 1
+=== purchase-repair ===
+PR=1
+Bun v1.4.4 (Windows x64)
+error: script "db:seed:purchase-repair" exited with code 1
+=== zones ===
+ZONES=0
+=== transfers ===
+TRANSFERS=0
+=== picking ===
+PICKING=0
+=== order-mix ===
+MIX=0
+=== invoices ===
+INVOICES=0
+=== returns ===
+RETURNS=0
+=== multi-orders ===
+MULTI=0

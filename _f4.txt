@@ -1,0 +1,28 @@
+FATAL 40 |     res = resolve
+41 |     rej = reject
+42 |   }).catch((err) => {
+43 |     // replace the stack trace that leads to `TCP.onStreamRead` with one that leads back to the
+44 |     // application that created the query
+45 |     Error.captureStackTrace(err)
+               ^
+error: insert or update on table "line_mark" violates foreign key constraint "line_mark_id_line_id_fk"
+     length: 289,
+   severity: "ERROR",
+     detail: "Key (id)=(00000000-0000-0000-0000-000000000011) is not present in table \"line\".",
+       hint: undefined,
+   position: undefined,
+ internalPosition: undefined,
+ internalQuery: undefined,
+      where: undefined,
+     schema: "public",
+      table: "line_mark",
+   dataType: undefined,
+ constraint: "line_mark_id_line_id_fk",
+       file: "ri_triggers.c",
+    routine: "ri_ReportViolation",
+       code: "23503"
+
+      at C:\soft\bun\vitauto\node_modules\pg-pool\index.js:45:11
+      at processTicksAndRejections (native:7:39)
+
+EXIT=2

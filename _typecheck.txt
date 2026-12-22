@@ -1,0 +1,4 @@
+$ tsc --noEmit
+bun: command not found: tsc
+error: script "typecheck" exited with code 1
+exit=

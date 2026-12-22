@@ -1,0 +1,48 @@
+=== tail full-grid ===
+      ...(has('M9') ? {assembly_sent_date:date} : {}),
+      ...(purchase ? {supplier_order_date:date,delivery_term:'2 дня',supplier_ship_territory:'Москва'} : {}),
+      ...(has('M4') ? {payment_form:'Безналичная',paid_status:has('M7') ? 'Оплачен' : has('P1') ? 'Отправлен' : 'Черновик',
+        invoice_number:'СЧ-ЗП-'+number,invoice_date:date} : {}),
+      ...(receipt ? {receipt_date:date,upd_date:date,upd_number:'УПД-'+number} : {}),
+      extra_flag:'Контрольный образец',
+    };
+    await db.query('insert into demo_line_examples(line_id,examples) values ($1,$2) on conflict (line_id) do nothing',[line,examples]);
+    count++;
+  }
+  await seedInvoices(db);
+  await seedReturns(db);
+  await seedMultiOrders(db);
+  await seedPicking(db);
+  await seedOrderMix(db);
+  await db.query(await Bun.file(new URL('./seed/line-services.sql',import.meta.url)).text());
+  await db.query('commit');
+  console.log(`Проверочные строки ПОЛН-: ${count}. Процессы: ${PROCESSES.length}.`);
+} catch (error) {
+  await db.query('rollback');
+  throw error;
+} finally {
+  db.release();
+  await pool.end();
+}
+
+=== tail seed-parts ===
+}
+
+export function partForOrder(parts: Part[], key: string) {
+  const index = createHash('sha256').update('part-for-order/'+key).digest().readUInt32BE();
+  const [code,,name,article] = parts[index % parts.length]!;
+  const id = createHash('md5').update('vitauto-stock-parts-v1/'+code).digest('hex');
+  return {id,code,name,article};
+}
+
+if (import.meta.main) {
+  const db = await pool.connect();
+  try {
+    await db.query('begin');
+    await seedParts(db);
+    await db.query('commit');
+  } catch (e) {
+    await db.query('rollback');
+    throw e;
+  } finally { db.release(); await pool.end(); }
+}

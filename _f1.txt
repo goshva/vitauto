@@ -1,0 +1,33 @@
+=== consumers of /toggle ===
+src/lines-ui-handlers.ts:35:    return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'hx-trigger': 'arm-error' } });
+src/lines-ui-handlers.ts:39:  // --- POST /ui/lines/:id/toggle — установка выбора строки ------------------------------
+src/lines-ui-handlers.ts:55:  ui.post('/ui/lines/:id/toggle', async (c) => {
+src/views/canon-lines.ts:33:    <input type="checkbox" class="row-mark" name="selected" value="${marked ? 'false' : 'true'}" data-testid="mark-canon-${esc(lineId)}" data-row-id="${esc(lineId)}"${checked}
+src/views/canon-lines.ts:34:      hx-post="/ui/lines/${esc(lineId)}/toggle" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"
+src/views/canon-lines.ts:35:      hx-trigger="click change" hx-vals='js:{selected: this.checked}' role="checkbox" aria-checked="${marked ? 'true' : 'false'}" aria-label="Отметить строку">
+src/views/canon-lines.ts:66:    // E1: визуальное выделение отмеченной строки классом row-marked (без дополнительной канон-колонки)
+src/views/canon-lines.ts:67:    return `<tr class="line-row${isMarked ? ' row-marked' : ''}" data-row-id="${esc(line.id)}" data-testid="row-${esc(line.id)}">\n      ${tds}\n    </tr>`;
+src/views/filters.ts:75:      hx-trigger="change, submit, keyup[key=='Enter'] from:find input">
+src/views/lines.ts:102:           hx-post="/ui/lines/${esc(r.id)}/toggle"
+src/views/returns-find.ts:94:        hx-trigger="change, submit, keyup[key=='Enter'] from:find input">
+tests/integration/ui-chain.test.ts:40:const toggle = (id: string) => form(`/ui/lines/${id}/toggle`);
+tests/integration/ui-lines.test.ts:69:    const r = await form(`/ui/lines/${HAPPY}/toggle`, {});
+tests/integration/ui-lines.test.ts:78:    await form(`/ui/lines/${HAPPY}/toggle`, {});
+tests/integration/ui-lines.test.ts:79:    const body = await (await form(`/ui/lines/${HAPPY}/toggle`, {})).text();
+tests/integration/ui-lines.test.ts:85:    const r = await form('/ui/lines/00000000-0000-0000-0000-0000000000ff/toggle', {});
+tests/integration/ui-lines.test.ts:93:    const body = await (await form(`/ui/lines/${HAPPY}/toggle`, {})).text();
+tests/integration/ui-lines.test.ts:98:    const body = await (await form(`/ui/lines/${HAPPY}/toggle`, {})).text();
+tests/integration/ui-lines.test.ts:105:    const body = await (await form(`/ui/lines/${HAPPY}/toggle`, {})).text();
+tests/integration/ui-lines.test.ts:124:    await form(`/ui/lines/${STOCK}/toggle`, {});
+tests/integration/ui-lines.test.ts:133:    await form(`/ui/lines/${STOCK}/toggle`, {});
+tests/integration/ui-lines.test.ts:140:    await form(`/ui/lines/${HAPPY}/toggle`, {});
+tests/integration/ui-walkthrough.test.ts:30:const mark = (id: string) => uiPost(`${UI}/${id}/toggle`, { marked: 'true' });
+tests/integration/ui-walkthrough.test.ts:149:        await uiPost(`${UI}/${r.id}/toggle`, { marked: 'false' });
+tests/unit/r1-canon-select.test.ts:15:    expect(html, 'нет data-testid флажка строки').toContain('data-testid="mark-canon-a1000000-0000-0000-0000-000000005001"');
+tests/unit/r1-canon-select.test.ts:25:  test('снятие отметки: флажок без checked; класс row-marked только у отмеченной строки', () => {
+tests/unit/r1-canon-select.test.ts:30:    expect(html, 'отмеченная строка не подсвечена row-marked').toContain('row-marked');
+tests/unit/r1-canon-select.test.ts:35:    expect(html.slice(markedPos - 300, markedPos + 120), 'marked-строка без row-marked').toContain('row-marked');
+tests/unit/r1-canon-select.test.ts:36:    expect(html.slice(unmarkedPos - 300, unmarkedPos + 120), 'unmarked-строка подсвечена (не должно)').not.toContain('row-marked');
+=== toggleSelection consumers (flip) ===
+src/lines-ui-handlers.ts:12:import { clearSelection, selectedLinesOf, toggleSelection } from './selection.ts';
+src/selection.ts:18:export async function toggleSelection(actorId: string, lineId: string): Promise<boolean> {

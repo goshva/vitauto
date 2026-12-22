@@ -1,0 +1,6 @@
+[5.37ms] ".env"
+bun install v1.4.4 (38afee6c8)
+
++ @e965/xlsx@0.20.3
+
+1 package installed [4.06s]

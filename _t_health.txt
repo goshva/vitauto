@@ -1,0 +1,9 @@
+--- port 18190 ---
+  TCP    127.0.0.1:18190        0.0.0.0:0              LISTENING       13300
+  TCP    127.0.0.1:60626        127.0.0.1:18190        TIME_WAIT       0
+  TCP    127.0.0.1:60650        127.0.0.1:18190        TIME_WAIT       0
+--- health ---
+{"status":"ok","service":"vitauto-proto","version":"0.1.0","db":"up"}
+HTTP=200
+--- root ---
+HTTP=401

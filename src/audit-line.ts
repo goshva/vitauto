@@ -51,7 +51,7 @@ export async function changeLineField(c: Context, id: string, field: string, inp
   try {
     await db.query('begin');
     const {rows:[current]} = await db.query(`select l.version,l.status,l.signed_original,
-      l.sale_price::text,l.coefficient::text,l.rrc,l.cost_price,${fact ? 'f' : 'l'}."${field}"::text as old_value
+      l.sale_price::text,l.coefficient::text,l.rrc,l.cost_price,${fact ? 'f' : 'l'}.${field === 'markup_percent' ? 'rrc' : field}::text as old_value
       from line l left join line_fact f on f.id=l.id where l.id=$1 and not l.deleted for update of l`,[id]);
     if (!current) throw new Problem(404,'not_found','Строка не найдена.');
     // Право ПО АВТОРУ ЗАКАЗА (ФТ v2 п. 20, W1-02): коммерческой правкой позиции

@@ -1,0 +1,5 @@
+/c/Users/User02/AppData/Roaming/npm/bun
+---
+ls: cannot access '/c/Users/User02/.bun/bin/': No such file or directory
+--- LOCALAPPDATA/Bun ---
+ls: cannot access 'C:\Users\User02\AppData\Local/Bun/': No such file or directory

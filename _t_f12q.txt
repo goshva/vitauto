@@ -1,0 +1,5 @@
+-rwxr-xr-x 1 User02 197121 283 Nov 13 00:04 /c/Users/User02/AppData/Roaming/npm/bun
+-rw-r--r-- 1 User02 197121 135 Nov 13 00:04 /c/Users/User02/AppData/Roaming/npm/bun.cmd
+-rwxr-xr-x 1 User02 197121 470 Nov 13 00:04 /c/Users/User02/AppData/Roaming/npm/bun.ps1
+-rwxr-xr-x 1 User02 197121 284 Nov 13 00:04 /c/Users/User02/AppData/Roaming/npm/bunx
+-rw-r--r-- 1 User02 197121 136 Nov 13 00:04 /c/Users/User02/AppData/Roaming/npm/bunx.cmd
