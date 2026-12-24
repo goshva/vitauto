@@ -129,3 +129,4 @@ task proto:e2e         # 28 сценариев
 task proto:typecheck   # tsc --noEmit — 0 ошибок
 task proto:arch        # 70 файлов, 0 нарушений
 ```
+<!-- DEPLOY-TEST 2026-12-24T17-57-55-022Z -->
