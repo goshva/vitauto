@@ -16,7 +16,7 @@ const actions = {
   received:['receive','Отметить получение','Связанные строки получат статус «На склад». Для движения остатков нужно провести поступление.'],
 } as const;
 
-function billingPanel(data:SupplierDetail, sum:number|null,addInvoice:boolean) {
+function billingPanel(data:SupplierDetail, sum:number|null) {
   const {head:h,bills,p1,m7,destinations} = data;
   const incoming = bills.filter(b=>b.kind==='incoming');
   const unpaid = incoming.filter(b=>b.status!=='paid');
@@ -94,7 +94,7 @@ function billingPanel(data:SupplierDetail, sum:number|null,addInvoice:boolean) {
   </section>`;
 }
 
-export function supplierPage(data:SupplierDetail,role:string,addInvoice=false) {
+export function supplierPage(data:SupplierDetail,role:string) {
   const {head:h,items,customers,bills,events} = data;
   const manage = !checkAccess(role,'purchase.create');
   const title = 'Заказ поставщику '+(h.number ?? 'без номера');
@@ -146,7 +146,7 @@ export function supplierPage(data:SupplierDetail,role:string,addInvoice=false) {
       return `<p><a href="/lines?view=sales&amp;tasks=all&amp;number=${encodeURIComponent(key)}">${value(c.number||key)}</a>
         · ${value(c.customer)}</p><small>Внутренний № ${value(c.internal)} · Номер клиента ${value(c.client_number)}</small>`;
     }).join('') || 'Связанных заказов нет.'}</section></div>
-    ${manage?billingPanel(data,sum,addInvoice):''}
+    ${manage?billingPanel(data,sum):''}
     <section><h2>История изменений</h2><ul>${history}
       ${events.some(e=>e.action==='create')?'':`<li><time>${value(h.created)}</time>Заказ создан</li>`}</ul></section>
     ${manage?`<dialog class="modal" aria-labelledby="po-question"><h2 id="po-question"></h2><p></p>

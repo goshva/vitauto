@@ -24,7 +24,7 @@ export const unidentifiedUi = new Hono();
 export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
   const r = await pool.query<{
     id: string; version: string; status: string; quantity: string | null;
-    fact_name: string | null; fact_article: string | null;
+    fact_name: string | null; fact_article: string | null; fact_qty: string | null;
     plate: string | null; cell: string | null; comment: string | null;
   }>(
     `select l.id, l.version::text, l.status, l.quantity::text,

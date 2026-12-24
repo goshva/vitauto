@@ -1,24 +1,18 @@
 import { z } from 'zod';
 import type { Context } from 'hono';
 import { pool } from './db.ts';
-import { Problem, problemResponse } from './problem.ts';
+import { Problem } from './problem.ts';
 import { record } from './audit.ts';
-import { roleOf, userIdOf } from './auth.ts';
+import { roleOf } from './auth.ts';
 import { uuid } from './domain/uuid.ts';
 
 const ATTR_KINDS = ['brand', 'model', 'aggregate', 'plate', 'chassis', 'vin', 'engine'] as const;
-const ATTR_LABELS: Record<string, string> = {
-  brand: 'Марка', model: 'Модель', aggregate: 'Агрегат', plate: 'Госномер',
-  chassis: '№ Шасси', vin: 'VIN (ХТС)', engine: 'Двигатель',
-};
 
 const Body = z.object({
   version: z.number().int().positive(),
   confirmed: z.literal(true),
-  attrs: z.record(z.string().trim().min(1).max(255)).refine(
-    (o) => Object.keys(o).every((k) => ATTR_KINDS.includes(k as any)),
-    { message: 'Неизвестный атрибут автомобиля.' },
-  ),
+  attrs: z.partialRecord(z.enum(ATTR_KINDS), z.string().trim().min(1).max(255))
+    .refine((attrs) => Object.keys(attrs).length > 0),
 });
 
 /** Запись авто-атрибутов строки (карточка): upsert в car_attribute по line.car_id (fallback shipment.car_id). */
@@ -52,21 +46,16 @@ export async function bindLineCarAttrs(c: Context) {
       throw new Problem(409, 'car_missing', 'У строки нет автомобиля. Сначала выберите ТС (кнопка «Автомобиль»), затем заполняйте реквизиты.');
     }
 
-    const newAttrs: Record<string, string | null> = {};
+    const newAttrs = { ...oldAttrs };
     for (const kind of ATTR_KINDS) {
-      const value = attrs[kind]?.trim() ?? '';
-      const cleaned = value === '' ? null : value;
+      const cleaned = attrs[kind];
+      if (cleaned === undefined) continue;
       newAttrs[kind] = cleaned;
-      if (cleaned == null) {
-        await db.query(`update car_attribute set value_value = null, version = version + 1, updated_at = now()
-          where car_id = $1 and attr_kind = $2 and deleted_at is null`, [effectiveCarId, kind]);
-      } else {
-        const updated = await db.query(`update car_attribute set value_value = $2, version = version + 1, updated_at = now()
-          where car_id = $1 and attr_kind = $2 and deleted_at is null`, [effectiveCarId, cleaned, kind]);
-        if (!updated.rowCount) {
-          await db.query(`insert into car_attribute (car_id, attr_kind, value_type, value_value)
-            values ($1, $2, 'string', $3)`, [effectiveCarId, kind, cleaned]);
-        }
+      const updated = await db.query(`update car_attribute set value_value = $2, version = version + 1, updated_at = now()
+        where car_id = $1 and attr_kind = $3 and deleted_at is null`, [effectiveCarId, cleaned, kind]);
+      if (!updated.rowCount) {
+        await db.query(`insert into car_attribute (car_id, attr_kind, value_type, value_value)
+          values ($1, $2, 'string', $3)`, [effectiveCarId, kind, cleaned]);
       }
     }
 
