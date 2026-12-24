@@ -95,7 +95,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <script>${UI_SCRIPT}</script>
-  <link rel="stylesheet" href="/static/app.css?v=cars-15">
+  <link rel="stylesheet" href="/static/app.css?v=orders-17">
   ${active === 'tasks' ? '<link rel="stylesheet" href="/static/manager.css">' : ''}
   ${active === 'processes' ? '<link rel="stylesheet" href="/static/processes.css">' : ''}
   <script src="/static/login-return.js" defer></script>

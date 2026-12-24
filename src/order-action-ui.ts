@@ -44,9 +44,10 @@ orderActionUi.get('/order-actions',async c=>{
     join app_user u on u.id=t.assignee_id where t.done_at is null and t.cancelled_at is null
     and (t.assignee_id=$1 or t.author_id=$1 or $3) and ($2::uuid is null or t.order_id=$2)
     order by t.due_at`,[user,selected?.id??null,role==='admin']);
-  let html=`<header><h2>${selected?'Заказ '+esc(selected.number):'Операции по заказам'}</h2>
-    ${selected?'<a href="/order-actions">Все заказы</a>':''}</header>
-    <section><h3>Напоминания · ${tasks.length}</h3>
+  let html=selected ? `<header><div><h2>Заказ ${esc(selected.number)}</h2><span>${esc(selected.name)}</span></div>
+    <a href="/order-actions">← Все заказы</a></header>` : '';
+  html+=`<section class="oa-reminders"><h3>Напоминания <span class="oa-count">${tasks.length}</span></h3>
+    ${!tasks.length && !selected?'<p>Нет открытых напоминаний</p>':''}
     ${tasks.map(t=>`<div class="oa-row">${link(t.order_id,t.number)} <strong>${esc(t.title)}</strong>
       <span class="${t.overdue?'oa-due':''}">${t.overdue?'Срок наступил · ':''}${t.due} МСК · ${esc(t.full_name)}</span>
       ${t.assignee_id===user||role==='admin'?form('/order-actions/done','Выполнено','',{id:t.id}):''}
@@ -55,8 +56,9 @@ orderActionUi.get('/order-actions',async c=>{
     const orders=await query(`select o.id,o.number,c.name from customer_order o left join counterparty c on c.id=o.counterparty_id
       where o.deleted_at is null and ($1='' or o.number ilike '%'||$1||'%' or c.name ilike '%'||$1||'%')
       order by o.date desc,o.id desc limit 60`,[(search||'').trim().slice(0,100)]);
-    html+=`</section><section><form><input type="search" name="search" placeholder="Номер заказа или клиент" value="${esc(search||'')}"><button>Найти</button></form>
-      ${orders.map(o=>`<div class="oa-row">${link(o.id,o.number||o.id)} ${esc(o.name)}</div>`).join('')||'Заказы не найдены'}</section>`;
+    html+=`</section><section class="oa-orders"><form><input type="search" aria-label="Номер заказа или клиент" name="search" placeholder="Номер заказа или клиент" value="${esc(search||'')}"><button>Найти</button></form>
+      <div class="oa-pair oa-head"><span>Номер заказа</span><span>Заказчик</span></div>
+      ${orders.map(o=>`<div class="oa-pair">${link(o.id,o.number||o.id)}<span>${esc(o.name)}</span></div>`).join('')||'<p>Заказы не найдены</p>'}</section>`;
   }else{
     const canEdit=role==='admin'||selected.author_id===user;
     if(canEdit||role==='storekeeper'){
@@ -69,7 +71,7 @@ orderActionUi.get('/order-actions',async c=>{
     html+='</section>'+await positions(selected.id,commercial,canEdit,role,user);
   }
   return c.html(layout({title:'Операции по заказам',testId:'order-actions',body:
-    `<link rel="stylesheet" href="/static/order-actions.css"><div class="oa">${html}</div><script src="/static/order-actions.js?v=compact-5" defer></script>`}));
+    `<link rel="stylesheet" href="/static/order-actions.css?v=2"><div class="oa ${selected?'oa-detail':'oa-index'}">${html}</div><script src="/static/order-actions.js?v=compact-5" defer></script>`}));
 });
 
 async function positionRows(id:string,byLine=false){
@@ -162,7 +164,8 @@ async function positions(order:string,commercial:boolean,canEdit:boolean,role:st
       l.canRelease=holds.length>0&&holds.every(h=>h.owner===user);
     }
   }
-  return lines.map(l=>{
+  const columns = ['Кол-во','Резерв','Принято','Отгружено','Возвращено',...(commercial?['От клиента','Поставщику']:[])];
+  const rows = lines.map(l=>{
     let actions=['cancelled','refused'].includes(l.status)?'<p>Отказ клиента · позиция отменена</p>':'';
     if(l.canRelease)actions+=form('/order-actions/release','Снять резерв','',{lineId:l.id,version:l.version});
     else if(commercial&&l.status==='reserve'&&Number(l.held)>0)actions+='<p>Снять резерв может только его владелец.</p>';
@@ -173,17 +176,20 @@ async function positions(order:string,commercial:boolean,canEdit:boolean,role:st
     if(l.shipment_status==='new' && role==='storekeeper') actions+=form('/shipments/'+l.shipment_doc_id+'/ship','Отгрузить всю ведомость',zone);
     actions+=returnForms(l);
     if(commercial){
-      actions+=`<p>Распределено по строке · от клиента ${esc(l.customerPaid||0)} ₽ · поставщику ${esc(l.supplierPaid||0)} ₽</p>`;
       const choices=bills.filter(b=>Number(b.free)>0&&(b.kind==='incoming'?b.supplier_order_id===l.supplier_order_id:l.operation==='sale'));
       if(choices.length&&canEdit&&!['cancelled','refused'].includes(l.status))actions+=form('/order-actions/allocate','Распределить оплату',
         `<label>Оплаченный счёт<select name="invoiceId">${choices.map(b=>`<option value="${b.id}">${b.kind==='incoming'?'Поставщик':'Клиент'} · ${esc(b.number)} · остаток ${esc(b.free)} ₽</option>`).join('')}</select></label>
         <label>Сумма, ₽<input type="number" min="0.01" step="0.01" name="amount" required></label>`,{lineId:l.id,requestId:crypto.randomUUID()});
       for(const a of allocations.filter(a=>a.line_id===l.id))actions+=form('/order-actions/reverse','Отменить распределение',`Счёт ${esc(a.number)} · ${esc(a.amount)} ₽`,{id:a.id});
     }
-    return `<section data-line="${l.id}"><h3>${esc(l.title)} · ${esc(l.article)} · ${esc(l.quantity)}</h3>
-      <p>Резерв ${esc(l.held)} · принято ${esc(l.received)}${l.zone?' · '+esc(l.zone)+' '+esc(l.cell):''}</p>
+    const values=[l.quantity,l.held,l.received,l.issued,l.returned,...(commercial?[l.customerPaid,l.supplierPaid]:[])];
+    return `<section data-line="${l.id}"><div class="oa-grid"><div><h3>${esc(l.title)}</h3>
+      <small>${esc([l.article,l.zone,l.cell].filter(Boolean).join(' · '))}</small></div>
+      ${values.map((v,i)=>`<div class="oa-value"><span>${columns[i]}</span>${esc(String(v||0).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace('.',','))}${i>=5?' ₽':''}</div>`).join('')}</div>
       ${l.purchase_number?'<p>Закупка '+esc(l.purchase_number)+'</p>':''}
       ${l.sent?'<p>Передано поставщику '+esc(l.sent)+'</p>':''}
-      <p>Отгружено ${esc(l.issued)} · возвращено ${esc(l.returned)}</p>${actions}</section>`;
+      ${actions?`<div class="oa-actions">${actions}</div>`:''}</section>`;
   }).join('');
+  return `<div class="oa-items" style="--metrics:${columns.length}"><h3>Состав заказа <span class="oa-count">${lines.length}</span></h3>
+    <div class="oa-grid oa-head"><span>Позиция и склад</span>${columns.map(c=>`<span>${c}</span>`).join('')}</div>${rows}</div>`;
 }

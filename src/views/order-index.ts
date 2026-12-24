@@ -93,15 +93,18 @@ export async function orderIndex(op:string,filters:FilterValues,role:string,mess
     const url = '/lines?tasks=all&amp;view='+view(op)+'&amp;orderKey='+o.key;
     return `<tr>
       <td><a href="${url}" data-testid="open-order">${esc(o.number)}</a><small>${esc(o.day??'')}</small></td>
-      <td>${esc(o.customer)}</td>
-      <td>${send}${sendDialog(o,groups,op,page,search)}</td><td>${meter(o)}</td>
-      <td>${esc(stageLabel(o))}</td>
-      <td><a href="${url}">Строки →</a></td>
+      <td class="order-party">${esc(o.customer)}</td>
+      <td class="order-stage">${esc(stageLabel(o))}</td>
+      <td class="order-ready"><div>${send}</div>${sendDialog(o,groups,op,page,search)}</td>
+      <td class="order-meter">${meter(o)}</td>
+      <td class="order-open"><a href="${url}">Строки →</a></td>
     </tr>`;
   }).join('');
-  return `<div id="lines-panel" data-testid="lines-panel" class="order-browser">
-    <nav class="order-nav"><a href="/lines?view=${view(op)}&amp;tasks=all">Все строки</a>
-      ${['sale','purchase'].map(v=>`<a href="/lines?mode=orders&amp;view=${view(v)}" ${v===op?'aria-current="page"':''}>${v==='sale'?'Продажи':'Закупки'}</a>`).join('')}
+  return `<div id="lines-panel" data-testid="lines-panel" class="order-browser order-index">
+    <header><h2>Список заказов <span>${count}</span></h2><a href="/lines?view=${view(op)}&amp;tasks=all">Все строки →</a></header>
+    <div class="order-register">
+    <nav class="order-nav order-controls" aria-label="Вид и поиск заказов">
+      <div>${['sale','purchase'].map(v=>`<a href="/lines?mode=orders&amp;view=${view(v)}" ${v===op?'aria-current="page"':''}>${v==='sale'?'Продажи':'Закупки'}</a>`).join('')}</div>
       <form action="/lines" method="get"><input type="hidden" name="mode" value="orders">
         <input type="hidden" name="view" value="${view(op)}">
         <input type="search" name="number" placeholder="Номер или контрагент" aria-label="Номер или контрагент" value="${esc(search)}">
@@ -109,11 +112,12 @@ export async function orderIndex(op:string,filters:FilterValues,role:string,mess
     </nav>
     ${message?`<p role="status">${esc(message)}</p>`:''}
     <div class="order-list"><table data-testid="order-index">
-      <thead><tr><th>Заказ</th><th>Контрагент</th><th>Готовность активных строк</th><th>Прогресс</th><th>Этап работы</th><th></th></tr></thead>
+      <thead><tr><th>Заказ и дата</th><th>Контрагент</th><th>Этап работы</th><th>Готовность активных строк</th><th>Прогресс</th><th aria-label="Открыть заказ"></th></tr></thead>
       <tbody>${rendered||'<tr><td colspan="6">Нет заказов по этому запросу</td></tr>'}</tbody>
     </table></div>
-    <nav class="order-nav">${page>1?`<a href="${listUrl(page-1)}">← Назад</a>`:''}
-      <span>Заказов · ${count}</span>${page*limit<count?`<a href="${listUrl(page+1)}">Далее →</a>`:''}</nav>
+    <nav class="order-nav order-pages" aria-label="Страницы заказов">${page>1?`<a href="${listUrl(page-1)}">← Назад</a>`:''}
+      <span>${count ? ((page-1)*limit+1)+'–'+Math.min(page*limit,count)+' из '+count : 'Заказов · 0'}</span>${page*limit<count?`<a href="${listUrl(page+1)}">Далее →</a>`:''}</nav>
+    </div>
   </div>`;
 }
 
