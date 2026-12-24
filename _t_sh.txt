@@ -1,3 +1,0 @@
-OSTYPE=cygwin
-which: no psql in (/ucrt64/bin:/usr/bin:/c/Users/User02/bin:/c/Program Files/Python312/Scripts:/c/Program Files/Python312:/c/WINDOWS/system32:/c/WINDOWS:/c/WINDOWS/System32/Wbem:/c/WINDOWS/System32/WindowsPowerShell/v1.0:/c/WINDOWS/System32/OpenSSH:/cmd:/c/Program Files (x86)/1cv8/8.3.27.2342/bin:/c/Program Files/Go/bin:/c/Program Files/nodejs:/c/Users/User02/AppData/Local/Microsoft/WindowsApps:/c/Users/User02/AppData/Local/Programs/Microsoft VS Code/bin:/c/Users/User02/go/bin:/c/Users/User02/AppData/Roaming/npm:/c/Program Files/nodejs)
-/c/Program Files/PostgreSQL 1C/18/bin/psql.exe

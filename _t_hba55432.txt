@@ -1,2 +1,0 @@
-FINDSTR: Не удается открыть local host all scram-sha-256 trust md5 password reject
-FINDSTR: Не удается открыть C:pg_hba.conf

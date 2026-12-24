@@ -1,6 +1,0 @@
-total 9
-drwxr-xr-x 1 User02 197121   0 Oct 30 15:09 .
-drwxr-xr-x 1 User02 197121   0 Dec  9 22:14 ..
-drwxr-xr-x 1 User02 197121   0 Oct 30 15:09 logs
--rw-r--r-- 1 User02 197121 374 Nov 28 11:24 pg.log
-drwxr-xr-x 1 User02 197121   0 Dec  7 00:00 pgdata

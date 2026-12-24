@@ -1,1 +1,0 @@
-{"db":"vitauto_admin_ux_r2","port":55432,"ver":"18.4"}

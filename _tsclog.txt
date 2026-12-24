@@ -1,4 +1,0 @@
-$ tsc --noEmit
-scripts/r201-gate.ts(209,127): error TS1005: '}' expected.
-error: script "typecheck" exited with code 1
-rc=1

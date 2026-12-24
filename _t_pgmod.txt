@@ -1,5 +1,0 @@
-rc=1
--rw-r--r-- 1 User02 197121 2207 Dec 10 16:18 src/db.ts
----bunfig---
-cat: bunfig.toml: No such file or directory
-rc2=1

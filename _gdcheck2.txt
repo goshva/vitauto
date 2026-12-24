@@ -1,2 +1,0 @@
-warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
-rc=1

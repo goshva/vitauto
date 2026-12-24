@@ -1,1 +1,0 @@
-app_user=4, customer_order=421, line=599, nomenclature=214843, receipt=91, shipment=114, supplier_order=123, work_order=30

@@ -1,4 +1,0 @@
-scripts/r201-gate.ts(83,16): error TS2532: Object is possibly 'undefined'.
-scripts/r201-gate.ts(133,41): error TS6133: 'i' is declared but its value is never read.
-scripts/r201-gate.ts(197,29): error TS2304: Cannot find name 'redact'.
-tsc=1

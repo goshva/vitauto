@@ -1,2 +1,0 @@
-tests/integration/r201a-machine-gate.test.ts(15,3): error TS6133: 'redact' is declared but its value is never read.
-exit=1

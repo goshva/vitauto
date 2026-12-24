@@ -1,2 +1,0 @@
-A	scripts/junit-parser.ts
-A	tests/unit/junit-parser.test.ts

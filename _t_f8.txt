@@ -1,7 +1,0 @@
-From https://github.com/goshva/vitauto
-   d7db23e..7986ab4  master     -> origin/master
---- status ---
---- HEAD...origin/master ---
-0	1
---- new master ---
-7986ab4 Добавить импорт Excel и подбор деталей на M2, услуги механика и доступ по ролям

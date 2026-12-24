@@ -1,2 +1,0 @@
-$ bun run db/seed-transfers.ts
-Добавлено заданий на перемещение 0

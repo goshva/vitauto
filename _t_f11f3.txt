@@ -1,2 +1,0 @@
-$ bun run db/seed-moscow-customers.ts
-Московские заказчики: 139

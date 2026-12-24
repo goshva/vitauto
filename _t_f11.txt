@@ -1,8 +1,0 @@
-From https://github.com/goshva/vitauto
- * [new branch]      analyze_log_task -> origin/analyze_log_task
-   fb52038..30b1b59  master           -> origin/master
---- status ---
---- HEAD...origin/master ---
-0	1
---- new master ---
-30b1b59 Добавить редактирование и аудит активности справочников, перенести услуги механика в общий раздел

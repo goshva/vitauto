@@ -1,9 +1,0 @@
-﻿=== STEP1: LISTEN 55432 ===
-PID=5948 NAME=postgres.exe PATH=C:\Program Files\PostgreSQL 1C\18\bin\postgres.exe
-CMDLINE="C:\Program Files\PostgreSQL 1C\18\bin\postgres.exe" -D C:/Bases1C/vitauto-acceptance-02/pgdata -p 55432 -h 127.0.0.1
-=== STEP2: pg_isready ===
-PG_ISREADY_EXIT=0 OUT=127.0.0.1:55432 - accepting connections
-=== STEP3: postmaster.opts ===
-C:/Program Files/PostgreSQL 1C/18/bin/postgres.exe "-D" "C:/Bases1C/vitauto-acceptance-02/pgdata" "-p" "55432" "-h" "127.0.0.1"
-=== STEP4: pid file ===
-5948 | C:/Bases1C/vitauto-acceptance-02/pgdata

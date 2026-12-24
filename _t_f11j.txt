@@ -1,2 +1,0 @@
-$ bun run db/seed-purchase-repair.ts
-DEMO-LIGHT-01: закупка, продажа, работа. Заказ-наряд: 759ad847-4e01-d164-8940-e624805419ec

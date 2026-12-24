@@ -1,7 +1,0 @@
-From https://github.com/goshva/vitauto
-   7986ab4..b0b5171  master     -> origin/master
---- status ---
---- HEAD...origin/master ---
-0	1
---- new master ---
-b0b5171 Добавить выбор заказчика и договора для всех строк при импорте заявки из Excel

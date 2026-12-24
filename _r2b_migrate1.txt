@@ -1,9 +1,0 @@
-$ bun run db/migrate.ts
-db:migrate · current_database=vitauto_admin_ux_r2 current_user=postgres dir=C:\soft\bun\vitauto\db\migrations
-миграции применены: 0 из 0 файлов (строк журнала: 0)
-line: 0 столбцов; author_id=false
-журнал: drizzle.__drizzle_migrations строк=0
-миграционный инвентарь: файл есть, записи журнала нет: 0037_line_selection.sql — штатный мигратор этот файл НИКОГДА не применит
-миграционный инвентарь: записей журнала (37) != файлов (38) — пропуск или лишняя запись
-error: script "db:migrate" exited with code 1
-MIGRATE_EXIT=1

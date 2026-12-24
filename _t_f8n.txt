@@ -1,4 +1,0 @@
-nomenclature: 33
-parts id: 0
-inn 7728254300: 0
-orders: 1508

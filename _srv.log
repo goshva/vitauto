@@ -1,4 +1,0 @@
-vitauto-proto слушает http://127.0.0.1:18193
-планировщик поднят: проверка каждые 60 с
-[job:backup] не выполнено: Command failed: bun run scripts/backup.ts --dir backups --keep 7
-[job:backup] failed за 248 мс — 2026-12-11T06:53:15.594Z

@@ -1,5 +1,0 @@
-Resolving dependencies
-Resolved, downloaded and extracted [42]
-Saved lockfile
-Version 7.0.2
-exit=

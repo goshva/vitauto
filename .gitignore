@@ -48,3 +48,15 @@ scripts/patch-s3.cjs
 scripts/patch-s7.cjs
 tools/canon-arm-audit/patch-supply3.ts
 tools/canon-arm-audit/patch-supply4.ts
+
+# Отладочные и демо-артефакты (очищены в ветке dev)
+/_*
+/tmp_*
+/dist/
+/reports/
+/output/
+/openapi.json
+/server.log
+*.xlsx
+*.docx
+*.patch

@@ -1,6 +1,0 @@
-warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
-warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
-warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
-r201a-gate: verdict=R201_GATE_NOT_ACCEPTED g01=true g09=false liveDb=true
-r201a-gate: statuses A01=PASS A02=PASS A03=PASS A04=PASS A05=PASS A06=PASS A07=PASS A08=PASS A09=PASS A10=PASS A11=PASS A12=PASS A13=PASS A14=PASS GREEN-1=PASS GREEN-2=PASS GREEN-3=PASS GREEN-4=PASS GREEN-5=PASS GREEN-6=PASS GREEN-7=PASS
-gate=1

@@ -1,8 +1,0 @@
-scripts/junit-parser.ts(45,16): error TS2532: Object is possibly 'undefined'.
-scripts/junit-parser.ts(53,16): error TS2532: Object is possibly 'undefined'.
-scripts/r201-gate.ts(88,16): error TS2532: Object is possibly 'undefined'.
-tests/integration/r201a-machine-gate.test.ts(11,120): error TS6133: 'PreflightOutcome' is declared but its value is never read.
-tests/integration/r201a-machine-gate.test.ts(11,143): error TS6133: 'TestVerdict' is declared but its value is never read.
-tests/integration/r201a-machine-gate.test.ts(37,7): error TS6133: 'CHAR_XML' is declared but its value is never read.
-tests/integration/r201a-machine-gate.test.ts(129,19): error TS2345: Argument of type '"FAIL"' is not assignable to parameter of type '"PASS"'.
-exit=1

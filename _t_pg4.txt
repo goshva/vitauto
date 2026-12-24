@@ -1,5 +1,0 @@
-=== .pgdata ===
-ls: cannot access '.pgdata': No such file or directory
-=== port 5432 ===
-127.0.0.1:5432 - no response
-=== existing db vitauto_proto on 55432? ===

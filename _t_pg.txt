@@ -1,2 +1,0 @@
-FINDSTR: Не удается открыть postgres
-rc=1

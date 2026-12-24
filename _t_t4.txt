@@ -1,3 +1,0 @@
-
-rc=1
-/usr/bin/bash: line 1: type: psql: not found

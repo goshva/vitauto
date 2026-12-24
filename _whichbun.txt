@@ -1,2 +1,0 @@
-/c/Users/User02/AppData/Roaming/npm/bun
-rc=0

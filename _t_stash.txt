@@ -1,3 +1,0 @@
-warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
-Saved working directory and index state On task/10-19-ui02-r4: koda-pre-master-update
-warning: in the working copy of 'scripts/r201-gate.ts', LF will be replaced by CRLF the next time Git touches it
