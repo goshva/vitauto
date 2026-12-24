@@ -16,7 +16,7 @@ const actions = {
   received:['receive','Отметить получение','Связанные строки получат статус «На склад». Для движения остатков нужно провести поступление.'],
 } as const;
 
-function billingPanel(data:SupplierDetail, sum:number|null) {
+function billingPanel(data:SupplierDetail, sum:number|null, addInvoice:boolean) {
   const {head:h,bills,p1,m7,destinations} = data;
   const incoming = bills.filter(b=>b.kind==='incoming');
   const unpaid = incoming.filter(b=>b.status!=='paid');
@@ -52,13 +52,13 @@ function billingPanel(data:SupplierDetail, sum:number|null) {
         <td>${canPay && b.kind==='incoming' && b.status==='sent'?`<button type="button" data-billing="pay" data-invoice="${b.id}"
           data-effect="Счёт № ${value(b.number)} от ${value(b.date)} на ${money(b.amount)} · ${value(h.supplier)}. Подтвердите факт оплаты. Денежный перевод не выполняется.">Подтвердить оплату</button>`:'—'}</td>
       </tr>`).join('')}</tbody></table></div>`:'<p>К заказу пока не привязаны счета.</p>'}
-    ${!bills.length && canAdd?`<div class="bill-empty">
-      <p>Счёт поставщика ещё не зарегистрирован. Без него заказ останется на шаге P1.</p>
+    ${canAdd?`<div class="bill-empty">
+      ${!bills.length?'<p>Счёт поставщика ещё не зарегистрирован. Без него заказ останется на шаге P1.</p>':''}
       <button type="button" id="bill-add-open" aria-haspopup="dialog" aria-controls="bill-add-dialog"
         title="Зарегистрировать входящий счёт поставщика по этому заказу. Счёт привяжется к заказу и заполнит себестоимость позиций без цены."
         aria-label="Добавить счёт">Добавить счёт</button>
     </div>`:''}
-    ${canAdd?`<dialog class="bill-add-dialog" id="bill-add-dialog" aria-labelledby="bill-add-title">
+    ${canAdd?`<dialog class="bill-add-dialog" id="bill-add-dialog"${addInvoice?' data-auto-open':''} aria-labelledby="bill-add-title">
       <form class="bill-form" enctype="multipart/form-data">
         <header class="bill-dialog-header">
           <h3 id="bill-add-title">Добавить счёт</h3>
@@ -94,7 +94,7 @@ function billingPanel(data:SupplierDetail, sum:number|null) {
   </section>`;
 }
 
-export function supplierPage(data:SupplierDetail,role:string) {
+export function supplierPage(data:SupplierDetail,role:string,addInvoice=false) {
   const {head:h,items,customers,bills,events} = data;
   const manage = !checkAccess(role,'purchase.create');
   const title = 'Заказ поставщику '+(h.number ?? 'без номера');
@@ -146,7 +146,7 @@ export function supplierPage(data:SupplierDetail,role:string) {
       return `<p><a href="/lines?view=sales&amp;tasks=all&amp;number=${encodeURIComponent(key)}">${value(c.number||key)}</a>
         · ${value(c.customer)}</p><small>Внутренний № ${value(c.internal)} · Номер клиента ${value(c.client_number)}</small>`;
     }).join('') || 'Связанных заказов нет.'}</section></div>
-    ${manage?billingPanel(data,sum):''}
+    ${manage?billingPanel(data,sum,addInvoice):''}
     <section><h2>История изменений</h2><ul>${history}
       ${events.some(e=>e.action==='create')?'':`<li><time>${value(h.created)}</time>Заказ создан</li>`}</ul></section>
     ${manage?`<dialog class="modal" aria-labelledby="po-question"><h2 id="po-question"></h2><p></p>

@@ -17,6 +17,7 @@ const html=async(role='manager')=>{
 beforeEach(async()=>{
   await seedRefs();
   await resetTo('happy');
+  await pool.query("update customer_order set author_id='11111111-aaaa-1111-1111-111111111102' where number='TEST-HAPPY-001'");
   const res=await post('/supplier-orders',{lineId,supplierId});
   expect(res.status).toBe(201);
   id=(await res.json() as any).id;
@@ -122,9 +123,9 @@ test('Ссылка из P1 раскрывает добавление счёта 
   for (const role of ['manager','admin']) {
     const page=await (await request(url,{},role)).text();
     expect(page).toContain('id="billing"');
-    expect(page).toContain('<details class="bill-add" open>');
+    expect(page).toContain('id="bill-add-dialog" data-auto-open');
   }
-  expect(await html()).not.toContain('class="bill-add" open');
+  expect(await html()).not.toContain('data-auto-open');
   expect(await (await request(url,{},'storekeeper')).text()).not.toContain('class="bill-form"');
 });
 
@@ -259,4 +260,11 @@ test('Несколько счетов, фото и запрет преждевр
   expect((await billing('next',6)).status).toBe(409);
   expect((await billing('pay',6,{invoice:rows[1].id})).status).toBe(200);
   expect((await stage()).status).toBe('paid');
+});
+
+test('Закрытый заказ открывается без кнопок перехода', async () => {
+  await pool.query("update supplier_order set status='closed' where id=$1", [id]);
+  const page = await html('admin');
+  expect(page).toContain('Закрыт');
+  expect(page).not.toContain('data-po-action=');
 });

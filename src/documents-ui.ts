@@ -146,7 +146,7 @@ documentsUi.get('/documents/supplier-orders/:id', async c => {
   if (!id.success) return c.notFound();
   const data = await supplierDetail(id.data);
   if (!data) return c.notFound();
-  return c.html(supplierPage(data,roleOf(c)));
+  return c.html(supplierPage(data,roleOf(c),c.req.query('addInvoice')==='1'));
 });
 const canPick = (role:string) => canOpenDocument(role, 'picking');
 const pickingKind = {key:'picking',title:'Задания на комплектацию'};

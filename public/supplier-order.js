@@ -7,7 +7,7 @@
   if (addDialog && addOpen) {
     addOpen.onclick = () => addDialog.showModal();
     for (const close of addDialog.querySelectorAll('[data-bill-close]')) close.onclick = () => addDialog.close();
-    if (new URLSearchParams(location.search).get('addInvoice')) addDialog.showModal();
+    if (addDialog.hasAttribute('data-auto-open')) addDialog.showModal();
   }
   // Диалог подтверждения действия над заказом.
   const dialog = card.querySelector('.modal');
