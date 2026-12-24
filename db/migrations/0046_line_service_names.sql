@@ -45,25 +45,25 @@ SELECT l.id,
     (COALESCE(l.quantity, (0)::numeric) * COALESCE(l.sale_price, (0)::numeric)) AS "saleSum",
     ( SELECT ca.value_value
            FROM car_attribute ca
-          WHERE (ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'brand'::text)) AS brand,
+          WHERE ((ca.car_id = sh.car_id) AND (ca.attr_kind = 'brand'::text))) AS brand,
     ( SELECT ca.value_value
            FROM car_attribute ca
-          WHERE (ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'model'::text)) AS model,
+          WHERE ((ca.car_id = sh.car_id) AND (ca.attr_kind = 'model'::text))) AS model,
     ( SELECT ca.value_value
            FROM car_attribute ca
-          WHERE (ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'aggregate'::text)) AS aggregate,
+          WHERE ((ca.car_id = sh.car_id) AND (ca.attr_kind = 'aggregate'::text))) AS aggregate,
     ( SELECT ca.value_value
            FROM car_attribute ca
-          WHERE (ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'plate'::text)) AS plate,
+          WHERE ((ca.car_id = sh.car_id) AND (ca.attr_kind = 'plate'::text))) AS plate,
     ( SELECT ca.value_value
            FROM car_attribute ca
-          WHERE (ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'chassis'::text)) AS chassis,
+          WHERE ((ca.car_id = sh.car_id) AND (ca.attr_kind = 'chassis'::text))) AS chassis,
     ( SELECT ca.value_value
            FROM car_attribute ca
-          WHERE (ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'vin'::text)) AS vin,
+          WHERE ((ca.car_id = sh.car_id) AND (ca.attr_kind = 'vin'::text))) AS vin,
     ( SELECT ca.value_value
            FROM car_attribute ca
-          WHERE (ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'engine'::text)) AS engine,
+          WHERE ((ca.car_id = sh.car_id) AND (ca.attr_kind = 'engine'::text))) AS engine,
     l.comment,
     l.comment2,
     (l.coefficient IS NULL) AS "coefficientCalculated"

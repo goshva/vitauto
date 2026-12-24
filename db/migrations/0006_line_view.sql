@@ -120,19 +120,19 @@ SELECT
 
   -- атрибуты авто: в legacy лежали столбцами 47–57 прямо в строке
   (SELECT ca.value_value FROM car_attribute ca
-    WHERE ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'brand')     AS "brand",
+    WHERE ca.car_id = sh.car_id AND ca.attr_kind = 'brand')     AS "brand",
   (SELECT ca.value_value FROM car_attribute ca
-    WHERE ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'model')     AS "model",
+    WHERE ca.car_id = sh.car_id AND ca.attr_kind = 'model')     AS "model",
   (SELECT ca.value_value FROM car_attribute ca
-    WHERE ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'aggregate') AS "aggregate",
+    WHERE ca.car_id = sh.car_id AND ca.attr_kind = 'aggregate') AS "aggregate",
   (SELECT ca.value_value FROM car_attribute ca
-    WHERE ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'plate')     AS "plate",
+    WHERE ca.car_id = sh.car_id AND ca.attr_kind = 'plate')     AS "plate",
   (SELECT ca.value_value FROM car_attribute ca
-    WHERE ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'chassis')   AS "chassis",
+    WHERE ca.car_id = sh.car_id AND ca.attr_kind = 'chassis')   AS "chassis",
   (SELECT ca.value_value FROM car_attribute ca
-    WHERE ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'vin')       AS "vin",
+    WHERE ca.car_id = sh.car_id AND ca.attr_kind = 'vin')       AS "vin",
   (SELECT ca.value_value FROM car_attribute ca
-    WHERE ca.car_id = coalesce(l.car_id, sh.car_id) AND ca.attr_kind = 'engine')    AS "engine",
+    WHERE ca.car_id = sh.car_id AND ca.attr_kind = 'engine')    AS "engine",
 
   -- комментарии
   l.comment                                                 AS "comment",
