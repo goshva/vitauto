@@ -202,7 +202,7 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
         <footer><button type="button" autofocus data-choice="cancel">Отмена</button>
           <button type="button" class="modal-primary" data-choice="apply">Подтвердить</button></footer>
       </dialog>
-      <dialog id="line-card" aria-labelledby="line-card-title"><header>
+      <dialog id="line-card" closedby="any" aria-labelledby="line-card-title"><header>
       <div class="card-heading"><h2 id="line-card-title">Карточка строки</h2><div class="card-item"></div></div>
       <div class="card-actions" role="group" aria-label="Действия со строкой">
         <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>

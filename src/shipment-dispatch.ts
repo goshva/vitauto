@@ -1,3 +1,4 @@
+import { roleOf } from './auth.ts';
 import { commonPlan } from './domain/shipment-plan.ts';
 import type { PoolClient } from 'pg';
 import type { Context } from 'hono';
@@ -95,8 +96,9 @@ export async function completeDispatch(c:Context,db:PoolClient,shipment:string,a
     const evidence=await saveStepEvidence(db,l.id,l.process_id,l.process_step,['K5'],actor,{shipment});
     await db.query('update line set process_step=$2 where id=$1',[l.id,next.n]);
     await record(c,{entity:'line',entityId:l.id,action:'step',field:'process_step',
+      comment:roleOf(c)==='admin'?'Администратор подтвердил выдачу и списание товара на K5.':undefined,
       oldValue:l.process_step,newValue:next.n,details:{process:l.process_id,nodes:['K5'],shipment,
         fromStatus:'ready_to_ship',toStatus:'shipped',confirmed:true,evidence}},db,{strict:true});
-    await notifyStatus(l.id,'shipped',null,db,'storekeeper');
+    await notifyStatus(l.id,'shipped',null,db,roleOf(c));
   }
 }

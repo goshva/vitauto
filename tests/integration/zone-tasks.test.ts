@@ -1,3 +1,4 @@
+import {createTransfer} from '../../src/zone-tasks.ts';
 import {beforeEach,expect,test} from 'bun:test';
 import {request,USERS} from '../helpers/request.ts';
 import {resetTo,seedRefs} from '../../db/seed.ts';
@@ -124,4 +125,43 @@ test('До подтверждения нельзя подменить ячейк
   await pool.query('update line set version=version+1 where id=$1',[id]);
   expect((await act(c,'done')).status).toBe(409);
   expect((await act(await card(),'done')).status).toBe(200);
+});
+
+test('M9 — администратор подтверждает перемещение с резервом и записью в журнал',async()=>{
+  const db=await pool.connect();
+  try {
+    await db.query('begin');
+    await createTransfer(db,id,'happy',11);
+    await db.query('commit');
+  } finally { await db.query('rollback'); db.release(); }
+  const c=await (await request(root+'/card',{},'admin')).json() as any;
+  expect(c.transfer.canAct).toBe(true);
+  expect(c.transfer.adminPlacement).toBe('M9');
+  expect((await act(c,'seen','admin')).status).toBe(200);
+  expect((await act(c,'done','admin')).status).toBe(200);
+  expect(await balances()).toEqual([{code:'A-01',qty:3,held:3},{code:'K-01',qty:3,held:2}]);
+  expect((await pool.query(`select id from audit_log where entity_id=$1 and field='zone_task'
+    and role='admin' and user_id=$2 and details->>'taskId'=$3 and comment like '%M9%'`,
+    [id,USERS.admin,c.transfer.id])).rowCount).toBe(2);
+  expect((await advance('admin')).status).toBe(200);
+});
+
+test('M11 — администратор перемещает резерв в S-01 и подтверждает готовность к M12',async()=>{
+  expect((await advance('manager')).status).toBe(200);
+  const k3=await card();
+  for(const action of ['seen','done']) expect((await act(k3,action)).status).toBe(200);
+  expect((await advance('admin')).status).toBe(200);
+  const c=await (await request(root+'/card',{},'admin')).json() as any;
+  expect(c.transfer.adminPlacement).toBe('M11');
+  expect(c.transfer.canAct).toBe(true);
+  expect(c.transfer.source).toContain('K-01');
+  expect(c.transfer.destination).toContain('S-01');
+  expect((await advance('admin')).status).toBe(409);
+  for(const action of ['seen','done']) expect((await act(c,action,'admin')).status).toBe(200);
+  expect(await balances()).toContainEqual({code:'S-01',qty:3,held:2});
+  expect((await pool.query(`select id from audit_log where entity_id=$1 and field='zone_task'
+    and role='admin' and user_id=$2 and details->>'taskId'=$3 and comment like '%M11%'`,
+    [id,USERS.admin,c.transfer.id])).rowCount).toBe(2);
+  expect((await advance('admin')).status).toBe(200);
+  expect((await card()).nodes).toContain('M12');
 });

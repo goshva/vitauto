@@ -6,7 +6,15 @@
   const addOpen = card.querySelector('#bill-add-open');
   if (addDialog && addOpen) {
     addOpen.onclick = () => addDialog.showModal();
-    for (const close of addDialog.querySelectorAll('[data-bill-close]')) close.onclick = () => addDialog.close();
+    addDialog.querySelector('[data-bill-close]').onclick = () => addDialog.close();
+    if (!('closedBy' in addDialog)) {
+      addDialog.addEventListener('click', event => {
+        if (event.target !== addDialog) return;
+        const rect = addDialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) addDialog.close();
+      });
+    }
     if (addDialog.hasAttribute('data-auto-open')) addDialog.showModal();
   }
   // Диалог подтверждения действия над заказом.

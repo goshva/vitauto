@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
@@ -141,23 +142,39 @@ workOrders.openapi(createRoute({
       `Автомобиль ${carId} не найден в справочнике`, 'carId'));
   }
 
-  const seq = await pool.query<{ n: string }>(
+  const db = await pool.connect();
+  try {
+    await db.query('begin');
+    const order = await createWorkOrder(db,c,{carId,counterpartyId,serviceTypeId,comment});
+    await db.query('commit');
+    return c.json(order,201);
+  } catch (error) {
+    await db.query('rollback');
+    throw error;
+  } finally { db.release(); }
+});
+
+export async function createWorkOrder(db:PoolClient,c:import('hono').Context,
+  {carId,counterpartyId,serviceTypeId,comment,organizationId='55555555-5555-5555-5555-555555555501'}:
+  {carId:string;counterpartyId?:string;serviceTypeId?:string;comment?:string;organizationId?:string}) {
+  await db.query("select pg_advisory_xact_lock(hashtext('work_order:ЗН'))");
+  const seq = await db.query<{ n: string }>(
     `select (coalesce(max(nullif(regexp_replace(number, '\\D', '', 'g'), '')::bigint), 0) + 1)::text as n
        from work_order where number like 'ЗН-%'`,
   );
   const number = `ЗН-${String(seq.rows[0]!.n).padStart(4, '0')}`;
 
-  const r = await pool.query<{ id: string }>(
+  const r = await db.query<{ id: string }>(
     `insert into work_order (number, status, car_id, counterparty_id, organization_id,
                              service_type_id, comment, author_id)
-     values ($1, 'new', $2, $3, '55555555-5555-5555-5555-555555555501', $4, $5, $6)
+     values ($1, 'new', $2, $3, $7, $4, $5, $6)
      returning id`,
-    [number, carId, counterpartyId ?? null, serviceTypeId ?? null, comment ?? null, userIdOf(c)],
+    [number, carId, counterpartyId ?? null, serviceTypeId ?? null, comment ?? null, userIdOf(c),organizationId],
   );
   // Журнал: без этой записи история наряда начиналась бы с удаления.
   await record(c, {
     entity: 'work_order', entityId: r.rows[0]!.id, action: 'create',
     newValue: number,
-  });
-  return c.json({ id: r.rows[0]!.id, number }, 201);
-});
+  },db,{strict:true});
+  return { id: r.rows[0]!.id, number };
+}

@@ -37,7 +37,7 @@ test('Карточка свечи и состав заказа загружаю�
   ]);
 });
 
-test('M12 передаёт одну готовую строку без списания, K5 списывает четыре свечи ровно один раз',async()=>{
+for (const sender of ['manager','admin']) test(sender+' · M12 передаёт одну готовую строку без списания, K5 списывает четыре свечи ровно один раз',async()=>{
   await seedRefs();
   await seedExtra.clear();
   await seed();
@@ -51,10 +51,11 @@ test('M12 передаёт одну готовую строку без спис�
       ...(match?{'if-match':match}:{})},body:JSON.stringify({confirmed:true,...body})},role);
     return {status:res.status,data:await res.json() as any};
   };
-  const transfer=async()=>{
+  const transfer=async(role='storekeeper')=>{
     for (const action of ['seen','done']) {
-      const c=await card(id,'storekeeper');
-      const r=await post('/ui/lines/'+id+'/transfer','storekeeper',{action,version:c.version,taskId:c.transfer.id});
+      const c=await card(id,role);
+      expect(c.transfer.canAct).toBe(true);
+      const r=await post('/ui/lines/'+id+'/transfer',role,{action,version:c.version,taskId:c.transfer.id});
       expect(r.status,JSON.stringify(r.data)).toBe(200);
     }
   };
@@ -62,13 +63,13 @@ test('M12 передаёт одну готовую строку без спис�
     const c=await card();
     return post('/lines/step',role,{dir:'next',line:{id,version:c.version,process:c.process,step:c.step}});
   };
-  const draft=async(line:string)=>post('/ui/lines/'+line+'/shipment','manager',
+  const draft=async(line:string)=>post('/ui/lines/'+line+'/shipment',sender,
     {number:'',date:'2026-12-17'},String((await card(line)).version));
   await transfer();
   expect((await advance()).status).toBe(200);
   expect((await draft(id)).status).toBe(409);
-  await transfer();
-  expect((await card()).shipment.automatic).toBe(true);
+  await transfer(sender==='admin'?'admin':'storekeeper');
+  expect((await card(id,sender)).shipment.automatic).toBe(true);
   expect((await draft(waiting)).status).toBe(409);
   expect((await advance()).status).toBe(409);
   const result=await draft(id);
@@ -78,10 +79,12 @@ test('M12 передаёт одну готовую строку без спис�
   const issue=(role:string,match?:string)=>post('/shipments/'+doc+'/ship',role,{},match);
   const list=async()=> (await request('/documents/shipments?document='+doc,{headers:{accept:'text/html'}},'storekeeper')).text();
   expect(await list()).not.toContain('/shipments/'+doc+'/ship');
+  expect((await issue('admin')).status).toBe(403);
   expect((await issue('storekeeper')).status).toBe(409);
   expect((await advance('storekeeper')).status).toBe(403);
-  const sent=await advance();
+  const sent=await advance(sender);
   expect(sent.data).toMatchObject({status:'ready_to_ship',step:9});
+  expect((await pool.query("select author_id from shipment where id=$1",[doc])).rows[0].author_id).toBe(USERS[sender]);
   expect(await list()).toContain('/shipments/'+doc+'/ship');
   const keeper=await card(id,'storekeeper');
   expect(keeper.dispatch.issue).toBe(true);
@@ -91,11 +94,19 @@ test('M12 передаёт одну готовую строку без спис�
     join stock_balance b on b.cell_id=l.cell_id and b.batch_id=l.batch_id and b.nomenclature_id=l.nomenclature_id
     where l.id=$1`,[id])).rows[0];
   expect(await balance()).toEqual({qty:4,held:4});
-  for (const role of ['manager','admin']) expect((await issue(role)).status).toBe(403);
+  expect((await issue('manager')).status).toBe(403);
+  const issuer=sender==='admin'?'admin':'storekeeper';
+  expect((await card(id,issuer)).dispatch.issue).toBe(true);
+  expect((await issue('admin',id+'/0')).status).toBe(409);
   expect((await issue('storekeeper',id+'/0')).status).toBe(409);
   expect((await advance('storekeeper')).status).toBe(403);
-  const shipped=await issue('storekeeper',id+'/'+keeper.version);
+  const shipped=await issue(issuer,id+'/'+keeper.version);
   expect(shipped.status,JSON.stringify(shipped.data)).toBe(200);
+  expect((await issue(issuer,id+'/'+keeper.version)).status).toBe(409);
+  expect((await pool.query(`select entity from audit_log where user_id=$1 and role=$2 and
+    ((entity='shipment' and entity_id=$3 and new_value='shipped') or
+     (entity='line' and entity_id=$4 and details->>'shipment'=$3::uuid::text and action='step'))`,
+    [USERS[issuer],issuer,doc,id])).rowCount).toBe(2);
   expect((await issue('storekeeper')).status).toBe(409);
   const receipt=await card();
   expect(receipt.step).toBe(10);
@@ -114,21 +125,25 @@ test('M12 передаёт одну готовую строку без спис�
     line:{id,version:receipt.version,process:receipt.process,step:receipt.step},
     customerReceipt:{received:true,method:'Телефон',comment:'Получены все четыре свечи'}});
   expect((await advance()).status).toBe(409);
-  for (const role of ['storekeeper','admin']) {
+  expect((await card(id,sender)).customerReceipt.canConfirm).toBe(true);
+  expect((await advance(sender)).status).toBe(409);
+  for (const role of ['storekeeper','mechanic']) {
     expect((await card(id,role)).customerReceipt.canConfirm).toBe(false);
     expect((await confirm(role)).status).toBe(403);
   }
   const before=await card(waiting);
-  const received=await confirm('manager');
+  const received=await confirm(sender);
   expect(received.status,JSON.stringify(received.data)).toBe(200);
   expect(received.data).toMatchObject({step:11,status:'shipped'});
-  expect((await confirm('manager')).status).toBe(409);
+  expect((await confirm(sender)).status).toBe(409);
   expect((await card(waiting)).version).toBe(before.version);
   expect(await tasks()).not.toContain(label);
   expect(await list()).toContain('/shipments/'+doc+'/close');
   expect((await card()).received).toMatchObject({method:'Телефон',comment:'Получены все четыре свечи'});
-  expect((await pool.query(`select user_id from audit_log where entity_id=$1 and field='process_step'
-    and details->'customerReceipt'->>'received'='true'`,[id])).rows).toEqual([{user_id:USERS.manager}]);
+  expect((await pool.query(`select user_id,role,comment from audit_log where entity_id=$1 and field='process_step'
+    and details->'customerReceipt'->>'received'='true' and details->'customerReceipt'->>'shipment'=$2`,[id,doc])).rows).toEqual([{
+      user_id:USERS[sender],role:sender,comment:sender==='admin'?'Администратор отметил получение товара клиентом на N2a.':null
+    }]);
   expect(await balance()).toEqual({qty:0,held:0});
   expect((await pool.query("select quantity::int qty from stock_move where line_id=$1 and kind='expense'",[id])).rows).toEqual([{qty:4}]);
 });

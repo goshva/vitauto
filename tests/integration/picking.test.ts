@@ -48,10 +48,18 @@ test('M9 создаёт задание, K3 требует подтвержден
 test('Администратор подтверждает K3 из карточки без обязательного фото',async()=>{
   expect((await move('manager')).status).toBe(200);
   const admin = await card('admin');
+  const url='/documents/picking/'+admin.task;
+  expect(await (await request(url,{},'admin')).text()).toContain('id="picking-confirm"');
+  expect(await (await request(url,{},'manager')).text()).not.toContain('id="picking-confirm"');
   expect(admin.route.current.nodes).toContain('K3');
   expect(admin.route.next).toEqual((await card('storekeeper')).route.next);
   expect((await move('admin')).status).toBe(200);
   expect((await card('admin')).step).toBe(13);
+  const completed=await (await request(url,{},'admin')).text();
+  expect(completed).toContain('Комплектацию подтвердил администратор');
+  expect(completed).not.toContain('id="picking-confirm"');
+  expect((await pool.query(`select id from audit_log where entity_id=$1 and role='admin'
+    and comment='Администратор подтвердил комплектацию K3.'`,[id])).rowCount).toBeGreaterThan(0);
   expect(await (await request('/documents/picking/'+admin.task+'/print',{},'admin')).text())
     .toContain('Комплектация подтверждена электронно');
 });

@@ -1,11 +1,12 @@
+import { bindWorkOrder, needsWorkOrder, workOrderChoices } from './line-work-order.ts';
 import { canPlanShipment } from './domain/shipment-plan.ts';
-import { canConfirmPicking, customerReceiptStep } from './domain/step-move.ts';
+import { canConfirmCustomerReceipt, canConfirmPicking, customerReceiptStep } from './domain/step-move.ts';
 import { virtualCard,virtualDecision } from './virtual-buy.ts';
 import { billingPreview } from './billing-preview.ts';
 import {linkedPurchase} from './mixed-receipt.ts';
 import { serviceChoices,setLineServices } from './line-services.ts';
 import { planForLine } from './mechanic-services.ts';
-import { receiveLine,receiptCard } from './line-receipt.ts';
+import { canReceiveLine,receiveLine,receiptCard } from './line-receipt.ts';
 import { transferAction } from './zone-task-action.ts';
 import { transferCard } from './zone-tasks.ts';
 import { bindCatalogPart } from './line-catalog.ts';
@@ -34,6 +35,7 @@ import { bindLineCar } from './line-car.ts';
 import { bindLineCarAttrs } from './line-car-attrs.ts';
 
 export const lineCard = new Hono();
+lineCard.post('/ui/lines/:id/work-order',bindWorkOrder);
 lineCard.post('/ui/lines/:id/virtual-buy',virtualDecision);
 lineCard.post('/ui/lines/:id/services',setLineServices);
 lineCard.post('/ui/lines/:id/receive',receiveLine);
@@ -154,6 +156,9 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const owner = step && warehouseCardStep(row.processId,step,role);
   const facts = (assembly ? canConfirmPicking(role) : role === 'admin' || owner || picking || (role === 'manager' && (point || serviceAtSelection))) ? await stepFacts(pool,id.data) : null;
   const route = facts ? reviewProcess(row.processId,row.processStep,row.status,facts) : null;
+  const workOrderLink = facts && step && needsWorkOrder(row.processId,row.processStep)
+    ? facts.work ? {linked:facts.work} : await workOrderChoices(c,id.data)
+    : null;
   const purchase = point === 'M4' && facts ? await cardPurchase(facts,row) : null;
   const vendors=route?.mixed && !route.mixed.existing && facts?.part && ['manager','admin'].includes(role)
     ? await mixedSuppliers(facts.part) : undefined;
@@ -166,8 +171,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const transfer = await transferCard(id.data,actor,role);
   if (transfer && !transfer.done_at && role==='manager' && step?.roles.includes('manager'))
     transfer.waitingForKeeper=true;
-  const prepare = stage==='M12' && role==='manager' && row.status==='ready_to_ship' && (!transfer || !!transfer.done_at);
-  const issue = stage==='K5' && role==='storekeeper' && row.status==='ready_to_ship';
+  const prepare = stage==='M12' && ['manager','admin'].includes(role) && row.status==='ready_to_ship' && (!transfer || !!transfer.done_at);
+  const issue = stage==='K5' && ['storekeeper','admin'].includes(role) && row.status==='ready_to_ship';
   const editShipment = row.operation==='sale' && (!row.shipmentDate || !row.shipmentNumber?.trim())
     && (prepare || (role==='admin' && !stage));
   const docs = editShipment || (stage && ['manager','storekeeper','admin'].includes(role))
@@ -179,7 +184,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const {rows:links} = await pool.query(`select field,comment,details from audit_log
     where entity='line' and entity_id=$1 and field in ('process_source','process_clone') order by at`,[id.data]);
   const customerReceipt=customerReceiptStep(row.processId,row.processStep)
-    ? {canConfirm:role==='manager' && !!actor && row.operation==='sale',number:row.shipmentNumber}
+    ? {canConfirm:canConfirmCustomerReceipt(role) && !!actor && row.operation==='sale',number:row.shipmentNumber}
     : null;
   const received=step?.nodes.includes('M15') && ['manager','storekeeper','admin'].includes(role)
     ? (await pool.query(`select at,login,details->'customerReceipt'->>'method' as method,
@@ -191,7 +196,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     ? row.shipment_doc_id : null;
   const serviceReserve=serviceAtSelection && facts ? {work:facts.work,parts:facts.work ? (await pool.query(`select v.id as "workPartId",v.nomenclature as name,v."nomenclatureArticle" as article,
     v.quantity,v."nomenclatureUnit" as unit from line_view v where v.id in (select l.id ${orderItems} and n.kind='good' and l.work_order_id=$2)`,[id.data,facts.work])).rows : []} : null;
-  const zones=role==='storekeeper' && (receiving || dispatch) ?
+  const zones=((receiving && canReceiveLine(role)) || (dispatch && (issue || role==='storekeeper'))) ?
     (await pool.query(`select z.id,z.name from warehouse_zone z where z.predefined and not z.inactive and z.deleted_at is null
       and exists(select 1 from storage_cell sc where sc.zone_id=z.id and not sc.inactive and not sc.blocked and sc.deleted_at is null)
       order by z.sort`)).rows : [];
@@ -216,10 +221,10 @@ lineCard.get('/ui/lines/:id/card', async c => {
     : '';
   const returnsHtml=((row.operation==='sale' && Number(row.shippedQty)>0) || Number(row.receivedQty)>0) && ['admin','manager','storekeeper'].includes(role)
     ? await cardReturns(id.data) : '';
-  return c.json({id:id.data,returnsHtml,reserveHint,reservation,zones,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
+  return c.json({id:id.data,workOrderLink,returnsHtml,reserveHint,reservation,zones,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
   } : null,services,work,transfer,receipt:receipt?.posted ? receipt : null,
-    receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:role==='storekeeper'} : null,billing,catalog,task,route,intake,purchase,supplierOrder,
+    receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:canReceiveLine(role)} : null,billing,catalog,task,route,intake,purchase,supplierOrder,
     timeline:row.previousStep ? {...processTimeline(row.processId),previous:row.previousStep} : processTimeline(row.processId),
     shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:row.toOrder && row.status==='new'?'К дозаказу':statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,position:row.order,itemCount:row.itemCount,

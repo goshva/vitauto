@@ -811,7 +811,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .step-evidence { display: grid; gap: 5px; max-width: 100%; }
 .step-evidence input { max-width: 100%; }
 .demo-label { color: var(--fg-2); font-weight: 650; }
-#line-card { width: min(840px, 94vw); max-height: 84vh; padding: 0 18px 18px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+#line-card { --card-base-width: min(890.4px, 94vw); width: var(--card-base-width); max-height: 84vh; padding: 0 18px 18px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 #line-card::backdrop { background: rgb(8 20 32 / .55); }
 #line-card header { display: flex; flex-wrap:wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; background: var(--surface); z-index: 1; padding: 12px 0; }
 #line-card h2 { font-size: 18px; margin: 0; }
@@ -833,7 +833,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
   #line-card .card-goal button { max-width:100%; overflow-wrap:anywhere; }
 }
 #line-card .card-parts-toggle { white-space:normal; }
-#card-parts { position:static; margin:4px 0 12px; width:100%; box-sizing:border-box; padding:0; background:var(--surface); color:var(--fg); border:1px solid var(--line); border-radius:10px; }
+#card-parts { contain:inline-size; position:static; margin:4px 0 12px; width:100%; box-sizing:border-box; padding:0; background:var(--surface); color:var(--fg); border:1px solid var(--line); border-radius:10px; }
 #card-parts h3 { font-size:15px; padding:10px; margin:0; overflow-wrap:anywhere; }
 #card-parts .parts-list { overflow:auto; max-height:36dvh; }
 #card-parts .parts-end { height:2px; }
@@ -978,7 +978,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 [data-card-process] small { display: block; color: var(--fg-2); margin: 4px 0; }
 
 #line-card:has(.route-map) {
-  width:max-content; min-width:min(840px,94vw); max-width:96vw; scrollbar-gutter:stable;
+  width:max-content; min-width:var(--card-base-width); max-width:96vw; scrollbar-gutter:stable;
 }
 .route-map { margin-block:4px 10px; font-size:13px; }
 .route-map > summary {
@@ -1049,12 +1049,15 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .po-card section { border: 1px solid var(--line); background: var(--surface); padding: 18px 20px; border-radius: 12px; }
 .po-card .po-summary { border-top: 3px solid var(--accent); }
 .po-card nav, .po-top, .po-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
-.po-actions { justify-content: flex-start; }
+.po-actions { justify-content: flex-end; }
 .po-top + .po-top { margin-top: 12px; }
 .po-card h1 { margin: 0; font-size: 24px; }
 .po-card h2 { font-size: 16px; margin: 0 0 14px; }
 .po-card small, .po-card dt, .po-card time { font-size: 13px; font-weight: 400; color: var(--fg-2); }
 .po-card strong { font-size: 17px; }
+.po-states { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.po-states:has(.po-paid) .po-state:first-child { background: var(--surface-3); color: inherit; }
+.po-state.po-paid { background: var(--accent); color: var(--accent-fg); }
 .po-state { padding: 5px 12px; border-radius: 20px; background: var(--accent-2); color: var(--accent); font-weight: 600; }
 .po-card [data-po-action=confirm] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .po-card .po-cancel { background: transparent; color: var(--fg); border: 1px solid var(--line); }
@@ -1101,7 +1104,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .bill-empty { display:grid; gap:10px; padding:14px; margin:12px 0; border:1px dashed var(--line);
   border-radius:10px; background:var(--surface-2); }
 .bill-empty p { margin:0; font-size:14px; color:var(--fg-2); }
-.bill-empty #bill-add-open { justify-self:start; }
+.bill-empty #bill-add-open { justify-self:end; }
 
 /* Диалог: нативный <dialog>, сам центрируется и держит top layer. */
 .bill-add-dialog { padding:0; border:0; background:transparent; max-width:min(680px,100%); width:100%; color:var(--fg); }
@@ -1118,7 +1121,6 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .bill-dialog-actions button { min-height:36px; }
 .bill-dialog-actions button[type=submit] { background:var(--accent); border-color:var(--accent); color:var(--accent-fg); }
 .bill-dialog-actions button[type=submit]:hover { opacity:.9; background:var(--accent); }
-.bill-dialog-cancel { background:var(--surface); color:var(--fg); }
 .bill-form { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:8px; background:var(--bg); display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end; }
 .bill-form label { display:grid; gap:5px; min-width:0; }
 .bill-form input { width:100%; }
@@ -1135,6 +1137,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 }
 .bill-file { grid-column:1 / -1; }
 #billing button { white-space: normal; }
+#billing [data-billing="send"] { display: flex; width: fit-content; margin-inline-start: auto; }
 
 .stock-filters, .stock-pages {
   display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 14px;
@@ -1160,6 +1163,23 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 [data-card-process] > a { display:block; width:fit-content; margin:4px 0; }
 [data-card-process] .zone-task input[type="checkbox"] { display:inline-block; vertical-align:middle; margin:0 4px 0 0; }
 .zone-task small { color:var(--fg-2); }
+.customer-receipt .receipt-fields {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:10px 14px;
+}
+.receipt-fields label { display:grid; gap:4px; min-width:0; color:var(--fg-2); font-size:13px; }
+#line-card .receipt-fields :is(select,textarea) {
+  width:100%; min-width:0; margin:0; height:38px; min-height:38px; padding:8px 10px;
+  font:inherit; font-size:14px; color:var(--fg); background:var(--surface);
+  border:1px solid var(--line); border-radius:8px;
+}
+.receipt-fields textarea { resize:vertical; }
+.customer-receipt .receipt-confirm {
+  display:flex; align-items:center; gap:8px; padding:10px 12px; cursor:pointer;
+  background:var(--accent-2); border:1px solid var(--accent); border-radius:8px; font-weight:600;
+}
+.receipt-confirm input { accent-color:var(--accent); flex:none; width:17px; height:17px; cursor:pointer; }
+.receipt-confirm:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.receipt-confirm:has(:checked) { background:var(--surface); border-color:var(--line); font-weight:400; }
 
 .invoice-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr)); }
 .invoice-filters input[type=date] { padding-right:8px; }
@@ -1565,7 +1585,13 @@ tr[id^="invoice-"]:target, tr[id^="supply-"]:target { scroll-margin-top:100px; o
   text-overflow:ellipsis;
   white-space:nowrap;
 }
-.reservation-controls { margin:12px 0; padding:12px 14px; background:#edf6ff; border:1px solid #b5d2f6; border-radius:9px; color:#153553; }
+.reservation-controls { margin:12px 0; padding:12px 14px; background:var(--surface-2); border:1px solid var(--line); border-radius:9px; color:var(--fg); }
+#line-card .stock-refresh { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:10px; }
+#line-card .stock-refresh button { margin:0; color:var(--accent); border-color:currentColor; background:var(--surface); }
+#line-card .stock-refresh button:enabled:hover { background:var(--accent-2); }
+#line-card .stock-refresh button:disabled { cursor:wait; }
+.stock-refresh [role=status] { color:var(--fg-2); font-size:13px; }
+.stock-refresh .refresh-error[role=status] { color:var(--err); }
 .reservation-controls p { margin:6px 0; }
 .reservation-controls small { display:block; margin-bottom:8px; }
 .reservation-controls select { max-width:100%; min-height:34px; }
@@ -1693,3 +1719,8 @@ tr[id^="invoice-"]:target, tr[id^="supply-"]:target { scroll-margin-top:100px; o
   .order-toolbar .selection-tools :is(.selection-clear,[data-bulk-reserve]) { width:28px; }
   .order-toolbar .selection-tools .steps-panel { font-size:12px; }
 }
+
+.work-order-link { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding-block:10px; }
+.work-order-link strong { flex-basis:100%; }
+.work-order-link label { min-width:0; }
+.work-order-link select { min-height:34px; }

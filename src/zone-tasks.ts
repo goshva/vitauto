@@ -95,10 +95,14 @@ export async function createTransfer(db:PoolClient,id:string,route:string,step:n
   return {task,target,node,quantity:placement?.quantity??l.return_qty??l.quantity,source:source.cell_id};
 }
 
+export function adminTransferStage(task:{process_id:string;process_step:number}) {
+  return stepAt(task.process_id,task.process_step)?.nodes.find(node=>['K2','M9','M11','M12'].includes(node));
+}
+
 export async function transferCard(id:string,actor:string|null,role:string) {
   if (!['storekeeper','admin','manager','mechanic'].includes(role)) return null;
   const {rows:[task]}=await pool.query(`
-    select t.id,t.quantity,n.name,n.article,b.name as batch,w.name as warehouse,
+    select t.id,t.process_id,t.process_step,t.quantity,n.name,n.article,b.name as batch,w.name as warehouse,
       concat_ws(' · ',sz.name,coalesce(s.code,'Без ячейки')) as source,
       concat_ws(' · ',dz.name,d.code) as destination,t.seen_at,t.done_at,t.seen_by,
       coalesce(sb.on_hand,0) as balance,coalesce(sb.reserved,0) as reserved,
@@ -111,5 +115,8 @@ export async function transferCard(id:string,actor:string|null,role:string) {
     left join stock_balance sb on sb.nomenclature_id=t.nomenclature_id and sb.warehouse_id=t.warehouse_id
        and sb.cell_id is not distinct from t.source_cell and sb.batch_id is not distinct from t.batch_id
     where t.line_id=$1 order by t.created_at desc limit 1`,[id]);
-  return task ? {...task,canAct:role==='storekeeper' && !!actor && (!task.seen_by || task.seen_by===actor)} : null;
+  if (!task) return null;
+  const adminPlacement = role==='admin' && adminTransferStage(task);
+  return {...task,adminPlacement,canAct:!!actor && (role==='storekeeper' || !!adminPlacement)
+    && (!task.seen_by || task.seen_by===actor)};
 }

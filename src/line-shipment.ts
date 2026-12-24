@@ -42,7 +42,6 @@ export async function saveLineShipment(c: Context) {
   if (!id.success || !parsed.success)
     throw new Problem(400,'bad_request','Укажите номер, корректную дату и подтвердите сохранение отгрузки.');
   const {date,shipmentId,shipmentVersion} = parsed.data;
-  if (!parsed.data.number && (!manager || shipmentId)) throw new Problem(400,'bad_number','Укажите номер отгрузки.');
   const db = await pool.connect();
   try {
     await db.query('begin');
@@ -51,6 +50,7 @@ export async function saveLineShipment(c: Context) {
       where id=$1 and not deleted for update`,[id.data]);
     if (!line) throw new Problem(404,'not_found','Строка не найдена.');
     const stage=dispatchStep(line.process_id,line.process_step);
+    if (!parsed.data.number && (stage!=='M12' || shipmentId)) throw new Problem(400,'bad_number','Укажите номер отгрузки.');
     if (manager && stage!=='M12') throw new Problem(403,'step_role','Менеджер оформляет ведомость только на M12.');
     if (stage==='K5') throw new Problem(409,'already_sent','Ведомость уже передана кладовщику.');
     if (stage==='M12') await checkDispatch(db,[line.id],'M12');

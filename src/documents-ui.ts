@@ -1,5 +1,5 @@
 import { canOpenDocument, firstDocument } from './domain/sections.ts';
-import { customerReceiptStep } from './domain/step-move.ts';
+import { canConfirmPicking, customerReceiptStep, stepAt } from './domain/step-move.ts';
 import { isAllowed } from './domain/access.ts';
 import { pickingDocs } from './picking.ts';
 import { supplierDetail } from './supplier-order-detail.ts';
@@ -75,9 +75,9 @@ export const documentsUi = new Hono();
 const kindOf = (key: string): DocKind | undefined => KINDS.find((k) => k.key === key);
 
 /** Список документов вида: строки таблицы с заголовком состояния. */
-import { needsHandoff } from './shipment-dispatch.ts';
+import { dispatchStep, needsHandoff } from './shipment-dispatch.ts';
 
-async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow[]> {
+async function loadDocs(kind: DocKind, documentId?: string, role?:string): Promise<DocumentRow[]> {
   const r = await pool.query<{ id: string; number: string | null; display_date: string; status: string; supplier:boolean }>(
     `select id, number, to_char(date,'DD.MM.YYYY') as display_date, status,
       ${kind.key==='returns'?"kind='supplier'":"false"} as supplier from ${kind.table} where deleted_at is null
@@ -89,7 +89,12 @@ async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow
     const lines=await pool.query(`select shipment_doc_id,process_id,process_step,
       exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null) as pending
       from line l where not deleted and shipment_doc_id=any($1::uuid[])`,[r.rows.map(x=>x.id)]);
+    if (role==='admin') {
+      const linked=new Set(lines.rows.map(l=>l.shipment_doc_id));
+      for (const doc of r.rows) if (!linked.has(doc.id)) blocked.add(doc.id);
+    }
     for (const l of lines.rows) {
+      if (role==='admin' && dispatchStep(l.process_id,l.process_step)!=='K5') blocked.add(l.shipment_doc_id);
       if (l.pending || needsHandoff(l.process_id,l.process_step)) blocked.add(l.shipment_doc_id);
       if (customerReceiptStep(l.process_id,l.process_step)) awaitingReceipt.add(l.shipment_doc_id);
     }
@@ -110,7 +115,7 @@ async function loadDocs(kind: DocKind, documentId?: string): Promise<DocumentRow
 
 function page(kind: Pick<DocKind,"key"|"title">, rows: DocumentRow[], role: string): string {
   if (kind.key==='shipments') rows=rows.map(row=>({...row,next:row.next
-    .filter(n=>n.to!=='shipped' || role==='storekeeper')
+    .filter(n=>n.to!=='shipped' || role==='storekeeper' || role==='admin')
     .map(n=>n.to==='shipped'?{...n,title:'Подтвердить отгрузку и списать товар'}:n)}));
   const tabs = [...KINDS,pickingKind].filter(k => canOpenDocument(role,k.key)).map(
     (k) => `<a href="/documents/${k.key}" data-testid="tab-${k.key}"
@@ -146,7 +151,8 @@ documentsUi.get('/documents/supplier-orders/:id', async c => {
   if (!id.success) return c.notFound();
   const data = await supplierDetail(id.data);
   if (!data) return c.notFound();
-  return c.html(supplierPage(data,roleOf(c),c.req.query('addInvoice')==='1'));
+  const fromLine = uuid.safeParse(c.req.query('fromLine'));
+  return c.html(supplierPage(data,roleOf(c),c.req.query('addInvoice')==='1',fromLine.success ? fromLine.data : undefined));
 });
 const canPick = (role:string) => canOpenDocument(role, 'picking');
 const pickingKind = {key:'picking',title:'Задания на комплектацию'};
@@ -180,12 +186,23 @@ documentsUi.get('/documents/picking/:id',async c=>{
   if (!id.success || !canPick(role)) return c.notFound();
   const [t] = await pickingDocs(id.data);
   if (!t) return c.notFound();
+  const fromCard = c.req.query('fromLine')===t.line_id;
+  const confirm = !t.completed && !t.standalone && canConfirmPicking(role) && t.version
+    && stepAt(t.process_id,t.process_step)?.nodes.includes('K3');
+  const signer = t.confirmed_role==='admin' ? ' администратор' : t.confirmed_role==='storekeeper' ? ' кладовщик' : '';
   const title = (t.standalone?'Подтверждение комплектации К3-':'Задание на комплектацию ЗК-')+id.data.slice(0,8);
   return c.html(layout({role,title,active:'documents',testId:'picking-detail',body:`
-    <a href="/documents/picking">← Задания на комплектацию</a> ${documentPrintLink('picking',id.data,title)}
+    ${fromCard ? `<a href="/line?card=${encodeURIComponent(t.line_id)}">← Вернуться в карточку строки</a>`
+      : '<a href="/documents/picking">← Задания на комплектацию</a>'} ${documentPrintLink('picking',id.data,title)}
     <p>${t.standalone?'Подтверждение':'Задание сформировано'} · ${esc(t.issued)} МСК · ${esc(t.author ?? 'Vitauto')}</p>
     ${partsTable([t.part])}
-    <p>${t.completed?'Комплектацию подтвердил кладовщик · '+esc(t.keeper ?? '—')+' · '+esc(t.completed)+' МСК':'Ожидает подтверждения кладовщика'}</p>
+    <p>${t.completed?'Комплектацию подтвердил'+signer+' · '+esc(t.keeper ?? '—')+' · '+esc(t.completed)+' МСК':'Ожидает подтверждения кладовщика или администратора'}</p>
+    ${confirm ? `<form id="picking-confirm" data-line="${esc(t.line_id)}" data-version="${t.version}"
+        data-process="${esc(t.process_id)}" data-step="${t.process_step}">
+      <label><input type="checkbox" required> Товар и количество сверены с заданием</label>
+      <button type="submit" class="primary" data-goal disabled>Подтвердить комплектацию</button>
+      <p role="status">Подтверждение и ваше имя будут записаны в журнал.</p>
+    </form><script src="/static/picking-confirm.js" defer></script>` : ''}
     ${t.photo?'<a href="/lines/step/evidence/'+esc(t.photo)+'">Скачать фото комплектации</a>':''}`}));
 });
 
@@ -198,13 +215,17 @@ documentsUi.get('/documents/:kind/:id',async c=>{
   if (!doc) return c.notFound();
   const client=kind.key==='shipments' || (kind.key==='returns' && !!(await pool.query(
     "select 1 from return_order where id=$1 and kind='client' and operation is distinct from 'purchase'",[id.data])).rowCount);
-  const {rows} = await pool.query(`select v."internalOrderNumber",v."clientOrderNumber",v.customer,
+  const {rows} = await pool.query(`select l.id,v."internalOrderNumber",v."clientOrderNumber",v.customer,
     v."stockCell",v.batch,v."nomenclatureArticle",v.nomenclature,v."factName",v."factArticle",v."nomenclatureUnit",${kind.key==='returns'?'coalesce(ri.quantity,v.quantity)':'v.quantity'} as quantity
     from line l join line_view v on v.id=l.id
     ${kind.key==='returns'?'left join return_item ri on ri.line_id=l.id and ri.return_id=$1':''}
     where (l.${fk}=$1 ${kind.key==='returns'?'or ri.line_id is not null':''}) and not l.deleted order by v."order"`,[id.data]);
+  const fromLine = c.req.query('fromLine');
+  const back = kind.key==='shipments' && fromLine && rows.some(row=>row.id===fromLine)
+    ? `<a href="/line?card=${encodeURIComponent(fromLine)}">← Вернуться в карточку строки</a>`
+    : `<a href="/documents/${kind.key}">← ${kind.title}</a>`;
   return c.html(layout({role:roleOf(c),active:'documents',testId:'document-detail',title:kind.title+' · '+(doc.number ?? 'Без номера'),
-    body:`<a href="/documents/${kind.key}">← ${kind.title}</a> ${documentPrintLink(kind.key,id.data,doc.number)}
+    body:`${back} ${documentPrintLink(kind.key,id.data,doc.number)}
       <p>${esc(doc.date)} · <strong>${esc(doc.statusTitle)}</strong></p>${partsTable(rows,client)}`}));
 });
 documentsUi.get('/documents/:kind/:id/print', async c => {
@@ -231,7 +252,7 @@ documentsUi.get('/documents/:kind', async (c) => {
   }
   const documentId = c.req.query('document');
   if (documentId && !uuid.safeParse(documentId).success) return c.notFound();
-  return c.html(page(kind, await loadDocs(kind,documentId), roleOf(c)));
+  return c.html(page(kind, await loadDocs(kind,documentId,roleOf(c)), roleOf(c)));
 });
 
 /**
@@ -252,7 +273,7 @@ documentsUi.post('/ui/documents/:kind/:id/:to', async (c) => {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
-  const rows = await loadDocs(kind);
+  const rows = await loadDocs(kind,undefined,roleOf(c));
   const html = page(kind, rows, roleOf(c));
 
   // Причина отказа показывается над таблицей, а не проглатывается: оператор

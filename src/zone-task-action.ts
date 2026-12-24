@@ -1,3 +1,4 @@
+import {adminTransferStage} from './zone-tasks.ts';
 import {activeHolds} from './reservation-ledger.ts';
 import {reservedOf} from './stock-moves.ts';
 import {logReserve} from './line-reservation.ts';
@@ -104,7 +105,7 @@ async function execute(db:PoolClient,t:Transfer,actor:string) {
 
 export async function transferAction(c:Context) {
   const actor=userIdOf(c);
-  if (!actor || roleOf(c)!=='storekeeper')
+  if (!actor || !['storekeeper','admin'].includes(roleOf(c)))
     return problemResponse(c,new Problem(403,'keeper_only','Перемещение подтверждает кладовщик.'));
   const id=uuid.safeParse(c.req.param('id'));
   const parsed=input.safeParse(await c.req.json().catch(()=>null));
@@ -138,18 +139,24 @@ export async function applyTransfer(db:PoolClient,c:Context,actor:string,lineId:
     from zone_task t join line l on l.id=t.line_id left join return_item ri on ri.return_id=l.return_id and ri.line_id=l.id where t.id=$1 and t.line_id=$2 for update of t`,
     [taskId,lineId,version]);
   if (!t?.valid || t.done_at) throw new Problem(409,'task_changed','Задание или строка изменились. Обновите карточку.');
+  const admin=roleOf(c)==='admin';
+  const stage=adminTransferStage(t);
+  if (admin && !stage)
+    throw new Problem(403,'keeper_only','Администратор может подтвердить только размещение на K2 или перемещение на M9, M11 и M12.');
   if (action==='seen') {
     if (t.seen_by) throw new Problem(409,'already_seen','Задание уже принято кладовщиком.');
     await db.query('update zone_task set seen_by=$2,seen_at=now() where id=$1',[taskId,actor]);
   } else {
-    if (t.seen_by!==actor) throw new Problem(409,'not_seen','Выполнить задание может кладовщик, подтвердивший просмотр.');
+    if (t.seen_by!==actor) throw new Problem(409,'not_seen','Выполнить задание может сотрудник, подтвердивший просмотр.');
     await db.query('update zone_task set done_by=$2,done_at=now() where id=$1',[taskId,actor]);
     const before=await reservedOf(db,t.line_id);
     await execute(db,t,actor);
     const after=await reservedOf(db,t.line_id);
     if(before || after)await logReserve(c,db,t.line_id,before,after,'Перемещение товара в резерве');
   }
+  const operation=stage==='K2'?'размещение':'перемещение';
   await record(c,{entity:'line',entityId:t.line_id,action:'update',field:'zone_task',
+    comment:admin ? `Администратор ${action==='seen'?'принял задание на':'подтвердил'} ${operation} ${stage}.` : undefined,
     newValue:action==='seen'?'Просмотрено':'Выполнено',
     details:{taskId,source:t.source_cell,destination:t.target_cell,quantity:t.quantity,batch:t.batch_id}},
     db,{strict:true});

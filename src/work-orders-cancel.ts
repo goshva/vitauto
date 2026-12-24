@@ -27,7 +27,7 @@ workOrdersCancel.openapi(createRoute({
       id: uuid, released: z.number().int(),
     }) } } },
     404: { description: 'Заказ-наряд не найден' },
-    409: { description: 'Закрытый наряд отменить нельзя' },
+    409: { description: 'Наряд закрыт или связан с клиентским заказом' },
   },
 }), async (c) => {
   const noRight = guard(c, 'data.delete');
@@ -51,6 +51,14 @@ workOrdersCancel.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    await client.query('select id from work_order where id=$1 for update',[id]);
+    const linked = await client.query(`select 1 from line where work_order_id=$1
+      and customer_order_id is not null and not deleted limit 1`, [id]);
+    if (linked.rowCount) {
+      await client.query('rollback');
+      return problemResponse(c,new Problem(409,'linked_customer_order',
+        'К наряду привязаны строки клиентского заказа. Отмена удалит их, поэтому она недоступна.'));
+    }
     // Строки наряда уходят вместе с ним: работы и запчасти без наряда — мусор,
     // который оператор не увидит и не уберёт.
     const lines = await client.query(

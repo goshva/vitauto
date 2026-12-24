@@ -46,15 +46,21 @@ export async function savePicking(client: PoolClient, line: string, process: str
 export async function pickingDocs(id?:string, line?:string) {
   return (await pool.query(`
     with picking as materialized (
-      select id,line_id,actor_id,created_at,document_title,reference::jsonb as part
+      select id,line_id,process_id,process_step,actor_id,created_at,document_title,reference::jsonb as part
       from step_evidence where document_title in ($1,$2) and reference is not null
         and ($4::uuid is null or line_id=$4)
     )
-    select t.id,t.part,u.login as author,
+    select t.id,t.line_id,t.part,u.login as author,l.version,l.process_id,l.process_step,
+      (select role from audit_log where entity='line' and entity_id=t.line_id and action='step'
+        and details->'evidence' ? k.id::text limit 1) as confirmed_role,
       to_char(t.created_at at time zone 'Europe/Moscow','DD.MM.YYYY HH24:MI') as issued,
       a.login as keeper,to_char(k.created_at at time zone 'Europe/Moscow','DD.MM.YYYY HH24:MI') as completed,
       k.part->>'photoId' as photo, t.document_title=$2 as standalone
     from picking t left join app_user u on u.id=t.actor_id
+    left join line l on t.id=$3 and l.id=t.line_id and not l.deleted
+      and l.process_id=t.process_id and l.process_step=t.process_step+1
+      and t.id=(select p.id from picking p where p.line_id=t.line_id and p.process_id=t.process_id
+        and p.process_step=t.process_step and p.document_title=$1 order by p.created_at desc limit 1)
     left join picking k on k.line_id=t.line_id and k.document_title=$2
       and (k.id=t.id or k.part->>'task'=t.id::text)
     left join app_user a on a.id=k.actor_id

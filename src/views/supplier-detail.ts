@@ -1,5 +1,5 @@
 import { documentPrintLink } from './documents.ts';
-import { esc, icon, layout } from './html.ts';
+import { esc, layout } from './html.ts';
 import { SUPPLIER_ORDER_STATES, type SupplierOrderStatus } from '../domain/supplier-order-state.ts';
 import { invoiceStatusTitle } from '../domain/invoice-state.ts';
 import { checkAccess } from '../domain/access.ts';
@@ -49,16 +49,16 @@ function billingPanel(data:SupplierDetail, sum:number|null, addInvoice:boolean) 
         <td>${b.kind==='incoming' && b.status==='sent'?'На оплате':esc(invoiceStatusTitle(b.status))}</td>
         <td>${value(b.paid)}</td><td class="po-num">${money(b.amount)}</td>
         <td>${b.filename?`<a href="/documents/supplier-orders/${h.id}/invoices/${b.id}/file" download>${value(b.filename)}</a>`:'—'}</td>
-        <td>${canPay && b.kind==='incoming' && b.status==='sent'?`<button type="button" data-billing="pay" data-invoice="${b.id}"
+        <td>${canPay && b.kind==='incoming' && b.status==='sent'?`<button type="button" data-billing="pay" class="primary" data-goal data-invoice="${b.id}"
           data-effect="Счёт № ${value(b.number)} от ${value(b.date)} на ${money(b.amount)} · ${value(h.supplier)}. Подтвердите факт оплаты. Денежный перевод не выполняется.">Подтвердить оплату</button>`:'—'}</td>
       </tr>`).join('')}</tbody></table></div>`:'<p>К заказу пока не привязаны счета.</p>'}
     ${canAdd?`<div class="bill-empty">
       ${!bills.length?'<p>Счёт поставщика ещё не зарегистрирован. Без него заказ останется на шаге P1.</p>':''}
-      <button type="button" id="bill-add-open" aria-haspopup="dialog" aria-controls="bill-add-dialog"
+      <button type="button" id="bill-add-open" class="primary" data-goal aria-haspopup="dialog" aria-controls="bill-add-dialog"
         title="Зарегистрировать входящий счёт поставщика по этому заказу. Счёт привяжется к заказу и заполнит себестоимость позиций без цены."
         aria-label="Добавить счёт">Добавить счёт</button>
     </div>`:''}
-    ${canAdd?`<dialog class="bill-add-dialog" id="bill-add-dialog"${addInvoice?' data-auto-open':''} aria-labelledby="bill-add-title">
+    ${canAdd?`<dialog class="bill-add-dialog" closedby="any" id="bill-add-dialog"${addInvoice?' data-auto-open':''} aria-labelledby="bill-add-title">
       <form class="bill-form" enctype="multipart/form-data">
         <header class="bill-dialog-header">
           <h3 id="bill-add-title">Добавить счёт</h3>
@@ -85,22 +85,23 @@ function billingPanel(data:SupplierDetail, sum:number|null, addInvoice:boolean) 
         <label>Срок оплаты<input required name="due" type="date" min="${today}"></label>
         <label class="bill-file">PDF или фото до 5 МБ · необязательно<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
         <div class="bill-dialog-actions">
-          <button type="button" class="bill-dialog-cancel" data-bill-close>Отмена</button>
-          <button type="submit" aria-label="Сохранить счёт">${icon('save')}<span>Сохранить счёт</span></button>
+          <button type="submit" aria-label="Сохранить счёт">Сохранить счёт</button>
         </div>
       </form>
     </dialog>`:''}
-    ${active && incoming.length && (p1||drafts)?`<button data-billing="send" data-effect="На контроль оплаты перейдут строки заказа на P1 (${p1}). Счета будут переданы на M7 без отметки об оплате.">Передать на оплату</button>`:''}
+    ${active && incoming.length && (p1||drafts)?`<button data-billing="send" class="primary" data-goal data-effect="На контроль оплаты перейдут строки заказа на P1 (${p1}). Счета будут переданы на M7 без отметки об оплате.">Передать на оплату</button>`:''}
   </section>`;
 }
 
-export function supplierPage(data:SupplierDetail,role:string,addInvoice=false) {
+export function supplierPage(data:SupplierDetail,role:string,addInvoice=false,fromLine?:string) {
   const {head:h,items,customers,bills,events} = data;
   const manage = !checkAccess(role,'purchase.create');
   const title = 'Заказ поставщику '+(h.number ?? 'без номера');
   const sum = items.length && items.every(i=>i.amount!=null)
     ? items.reduce((a,i)=>a+Math.round(Number(i.amount)*100),0)/100 : null;
-  const paid = bills.filter(b=>b.kind==='incoming' && b.status==='paid');
+  const incoming = bills.filter(b=>b.kind==='incoming');
+  const paid = incoming.filter(b=>b.status==='paid');
+  const paymentConfirmed = manage && h.status==='confirmed' && paid.length>0 && paid.length===incoming.length;
   const estimate=items.some(i=>i.estimated);
   const buttons = manage ? SUPPLIER_ORDER_STATES[h.status].next.map(to=>{
     if (to==='new' || (to==='received' && (data.p1 || data.m7))) return '';
@@ -118,10 +119,12 @@ export function supplierPage(data:SupplierDetail,role:string,addInvoice=false) {
     return `<li><time>${value(e.at)}</time><span>${esc(change)}</span><b>${value(e.login)}</b></li>`;
   }).join('');
   const body = `<article class="po-card" data-order="${h.id}" data-version="${h.version}">
-    <nav>${manage?`<a href="/documents/supplier-orders#doc-${h.id}">← Заказы поставщику</a>`:'<a href="/lines?tasks=mine">← Мои задачи</a>'}
+    <nav>${fromLine ? `<a href="/line?card=${encodeURIComponent(fromLine)}">← Вернуться в карточку строки</a>` : manage?`<a href="/documents/supplier-orders#doc-${h.id}">← Заказы поставщику</a>`:'<a href="/lines?tasks=mine">← Мои задачи</a>'}
       ${documentPrintLink('supplier-orders',h.id,h.number)}</nav>
     <section id="order-head" class="po-summary"><div class="po-top"><h1>${value(h.number)} <small>от ${value(h.date)}</small></h1>
-      <span class="po-state">${esc(status(h.status))}</span></div>
+      <div class="po-states"><span class="po-state">${esc(status(h.status))}</span>
+        ${paymentConfirmed?'<span class="po-state po-paid">Оплата подтверждена</span>':''}
+      </div></div>
       <div class="po-top"><strong>${value(h.supplier)}</strong><div class="po-actions">${buttons}</div></div>
       <div class="po-metrics">
         ${field('Ожидаемая поставка',h.due ?? 'Дата не указана')}

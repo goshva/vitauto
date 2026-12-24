@@ -37,10 +37,16 @@ export async function receiptCard(id:string) {
   return row;
 }
 
+export function canReceiveLine(role:string) {
+  return role==='storekeeper' || role==='admin';
+}
+
 export async function receiveLine(c:Context) {
   const actor=userIdOf(c);
-  if (!actor || roleOf(c)!=='storekeeper')
-    return problemResponse(c,new Problem(403,'step_role','Приёмку подтверждает кладовщик.'));
+  const role=roleOf(c);
+  const comment=role==='admin' ? 'Приёмку по УПД подтвердил администратор.' : undefined;
+  if (!actor || !canReceiveLine(role))
+    return problemResponse(c,new Problem(403,'step_role','Приёмку подтверждает кладовщик или администратор.'));
   const id=uuid.safeParse(c.req.param('id'));
   const parsed=input.safeParse(await c.req.json().catch(()=>null));
   if (!id.success || !parsed.success)
@@ -102,12 +108,12 @@ export async function receiveLine(c:Context) {
     const evidence=await saveStepEvidence(db,l.id,l.process_id,l.process_step,['K1'],actor,{receipt:receipt.id},attachment);
     const task=await scheduleTransfer(c,db,l.id,l.process_id,next.n);
     if (!task) throw new Problem(409,'placement','Не удалось создать задание на размещение. Проверьте ячейки и остатки.');
-    await record(c,{entity:'receipt',entityId:receipt.id,action:'create',newValue:number,
+    await record(c,{entity:'receipt',entityId:receipt.id,action:'create',newValue:number,comment,
       details:{date,quantity,lineId:l.id,posted:true}},db,{strict:true});
-    await record(c,{entity:'line',entityId:l.id,action:'step',field:'process_step',
+    await record(c,{entity:'line',entityId:l.id,action:'step',field:'process_step',comment,
       oldValue:String(l.process_step),newValue:String(next.n),details:{process:l.process_id,nodes:['K1'],
         receipt:receipt.id,quantity,evidence,task,confirmed:true,fromStatus:l.status,toStatus:'to_stock'}},db,{strict:true});
-    await notifyStatus(l.id,'to_stock',null,db,'storekeeper');
+    await notifyStatus(l.id,'to_stock',null,db,role);
     await db.query('commit');
     return c.json({receipt:receipt.id,task});
   } catch(e) {

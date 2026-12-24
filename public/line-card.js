@@ -3,6 +3,7 @@
   const dialog = document.querySelector('#line-card');
   let boundPart = null;
   if (!dialog) return;
+  const header = dialog.querySelector('header');
   const message = dialog.querySelector('.card-message');
   const fields = dialog.querySelector('.card-fields');
   const title = dialog.querySelector('h2');
@@ -130,13 +131,25 @@
       select.add(new Option(doc.number + ' · ' + doc.date.split('-').reverse().join('.'),doc.id));
     }
     form.querySelector('.shipment-options').hidden = !!linked || !options.length;
+    if (automatic) {
+      form.id='card-shipment';
+      button.setAttribute('form',form.id);
+      button.removeAttribute('aria-label');
+      button.classList.add('primary');
+      button.dataset.goal='';
+      const validate=()=>{
+        button.disabled=!date.value || (number.required && !number.value.trim());
+        button.title=!date.value?'Укажите дату отгрузки':button.disabled?'Укажите номер отгрузки':'К цели';
+      };
+      form.addEventListener('input',validate);
+      form.addEventListener('change',validate);
+    }
     const selected = () => linked || options.find(d=>d.id===select.value);
     const today=new Date();
     const draft = {date:plannedDate || (automatic ? new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10) : ''),number:plannedNumber || ''};
     if (automatic && !linked) {
       number.required=false;
       number.placeholder='Автоматически';
-      button.removeAttribute('aria-label');
     }
     date.oninput = () => { draft.date=date.value; };
     number.oninput = () => { draft.number=number.value; };
@@ -152,6 +165,7 @@
         : doc ? 'Строка войдёт в выбранный черновик.' : 'Будет создан черновик для этой строки.';
     };
     select.onchange();
+    if (automatic) form.dispatchEvent(new Event('change'));
     form.onsubmit = async event => {
       event.preventDefault();
       event.stopPropagation();
@@ -222,6 +236,8 @@
     function showCar() {
       const car = cars.find(c=>c.id === select.value);
       submit.disabled = !car || car.id === card.directCarId;
+      submit.classList.toggle('primary', !submit.disabled);
+      submit.title = !car ? 'Выберите автомобиль' : submit.disabled ? 'Автомобиль уже привязан' : 'Привязать и заполнить поля';
       preview.replaceChildren();
       if (!car) {
         preview.textContent = select.length ? 'Выберите автомобиль из списка.' : 'Автомобили не найдены.';
@@ -261,6 +277,8 @@
         preview.append(reset);
       }
     }
+    // Поиск и просмотр автомобиля не меняют строку до явной привязки.
+    form.oninput = event => event.stopPropagation();
     search.oninput = () => filter();
     select.onchange = showCar;
     let autoOpen = box.open;
@@ -312,7 +330,7 @@
         dirty = true;
         await reloadKeepingDrafts(form);
         const updated = fields.querySelector('.card-car-picker');
-        if (updated) updated.open = true;
+        if (updated) updated.open = false;
         message.textContent = 'Автомобиль привязан.';
       } catch (error) {
         preview.textContent = error.message;
@@ -381,7 +399,7 @@
     timer=setTimeout(check,5000);
   }
   // TODO(АРМ): После подтверждения раскрывать и фокусировать актуальный этап с сервера, сворачивая завершённые блоки.
-  async function load(id, keepParts=false, watchSignal) {
+  async function load(id, keepParts=false, watchSignal, refreshButton) {
     const url = '/ui/lines/' + encodeURIComponent(id) + '/card';
     const get = () => fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});
     let response = await get().catch(() => null);
@@ -395,6 +413,9 @@
     }
     const card = await response.json();
     if (id !== currentId || !dialog.open) return;
+    if (refreshButton && (!refreshButton.isConnected || saving || fields.querySelector('[data-changed]'))) {
+      throw Error('Карточка изменилась. Сохраните изменения и повторите запрос.');
+    }
     if (watchSignal && (watchSignal.aborted || saving || fields.querySelector('[data-changed]'))) return;
     transferWatch?.abort();
     if (watchSignal) dirty=true;
@@ -453,6 +474,7 @@
         const response = await fetch(path, {method:'POST',headers,body:billing?new URLSearchParams(body):JSON.stringify(body)});
         if (!response.ok) throw Error((await response.json()).message || 'Не удалось изменить шаг.');
         const order = body.cardVersion ? await response.json() : null;
+        const workOrder=path.endsWith('/work-order') ? await response.json() : null;
         const allocation=path==='/supply/available'?await response.json():null;
         const mixed = body.mixedBuy ? (await response.json()).mixedOrder : null;
         if (body.nomenclatureId) boundPart = currentId;
@@ -460,6 +482,11 @@
         await load(currentId,body.action==='seen');
         if (path === '/returns' || path.startsWith('/returns/')) {
           message.textContent = 'Возврат обновлён. Изменение записано в журнал.';
+          return;
+        }
+        if (workOrder) {
+          message.textContent='Строка связана с заказом-нарядом '+workOrder.number+'.';
+          goal.querySelector('button')?.focus({preventScroll:true});
           return;
         }
         if(allocation){
@@ -509,7 +536,7 @@
       if(data.kind==='client')data.warehouseConfirmed=data.warehouseConfirmed==='true';
       send(form.dataset.post,data);
     };
-    const review = card.transfer?.canAct && !card.transfer.seen_at && !card.transfer.done_at;
+    const review = !card.transfer?.adminPlacement && card.transfer?.canAct && !card.transfer.seen_at && !card.transfer.done_at;
     partsToggle.onclick = () => {
       if (!partsDialog.open) {
         const loading = showParts(card,send,review);
@@ -524,21 +551,52 @@
     if (!preserve && card.itemCount && (review || expanded)) showParts(card,send,review);
     const reserveBox=dialog.querySelector('.card-reserve');
     reserveBox.replaceChildren();
-    const refreshStock=async()=>{
-      if (saving || currentId!==card.id) return;
+    const refreshStock=async event=>{
+      const trigger=event.currentTarget;
+      if (saving || trigger.disabled || currentId!==card.id) return;
       if (fields.querySelector('[data-changed]')) {
         message.textContent='Сначала сохраните изменения полей.';
         return;
       }
-      message.textContent='Проверяем остаток…';
-      try { await load(card.id); message.textContent=''; }
-      catch (error) { message.textContent=error.message; }
+      const controls=[...dialog.querySelectorAll('.stock-refresh button')];
+      const labels=controls.map(button=>button.textContent);
+      const status=trigger.nextElementSibling;
+      status.removeAttribute('title');
+      for (const button of controls) {
+        button.disabled=true;
+        button.textContent='Обновление…';
+        button.setAttribute('aria-busy','true');
+      }
+      status.textContent='Запрашиваем данные…';
+      status.classList.remove('refresh-error');
+      try {
+        await load(card.id,false,undefined,trigger);
+        if (dialog.open && currentId===card.id && !dialog.querySelector('.stock-refresh')) {
+          message.textContent='Данные обновлены в '+new Date().toLocaleTimeString('ru-RU');
+        }
+      } catch (error) {
+        if (!trigger.isConnected || !dialog.open || currentId!==card.id) return;
+        status.classList.add('refresh-error');
+        status.textContent='Не удалось обновить данные. Последнее обновление в '+status.dataset.updated+'.';
+        status.title=error.message;
+      } finally {
+        controls.forEach((button,index)=>{
+          button.disabled=false;
+          button.textContent=labels[index];
+          button.removeAttribute('aria-busy');
+        });
+      }
     };
     renderReservation(reserveBox,card,send,refreshStock);
     goal.replaceChildren();
     const process = dialog.querySelector('[data-card-process]');
+    dialog.querySelector(':scope > .route-map')?.remove();
     renderLineProcess(process,card,send,refreshStock);
+    const route = process.querySelector(':scope > .route-map');
+    if (route) header.after(route);
     // Переносим саму кнопку, сохраняя её обработчики и состояние проверки полей.
+    const acceptPlacement = process.querySelector('[data-accept-placement]');
+    if (acceptPlacement) acceptPlacement.onclick = () => showParts(card,send,true);
     const action = process.querySelector('button[data-goal]') || reserveBox.querySelector('button[data-goal]');
     if (action) {
       action.classList.add('primary');
@@ -559,11 +617,17 @@
     summary.textContent='Все остальные поля';
     more.append(summary);
     fields.append(heading);
+    if (card.shipment?.automatic) {
+      const editor=shipmentForm(card.shipment);
+      fields.append(editor);
+      goal.replaceChildren(editor.querySelector('button'));
+    }
     if (card.canBindCar) fields.append(carPicker(card));
     for (const cell of card.cells) {
       if (card.virtualBuy?.missingLinkedPrice && ['price','sum'].includes(cell.id)) continue;
       if (card.virtualBuy?.suppliers && ['supplier','price','sum'].includes(cell.id)) continue;
       if (card.virtualBuy && card.step===5 && ['invoice_number','invoice_date','payment_form','paid_status'].includes(cell.id)) continue;
+      if (card.shipment?.automatic && ['shipment_date','shipment_number'].includes(cell.id)) continue;
       const planned = cell.field?.startsWith('planned_shipment_');
       if (planned && card.shipment && cell.id === 'shipment_number') {
         const create = document.createElement('details');
@@ -659,6 +723,7 @@
     copyCard.hidden=true;
     copyCard.textContent='Скопировать ссылку';
     if (!dialog.open) dirty = false;
+    dialog.querySelector(':scope > .route-map')?.remove();
     dialog.querySelector('[data-card-process]').hidden = true;
     dialog.querySelector('.card-comparison').hidden = true;
     dialog.querySelector('.card-returns').hidden = true;
@@ -743,13 +808,18 @@
   });
   async function reloadKeepingDrafts(form) {
     const drafts = new Map();
-    const shipment = fields.querySelector('.shipment-editor');
+    const shipment = fields.querySelector('.shipment-editor:not(.car-editor)');
+    const submit = shipment?.id ? goal.querySelector('[form=card-shipment]') : null;
     for (const other of fields.querySelectorAll('form[data-field]')) {
       const el = other.elements.value;
       if (other !== form && el.dataset.changed) drafts.set(other.dataset.field,[el.value,el.checked]);
     }
     await load(currentId);
-    if (shipment && shipment !== form && !form.dataset.field?.startsWith('planned_shipment_')) fields.querySelector('.shipment-editor')?.replaceWith(shipment);
+    const fresh = fields.querySelector('.shipment-editor:not(.car-editor)');
+    if (shipment && fresh && shipment.id===fresh.id && shipment !== form && !form.dataset.field?.startsWith('planned_shipment_')) {
+      fresh.replaceWith(shipment);
+      if (submit) goal.replaceChildren(submit);
+    }
     for (const other of fields.querySelectorAll('form[data-field]')) {
       const draft = drafts.get(other.dataset.field);
       if (!draft) continue;

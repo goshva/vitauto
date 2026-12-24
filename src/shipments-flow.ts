@@ -55,8 +55,8 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
     const { id } = c.req.valid('param');
     const {zoneId}=c.req.valid('query');
     const actor=userIdOf(c);
-    if (to==='shipped' && (!actor || roleOf(c)!=='storekeeper'))
-      return problemResponse(c,new Problem(403,'step_role','Фактическую отгрузку подтверждает кладовщик.'));
+    if (to==='shipped' && (!actor || !['storekeeper','admin'].includes(roleOf(c))))
+      return problemResponse(c,new Problem(403,'step_role','На K5 отгрузку подтверждает кладовщик или администратор.'));
 
     let head: ShipmentHead;
     try {
@@ -102,6 +102,8 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
       if (to === 'shipped') {
         const {rows}=await client.query(`select id,version,process_id,process_step from line
           where shipment_doc_id=$1 and not deleted order by id for update`,[id]);
+        if (roleOf(c)==='admin' && (!rows.length || rows.some(l=>dispatchStep(l.process_id,l.process_step)!=='K5')))
+          throw new Problem(403,'step_role','Администратор может подтвердить выдачу только по ведомости со всеми строками на K5.');
         const expected=c.req.header('if-match');
         if (!rows.length || (expected && (rows.length!==1 || expected!==rows[0].id+'/'+rows[0].version)))
           throw new Problem(409,'shipment_changed','Состав ведомости изменился. Проверьте документ заново.');
@@ -117,6 +119,7 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
         }
         if (routed) await completeDispatch(c,client,id,actor!,rows);
         await record(c,{entity:'shipment',entityId:id,action:'transition',field:'status',
+          comment:roleOf(c)==='admin'?'Администратор подтвердил выдачу и списание товара на K5.':undefined,
           oldValue:head.status,newValue:to,details:{lines:rows.map(l=>l.id),confirmed:true}},client,{strict:true});
       }
       const lines = lineStatus

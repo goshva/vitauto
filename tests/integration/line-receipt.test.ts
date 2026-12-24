@@ -1,5 +1,5 @@
 import {beforeEach,expect,test} from 'bun:test';
-import {request} from '../helpers/request.ts';
+import {request,USERS} from '../helpers/request.ts';
 import {resetTo,seedRefs} from '../../db/seed.ts';
 import {pool} from '../../src/db.ts';
 import {processLoad} from '../../src/process-load.ts';
@@ -7,7 +7,7 @@ import {repairMixedTransfer} from '../../src/repair-mixed-transfer.ts';
 
 const id='b0000000-0000-0000-0000-000000000001';
 const root='/ui/lines/'+id;
-const card=async()=>await (await request(root+'/card',{},'storekeeper')).json() as any;
+const card=async(role='storekeeper')=>await (await request(root+'/card',{},role)).json() as any;
 const receive=(data:object,role='storekeeper')=>request(root+'/receive',{method:'POST',
   headers:{'content-type':'application/json'},body:JSON.stringify(data)},role);
 const upd={number:'УПД-101',date:'2026-12-13',quantity:'3',confirmed:true};
@@ -85,6 +85,22 @@ test('Смешанный заказ · резерв 1 + закупка 1, оди
   await expect(advance('manager')).rejects.toThrow('полный резерв');
 });
 
+test('K1 — администратор подтверждает приёмку от своего имени в журнале строки и УПД',async()=>{
+  const {version,receiving,zones}=await card('admin');
+  expect(receiving.canAct).toBe(true);
+  expect(zones.length).toBeGreaterThan(0);
+  expect((await card('manager')).receiving.canAct).toBe(false);
+  const response=await receive({...upd,version},'admin');
+  expect(response.status).toBe(200);
+  const {receipt}=await response.json() as {receipt:string};
+  expect((await card()).step).toBe(9);
+  const {rows}=await pool.query(`select entity,user_id,role,comment from audit_log
+    where (entity='line' and entity_id=$1 and action='step' and details->>'receipt'=$2::uuid::text)
+       or (entity='receipt' and entity_id=$2 and action='create') order by entity`,[id,receipt]);
+  expect(rows).toEqual(['line','receipt'].map(entity=>({entity,user_id:USERS.admin,role:'admin',
+    comment:'Приёмку по УПД подтвердил администратор.'})));
+});
+
 test('K1 проверяет роль, версию, подтверждение, количество и формат файла до проведения',async()=>{
   const {version,receiving}=await card();
   expect(receiving.canAct).toBe(true);
@@ -130,4 +146,26 @@ test('Нет места на складе — приёмка откатывае�
   }
   expect((await receive(data)).status).toBe(200);
   expect((await card()).step).toBe(9);
+});
+
+test('K2 — администратор принимает задание, подтверждает размещение и переходит дальше',async()=>{
+  expect((await receive({...upd,version:(await card()).version})).status).toBe(200);
+  const post=(path:string,data:object,role='admin')=>request(path,{method:'POST',
+    headers:{'content-type':'application/json'},body:JSON.stringify({...data,confirmed:true})},role);
+  const k=await card('admin');
+  expect(k.transfer.canAct).toBe(true);
+  const transfer=(action:string,role='admin')=>post(root+'/transfer',{taskId:k.transfer.id,version:k.version,action},role);
+  expect((await transfer('done')).status).toBe(409);
+  expect((await transfer('seen','manager')).status).toBe(403);
+  expect((await transfer('seen')).status).toBe(200);
+  expect((await transfer('done','storekeeper')).status).toBe(409);
+  expect((await transfer('done')).status).toBe(200);
+  const {version,process,step,transfer:task}=await card('admin');
+  expect(task.done_at).toBeTruthy();
+  expect((await pool.query(`select id from audit_log where entity_id=$1 and field='zone_task'
+    and role='admin' and user_id=$2 and details->>'taskId'=$3 and comment is not null`,
+    [id,USERS.admin,k.transfer.id])).rowCount).toBe(2);
+  const res=await post('/lines/step',{dir:'next',line:{id,version,process,step}});
+  if(!res.ok) throw Error(await res.text());
+  expect((await card('admin')).step).toBe(step+1);
 });

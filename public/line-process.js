@@ -48,9 +48,15 @@ function renderTransfer(panel,card,send) {
   }
   if (t.seen_at) add('small','Просмотрено '+time(t.seen_at)+(t.done_at?' · Выполнено '+time(t.done_at):''));
   if (!t.done_at && t.canAct && !t.seen_at) {
-    add('small','Просмотр отметится автоматически, когда вы увидите конец состава заказа.');
+    if (t.adminPlacement) {
+      const accept=add('button',t.adminPlacement==='K2'?'Принять задание на размещение':'Принять задание на перемещение');
+      accept.type='button';
+      accept.dataset.goal='';
+      accept.dataset.acceptPlacement='';
+      add('small','После просмотра состава заказа задание закрепится за вами. Действие запишется в журнал.');
+    } else add('small','Просмотр отметится автоматически, когда вы увидите конец состава заказа.');
   } else if (!t.done_at && t.canAct) {
-    const button=add('button','Подтвердить выполнение');
+    const button=add('button',t.adminPlacement==='K2'?'Подтвердить размещение':t.adminPlacement?'Подтвердить перемещение':'Подтвердить выполнение');
     button.type='button';
     button.className='primary';
     button.dataset.goal = '';
@@ -106,7 +112,7 @@ function renderReceipt(panel,card,send) {
   form.className='zone-task';
   panel.append(form);
   if (!item.canAct) {
-    form.textContent='Приёмку по УПД подтверждает кладовщик в карточке строки.';
+    form.textContent='Приёмку по УПД подтверждает кладовщик или администратор в карточке строки.';
     return;
   }
   form.innerHTML=`
@@ -293,9 +299,11 @@ function renderDispatch(panel,card,send) {
     add('strong','Отгрузочная ведомость № '+doc.number+' · строк '+doc.affected);
     for (const [title,suffix] of [['Открыть ведомость',''],['Печать','/print']]) {
       const link=add('a',title);
-      link.href='/documents/shipments/'+doc.id+suffix;
-      link.target='_blank';
-      link.rel='noopener';
+      link.href='/documents/shipments/'+doc.id+(suffix || '?fromLine='+encodeURIComponent(card.id));
+      if (suffix) {
+        link.target='_blank';
+        link.rel='noopener';
+      }
     }
   }
   if (stage==='M12') {
@@ -345,21 +353,25 @@ function renderCustomerReceipt(panel,card,send) {
     parent.append(el);
     return el;
   };
+  box.classList.add('customer-receipt');
   add('strong','Получение товара клиентом');
   if (!card.customerReceipt.canConfirm || !card.route)
-    return add('p','Получение по этой строке отмечает менеджер после ответа клиента.');
+    return add('p','Получение по этой строке отмечает менеджер или администратор после ответа клиента.');
   if (card.route.blocks.length) return add('p',card.route.blocks.join(' '));
   const item=card.item;
-  add('p','Отгрузка № '+card.customerReceipt.number+' · '+item.article+' · '+Number(item.quantity)+' '+item.unit);
-  add('p','Свяжитесь с клиентом. Если ответа нет или есть расхождения, оставьте строку на N2a.');
-  const method=add('select','',add('label','Как клиент подтвердил получение '));
+  add('div','Отгрузка № '+card.customerReceipt.number+' · '+item.article+' · '+Number(item.quantity)+' '+item.unit);
+  add('small','Свяжитесь с клиентом. Если ответа нет или есть расхождения, оставьте строку на N2a.');
+  const fields=add('div','');
+  fields.className='receipt-fields';
+  const method=add('select','',add('label','Как клиент подтвердил получение',fields));
   add('option','Не указано',method).value='';
   for (const name of ['Телефон','Электронная почта','Мессенджер','Лично','Подписанный документ'])
     add('option',name,method);
-  const comment=add('textarea','',add('label','Комментарий (необязательно) '));
+  const comment=add('textarea','',add('label','Комментарий (необязательно)',fields));
   comment.maxLength=500;
-  comment.rows=2;
+  comment.rows=1;
   const label=add('label','');
+  label.className='receipt-confirm';
   const check=add('input','',label);
   check.type='checkbox';
   label.append(' Клиент подтвердил получение всего количества по строке №'+card.position);
@@ -368,8 +380,11 @@ function renderCustomerReceipt(panel,card,send) {
   button.className='primary';
   button.dataset.goal = '';
   button.dataset.testid='confirm-customer-receipt';
-  button.disabled=true;
-  check.onchange=()=>{ button.disabled=!check.checked; };
+  check.onchange=()=>{
+    button.disabled=!check.checked;
+    button.title=check.checked?'К цели':'Отметьте, что клиент подтвердил получение всего количества.';
+  };
+  check.onchange();
   button.onclick=async()=>{
     if (!check.checked || button.disabled) return;
     button.disabled=true;
@@ -381,8 +396,12 @@ function renderCustomerReceipt(panel,card,send) {
   };
 }
 
-function billingUrl(order,addInvoice=false) {
-  return '/documents/supplier-orders/'+encodeURIComponent(order.id)+(addInvoice?'?addInvoice=1':'')+'#billing';
+function supplierOrderUrl(order,lineId) {
+  return '/documents/supplier-orders/'+encodeURIComponent(order.id)+'?fromLine='+encodeURIComponent(lineId);
+}
+
+function billingUrl(order,lineId,addInvoice=false) {
+  return supplierOrderUrl(order,lineId)+(addInvoice?'&addInvoice=1':'')+'#billing';
 }
 
 function renderBilling(panel,card,send) {
@@ -396,11 +415,9 @@ function renderBilling(panel,card,send) {
   function hint(before,after,addInvoice=false) {
     const row=add('p',before);
     const link=document.createElement('a');
-    link.href=billingUrl(order,addInvoice);
-    link.target='_blank';
-    link.rel='noopener';
+    link.href=billingUrl(order,card.id,addInvoice);
     link.textContent='Счета и оплата';
-    link.title='Открыть '+order.number+' в новой вкладке';
+    link.title='Открыть '+order.number;
     row.append('«',link,'»',after);
   }
   const preview=order.preview;
@@ -425,9 +442,7 @@ function renderBilling(panel,card,send) {
     if (order.status==='new') {
       const p=add('p','');
       const link=document.createElement('a');
-      link.href='/documents/supplier-orders/'+encodeURIComponent(order.id)+'#order-head';
-      link.target='_blank';
-      link.rel='noopener';
+      link.href=supplierOrderUrl(order,card.id)+'#order-head';
       link.textContent='Открыть заказ поставщику';
       p.append('После согласования с поставщиком ',link,' и нажмите «Подтвердить заказ».');
     } else {
@@ -469,6 +484,21 @@ function renderBilling(panel,card,send) {
 }
 
 // TODO(АРМ): Разделить М4 на проверку потребности, сравнение предложений и подтверждение закупки. Показывать созданный заказ и следующий шаг.
+function addStockRefresh(parent, refresh, label='Обновить остаток') {
+  const box=document.createElement('div');
+  box.className='stock-refresh';
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=label;
+  button.onclick=refresh;
+  const status=document.createElement('span');
+  status.setAttribute('role','status');
+  status.dataset.updated=new Date().toLocaleTimeString('ru-RU');
+  status.textContent='Обновлено в '+status.dataset.updated;
+  box.append(button,status);
+  parent.append(box);
+}
+
 function renderMixedPurchase(panel,card,send,refreshStock) {
   const {stock,buy}=card.route.mixed;
   const qty=n=>[n.toLocaleString('ru-RU'),card.item.unit].filter(Boolean).join(' ');
@@ -529,12 +559,9 @@ function renderMixedPurchase(panel,card,send,refreshStock) {
   const supply=add('a','Проверить снабжение');
   supply.href='/supply?filter=all#supply-'+card.id;
   supply.target='_blank';
-  const refresh=add('button','Обновить остаток');
-  refresh.type='button';
-  refresh.onclick=refreshStock;
+  addStockRefresh(panel,refreshStock);
 }
 
-// TODO(АРМ): Показать ход, время и результат обновления остатков, отличать нулевой остаток от ошибки. Проверить обе темы.
 function renderReservation(panel,card,send,refreshStock) {
   const r=card.reservation;
   if(!r){
@@ -596,9 +623,69 @@ function renderReservation(panel,card,send,refreshStock) {
     };
     select.onchange();
   } else add('small','Свободного остатка нет. Резерв невозможен до поступления товара.');
-  const refresh=add('button','Обновить остаток');
-  refresh.type='button';
-  refresh.onclick=refreshStock;
+  addStockRefresh(box,refreshStock);
+}
+
+function renderWorkOrderLink(panel, card, send) {
+  const work = card.workOrderLink;
+  if (work.linked) {
+    const link = document.createElement('a');
+    link.href = '/documents/work-orders/' + encodeURIComponent(work.linked);
+    link.textContent = 'Открыть связанный заказ-наряд';
+    panel.append(link);
+    return;
+  }
+  const box = document.createElement('section');
+  box.className = 'work-order-link';
+  panel.append(box);
+  if (work.hint) {
+    box.textContent = work.hint;
+    return;
+  }
+  const context = [work.customer, work.car].filter(Boolean).join(' · ');
+  const info = document.createElement('strong');
+  info.textContent = context;
+  box.append(info);
+  const select = document.createElement('select');
+  if (work.orders.length) {
+    const label = document.createElement('label');
+    label.textContent = 'Заказ-наряд';
+    select.add(new Option('Выберите заказ-наряд', ''));
+    for (const order of work.orders) select.add(new Option(order.number+' · '+order.date, order.id));
+    if (work.orders.length === 1) select.selectedIndex = 1;
+    label.append(select);
+    box.append(label);
+  } else {
+    const empty = document.createElement('p');
+    empty.textContent = 'Нет доступных открытых заказов-нарядов для этого автомобиля и заказчика.';
+    box.append(empty);
+  }
+  function action(create) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const title = create ? 'Создать заказ-наряд и связать' : 'Связать с заказом-нарядом';
+    button.textContent = title;
+    if (!create || !work.orders.length) button.dataset.goal = '';
+    if (!create) {
+      select.onchange = () => {
+        button.disabled = !select.value;
+        button.title = button.disabled ? 'Выберите заказ-наряд' : 'К цели';
+      };
+      select.onchange();
+    }
+    button.onclick = async () => {
+      const target = create ? {kind:'create'} : {kind:'existing',id:select.value};
+      const order = create ? 'Новый заказ-наряд' : select.selectedOptions[0].text;
+      if (!confirm(title+'?\n'+context+'\n'+order+'\n'+card.item.name)) return;
+      button.disabled = true;
+      try {
+        await send('/ui/lines/'+card.id+'/work-order', {version:card.version,carId:work.carId,target,confirmed:true});
+      } finally { button.disabled = !create && !select.value; }
+    };
+    box.append(button);
+  }
+  if (work.orders.length) action(false);
+  action(true);
 }
 
 function renderLineProcess(panel, card, send, refreshStock) {
@@ -669,20 +756,18 @@ function renderLineProcess(panel, card, send, refreshStock) {
   if (card.receiving) return renderReceipt(panel,card,send);
   if (card.task) {
     const link = document.createElement('a');
-    link.href = '/documents/picking/'+card.task;
-    link.target = '_blank';
+    link.href = '/documents/picking/'+card.task+'?fromLine='+encodeURIComponent(card.id);
     link.textContent = 'Открыть задание на комплектацию';
     panel.append(link);
   }
   if (card.supplierOrder) {
     const link = document.createElement('a');
     const order=card.supplierOrder;
-    const docUrl='/documents/supplier-orders/'+encodeURIComponent(order.id);
+    const docUrl=supplierOrderUrl(order,card.id)+'#order-head';
     link.href = card.billing && order.status!=='new'
-      ? billingUrl(order,order.status==='confirmed' && order.preview?.bills.length===0)
+      ? billingUrl(order,card.id,order.status==='confirmed' && order.preview?.bills.length===0)
       : docUrl;
     link.textContent = (card.billing && order.status!=='new' ? 'Счета и оплата · ' : 'Заказ поставщику · ')+(card.supplierOrder.number || 'Открыть');
-    if (order.status==='new') link.target='_blank';
     panel.append(link);
   }
   if (card.dispatch && (card.dispatch.stage==='M12' || card.dispatch.document?.status!=='shipped'))
@@ -789,9 +874,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
   if (r.waitingLine) {
     const link=add('a','Открыть закупочную часть заказа');
     link.href='/line?card='+encodeURIComponent(r.waitingLine);
-    const refresh=add('button','Обновить состояние');
-    refresh.type='button';
-    refresh.onclick=refreshStock;
+    addStockRefresh(panel,refreshStock,'Обновить состояние');
   }
   if (card.purchase) {
     const p = card.purchase;
@@ -851,9 +934,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
     link.target='_blank';
     link.rel='noopener';
     add('br','');
-    const retry=add('button','Обновить остаток');
-    retry.type='button';
-    retry.onclick=refreshStock;
+    addStockRefresh(panel,refreshStock);
   }
   for (const doc of r.docs) add('small',doc.title + (doc.linked ? ' · документ найден' : ' · требуется подтверждение'));
   if (r.blocks.length && card.process==='happy' && (r.current.nodes.includes('M12') || r.current.nodes.includes('N2a'))) {
@@ -864,6 +945,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
       link.href='/documents/shipments';
     }
   }
+  if (card.workOrderLink) renderWorkOrderLink(panel,card,send);
   if (r.blocks.length) return;
   const photo = r.current.nodes.includes('K3');
   const upload = photo || r.docs.some(d=>!d.linked) ? add('input','') : null;
@@ -874,7 +956,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
     add('small',photo ? 'Фото необязательно · JPEG, PNG или WebP до 5 МБ' : 'Приложите документ до 5 МБ.');
   }
   const readiness = r.current.nodes.includes('M11') && r.next.nodes.includes('M12');
-  const action = readiness ? 'Готовность подтверждена → Оформить отгрузочную ведомость'
+  const action = r.next.nodes.includes('G3') ? 'Выдать в ремонтную зону → G3' : readiness ? 'Готовность подтверждена → Оформить отгрузочную ведомость'
     : r.next.nodes.includes('M9') ? 'Передать на комплектацию → M9'
     : photo ? 'Подтвердить комплектацию' : r.current.nodes.includes('M9') ? 'Сформировать задание → K3'
     : r.mixed?.existing ? 'Перейти на M4 с существующим заказом'

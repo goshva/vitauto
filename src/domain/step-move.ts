@@ -122,6 +122,10 @@ export function managerRecords(nodes:string[]) {
   return nodes.some(n=>['N1','P2','N2a','N3','N4','P3'].includes(n));
 }
 
+export function canConfirmCustomerReceipt(role:string) {
+  return role==='manager' || role==='admin';
+}
+
 export function canConfirmPicking(role: string) {
   return role === 'storekeeper' || role === 'admin';
 }

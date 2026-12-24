@@ -95,7 +95,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <script>${UI_SCRIPT}</script>
-  <link rel="stylesheet" href="/static/app.css?v=route-25">
+  <link rel="stylesheet" href="/static/app.css?v=work-32">
   ${active === 'tasks' ? '<link rel="stylesheet" href="/static/manager.css">' : ''}
   ${active === 'processes' ? '<link rel="stylesheet" href="/static/processes.css">' : ''}
   <script src="/static/login-return.js" defer></script>
@@ -106,7 +106,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   ${active === 'client-import' ? '<link rel="stylesheet" href="/static/order-parties.css"><script defer src="/static/order-parties.js"></script>' : ''}
   ${(active === 'unidentified'||active==='supply') ? '<script src="/static/part-search.js" defer></script>' : ''}
   ${active === 'supply' ? '<script src="/static/supply.js?v=compact-5" defer></script>' : ''}
-  ${(active === 'lines' || (active === 'unidentified' && who === 'admin')) ? '<script src="/static/line-confirm.js?v=route-11" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js?v=card-14" defer></script><script src="/static/line-catalog.js?v=goal-1" defer></script><link rel="stylesheet" href="/static/inline-catalog.css?v=neutral-1"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js?v=route-13" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=goal-20" defer></script>' : ''}
+  ${(active === 'lines' || (active === 'unidentified' && who === 'admin')) ? '<script src="/static/line-confirm.js?v=route-11" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js?v=card-14" defer></script><script src="/static/line-catalog.js?v=goal-1" defer></script><link rel="stylesheet" href="/static/inline-catalog.css?v=neutral-1"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js?v=work-25" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=work-28" defer></script>' : ''}
   <link rel="stylesheet" href="/static/action-icons.css">
   <link rel="stylesheet" href="/static/section-filters.css">
   <script defer src="/static/section-filters.js?v=invoices-2"></script>

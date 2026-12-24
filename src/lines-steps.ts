@@ -1,4 +1,4 @@
-import { canConfirmPicking, customerReceiptStep, managerRecords } from './domain/step-move.ts';
+import { canConfirmCustomerReceipt, canConfirmPicking, customerReceiptStep, managerRecords } from './domain/step-move.ts';
 import { lockOrder } from './order-scope.ts';
 import { checkDispatch } from './shipment-dispatch.ts';
 import type { Context } from 'hono';
@@ -191,14 +191,14 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     const step = processById(process)!.steps.find(s => s.n === first.process_step)!;
     const receivingByClient=customerReceiptStep(process,step.n);
     if (receivingByClient) {
-      if (role!=='manager' || !userIdOf(c))
-        throw new Problem(403,'step_role','Получение клиентом отмечает менеджер.');
+      if (!canConfirmCustomerReceipt(role) || !userIdOf(c))
+        throw new Problem(403,'step_role','Получение клиентом отмечает менеджер или администратор.');
       if (!single || !confirmed || !input.customerReceipt || attachment || reserve || first.operation!=='sale')
         throw new Problem(409,'review_required','Подтвердите получение клиентом в карточке строки.');
     } else if (input.customerReceipt) throw new Problem(409,'wrong_step','Строка уже не на этапе получения.');
     if (step.nodes.includes('M12') && target.nodes.includes('K5')) {
-      if (role!=='manager' || !userIdOf(c))
-        throw new Problem(403,'step_role','Передать ведомость кладовщику может менеджер.');
+      if (!['manager','admin'].includes(role) || !userIdOf(c))
+        throw new Problem(403,'step_role','Передать ведомость кладовщику может менеджер или администратор.');
       if (!confirmed || attachment || reserve)
         throw new Problem(409,'review_required','Подтвердите передачу сформированной ведомости.');
       await checkDispatch(client,rows.map(l=>l.id),'M12');
@@ -301,6 +301,9 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
       await record(c, {
         entity: 'line', entityId: line.id, action: 'step',
         field: 'process_step', oldValue: String(line.process_step), newValue: String(target.n),
+        comment:role!=='admin' ? undefined
+          : receivingByClient ? 'Администратор отметил получение товара клиентом на N2a.'
+          : assembly ? 'Администратор подтвердил комплектацию K3.' : undefined,
         details: { process, orderKey, accepting, nodes: step.nodes, stepRoles: step.roles, evidence, confirmed, reserve:review.reserve,
           customerReceipt:receivingByClient ? {...input.customerReceipt,shipment:facts.shipment,quantity:facts.qty} : undefined,
           fromStatus:line.status, toStatus:review.result, warnings:review.warnings,mixedOrder },
