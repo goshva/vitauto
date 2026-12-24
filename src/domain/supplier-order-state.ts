@@ -8,7 +8,7 @@
 //
 // Таблица одна: название, статус строк и переходы описывают одно состояние.
 
-export const SUPPLIER_ORDER_STATUSES = ['new', 'confirmed', 'received', 'cancelled'] as const;
+export const SUPPLIER_ORDER_STATUSES = ['new', 'confirmed', 'received', 'cancelled', 'closed'] as const;
 
 export type SupplierOrderStatus = (typeof SUPPLIER_ORDER_STATUSES)[number];
 
@@ -22,13 +22,15 @@ interface StateSpec {
    * При получении — в «На склад»: товар едет на склад, размещение отдельным шагом.
    */
   lineStatus: string | null;
-  next: SupplierOrderStatus[];
+  next: Exclude<SupplierOrderStatus, 'closed'>[];
 }
 
 export const SUPPLIER_ORDER_STATES: Record<SupplierOrderStatus, StateSpec> = {
   new: { title: 'Черновик', lineStatus: null, next: ['confirmed', 'cancelled'] },
   confirmed: { title: 'Подтверждён', lineStatus: null, next: ['received', 'cancelled'] },
   received: { title: 'Получен', lineStatus: 'to_stock', next: [] },
+  // Закрытый заказ можно прочитать. Команды перехода в closed нет.
+  closed: { title: 'Закрыт', lineStatus: null, next: [] },
   cancelled: { title: 'Отменён', lineStatus: 'new', next: [] },
 };
 
@@ -39,7 +41,7 @@ const titleOf = (status: string): string =>
 export function checkSupplierOrderTransition(from: string, to: string): string | null {
   const state = SUPPLIER_ORDER_STATES[from as SupplierOrderStatus];
   if (!state) return `Неизвестное состояние заказа поставщику «${from}»`;
-  if (state.next.includes(to as SupplierOrderStatus)) return null;
+  if (state.next.some(target => target === to)) return null;
 
   return state.next.length === 0
     ? `Заказ поставщику уже в состоянии «${state.title}» — переходов нет`

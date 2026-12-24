@@ -6,7 +6,7 @@ import { Problem, problemResponse } from './problem.ts';
 import { record } from './audit.ts';
 import { deliveryBlockersOf, compositionSnapshotOf } from './supplier-orders-rules.ts';
 import { checkDocAuthor } from './doc-author.ts';
-import { SUPPLIER_ORDER_STATES, type SupplierOrderStatus } from './domain/supplier-order-state.ts';
+import { deletionDenial, keepCustomerDemand, supplierOrderDeleted } from './domain/supplier-order-deletion.ts';
 import { loadSupplierOrder, type OrderHead } from './supplier-orders-read.ts';
 
 // ЛОГИЧЕСКОЕ УДАЛЕНИЕ ЗАКАЗА ПОСТАВЩИКУ (TASK 10.11).
@@ -54,19 +54,9 @@ export async function deleteSupplierOrder(c: Context, id: string): Promise<Respo
     throw e;
   }
 
-  // DEC-OWNER-15: закрытый заказ удаляет только администратор.
-  if (head.status === 'closed' && roleOf(c) !== 'admin') {
-    return problemResponse(c, new Problem(403, 'forbidden',
-      `Закрытый заказ ${head.number ?? id} может удалить только администратор.`));
-  }
-
-  // Черновик — как раньше; закрытый — по DEC-OWNER-15; остальные статусы не расширяем.
-  if (head.status !== 'new' && head.status !== 'closed') {
-    return problemResponse(c, new Problem(409, 'bad_transition',
-      `Удалить можно черновик, а закрытый — только администратору. Заказ ${head.number} в состоянии ` +
-      `«${SUPPLIER_ORDER_STATES[head.status as SupplierOrderStatus]?.title ?? head.status}». `
-      + 'Удаление в других состояниях требует отдельного решения владельца.'));
-  }
+  const number = head.number ?? id;
+  const denial = deletionDenial(head.status, roleOf(c), number);
+  if (denial) return problemResponse(c, new Problem(denial.status, denial.code, denial.message));
 
   const client = await pool.connect();
   try {
@@ -90,19 +80,10 @@ export async function deleteSupplierOrder(c: Context, id: string): Promise<Respo
       return problemResponse(c, new Problem(404, 'not_found', `Заказ поставщику ${id} не найден`));
     }
     const statusNow = locked.rows[0]!.status;
-    // DEC-OWNER-15 (под блокировкой): закрытый — только администратор.
-    if (statusNow === 'closed' && roleOf(c) !== 'admin') {
+    const lockedDenial = deletionDenial(statusNow, roleOf(c), number);
+    if (lockedDenial) {
       await client.query('rollback');
-      return problemResponse(c, new Problem(403, 'forbidden',
-        `Закрытый заказ ${head.number ?? id} может удалить только администратор.`));
-    }
-    // Черновик — как раньше; закрытый — по DEC-OWNER-15; остальные статусы не расширяем.
-    if (statusNow !== 'new' && statusNow !== 'closed') {
-      await client.query('rollback');
-      return problemResponse(c, new Problem(409, 'bad_transition',
-        `Удалить можно черновик, а закрытый — только администратору. Заказ ${head.number ?? id} в состоянии ` +
-        `«${SUPPLIER_ORDER_STATES[statusNow as SupplierOrderStatus]?.title ?? statusNow}». `
-        + 'Удаление в других состояниях требует отдельного решения владельца.'));
+      return problemResponse(c, new Problem(lockedDenial.status, lockedDenial.code, lockedDenial.message));
     }
     // Авторство под той же блокировкой (результат `checkDocAuthor` на отдельном соединении
     // согласован с этим состоянием: для `admin` — всегда, иначе `author_id = $actor`).
@@ -115,8 +96,8 @@ export async function deleteSupplierOrder(c: Context, id: string): Promise<Respo
     // Та же блокировка удерживает строки, пока идёт проверка приходного контура (O-5):
     // создание прихода, которое проставляет `line.receipt_id`, ждёт нашего commit,
     // поэтому приход, не видимый на момент проверки, не может появиться «внутри» решения.
-    const lines = await client.query<{ id: string; nomenclature_id: string | null }>(
-      `select id, nomenclature_id from line
+    const lines = await client.query<{ id: string; nomenclature_id: string | null; customer_order_id: string | null; operation: string | null }>(
+      `select id, nomenclature_id, customer_order_id, operation from line
         where supplier_order_id = $1 and not deleted order by id for update`,
       [id],
     );
@@ -146,13 +127,13 @@ export async function deleteSupplierOrder(c: Context, id: string): Promise<Respo
       if (!line.nomenclature_id) continue;
       if (await releaseLogged(c,client,line.nomenclature_id,line.id,'Отмена закупки')) reservedReleased++;
     }
-    // Preserve customer demand when cancelling a supplier document.
+    const retained = lines.rows.filter(keepCustomerDemand).map(line => line.id);
     const detached = await client.query(
-      `update line set deleted = customer_order_id is null or operation='purchase',
-         deleted_at=case when customer_order_id is null or operation='purchase' then now() else null end,
+      `update line set deleted = not (id=any($2::uuid[])),
+         deleted_at=case when id=any($2::uuid[]) then null else now() end,
          status=case when customer_order_id is not null then 'new' else status end,
          supplier_order_id=null,version=version+1,updated_at=now()
-       where supplier_order_id=$1 and not deleted`,[id]);
+       where supplier_order_id=$1 and not deleted`,[id, retained]);
     // ... и сам заказ — только признак удаления, запись остаётся в базе.
     await client.query(
       `update supplier_order set deleted_at = now(), version = version + 1 where id = $1`,
@@ -164,11 +145,7 @@ export async function deleteSupplierOrder(c: Context, id: string): Promise<Respo
     await record(c, {
       entity: 'supplier_order', entityId: id, action: 'delete',
       comment: 'документ удалён (логически)',
-      details: {
-        releasedLines: detached.rowCount ?? 0,
-        reservedReleased,
-        lines: snapshot ?? [],
-      },
+      details: supplierOrderDeleted(statusNow, snapshot, detached.rowCount ?? 0, reservedReleased, retained),
     }, client, { strict: true });
 
     await client.query('commit');

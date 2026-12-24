@@ -44,3 +44,28 @@ test('Пустой месяц без окладов не даёт деления
   expect(payroll(summarize(plan), 0)).toEqual({ salaryBase: 0, piece: 0, net: 0, total: 0, coveragePct: 0 });
   expect(attributeByRole(plan, {})[0]?.total).toBe(0);
 });
+
+test('Закрытый заказ доступен для чтения, но команды закрытия и повторного открытия нет', async () => {
+  const { SUPPLIER_ORDER_STATUSES, checkSupplierOrderTransition } = await import('../../src/domain/supplier-order-state.ts');
+  const { deletionDenial } = await import('../../src/domain/supplier-order-deletion.ts');
+  for (const status of SUPPLIER_ORDER_STATUSES) {
+    expect(checkSupplierOrderTransition(status, 'closed')).toBeTruthy();
+    expect(checkSupplierOrderTransition('closed', status)).toBeTruthy();
+    expect(deletionDenial(status, 'admin', 'A') === null).toBe(['new', 'closed'].includes(status));
+    expect(deletionDenial(status, 'manager', 'A') === null).toBe(status === 'new');
+  }
+  expect(deletionDenial('closed', 'manager', 'A')?.status).toBe(403);
+  expect(deletionDenial('unknown', 'admin', 'A')?.status).toBe(409);
+});
+
+test('Отмена закупки отделяет клиентскую потребность и не допускает неполного снимка', async () => {
+  const { keepCustomerDemand, supplierOrderDeleted } = await import('../../src/domain/supplier-order-deletion.ts');
+  expect(keepCustomerDemand({ customer_order_id: null, operation: 'sale' })).toBe(false);
+  expect(keepCustomerDemand({ customer_order_id: 'a', operation: 'sale' })).toBe(true);
+  expect(keepCustomerDemand({ customer_order_id: 'a', operation: null })).toBe(true);
+  expect(keepCustomerDemand({ customer_order_id: 'a', operation: 'purchase' })).toBe(false);
+  expect(() => supplierOrderDeleted('new', [], 1, 0, [])).toThrow();
+  expect(supplierOrderDeleted('closed', null, 0, 0, [])).toMatchObject({
+    event: 'SupplierOrderDeleted', schemaVersion: 1, previousStatus: 'closed', lines: [],
+  });
+});

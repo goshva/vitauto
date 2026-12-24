@@ -1042,3 +1042,35 @@ describe('TASK 10.13 · целостность истории O-1 (три сос
     expect(historical.lines).toEqual([]);
   });
 });
+
+test('Удаление закупки сохраняет клиентскую заявку и фиксирует решение вместе со снимком', async () => {
+  const purchase = await orderedLine();
+  const order = await draftOrder([purchase]);
+  const demand = await orderedLine2(order);
+  await pool.query("update line set operation='sale', customer_order_id=(select id from customer_order where number='TEST-HAPPY-001') where id=$1", [demand]);
+  const before = (await pool.query('select customer_order_id from line where id=$1', [demand])).rows[0];
+  expect(before.customer_order_id).toBeTruthy();
+  expect((await del('/supplier-orders/' + order)).status).toBe(200);
+  expect((await lineState(purchase)).deleted).toBe(true);
+  const after = await pool.query('select customer_order_id,deleted,status,supplier_order_id from line where id=$1', [demand]);
+  expect(after.rows[0]).toMatchObject({ customer_order_id: before.customer_order_id, deleted: false,
+    status: 'new', supplier_order_id: null });
+  const result = await pool.query("select details from audit_log where entity='supplier_order' and entity_id=$1 and action='delete'", [order]);
+  expect(result.rows).toHaveLength(1);
+  const details = result.rows[0].details;
+  expect(details).toMatchObject({ event: 'SupplierOrderDeleted', schemaVersion: 1, previousStatus: 'new',
+    releasedLines: 2, retainedLineIds: [demand] });
+  expect(details.lines.map((l: { id: string }) => l.id).sort()).toEqual([purchase, demand].sort());
+});
+
+test('Внешний ключ отклоняет несуществующий заказ и физическое удаление связанного заказа', async () => {
+  const line = await orderedLine();
+  const order = await draftOrder([line]);
+  for (const [sql, value] of [
+    ['update line set supplier_order_id=gen_random_uuid() where id=$1', line],
+    ['delete from supplier_order where id=$1', order],
+  ] as const) {
+    await expect(pool.query(sql, [value])).rejects.toMatchObject({ code: '23503', constraint: 'line_supplier_order_fk' });
+  }
+  expect((await lineState(line)).supplier_order_id).toBe(order);
+});

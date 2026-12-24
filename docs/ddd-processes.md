@@ -12,6 +12,7 @@
 | Заказ поставщику | new | Черновик | confirmed, cancelled |
 | Заказ поставщику | confirmed | Подтверждён | received, cancelled |
 | Заказ поставщику | received | Получен | — |
+| Заказ поставщику | closed | Закрыт | — |
 | Заказ поставщику | cancelled | Отменён | — |
 | Счёт | draft | Черновик | sent |
 | Счёт | sent | Отправлен | paid |
