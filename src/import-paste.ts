@@ -8,25 +8,12 @@ import { excelTemplate, readOrder } from './import-excel.ts';
 import { matchImportedParts } from './import-matching.ts';
 import { templateText } from './import-template.ts';
 import { orderCustomers, selectedContract } from './import-customers.ts';
-import { importPanel, pastePreview, issues } from './views/import-paste.ts';
+import { importPanel, issues } from './views/import-paste.ts';
 import { layout } from './views/html.ts';
 import { clientSheetPage } from './lines-import-panel.ts';
 
-// Заявка из буфера обмена и шаблон для неё (ФТ v2 п. 8).
-//
-// «Заявка вставляется из буфера обмена (Ctrl+V) построчно, без порчи чисел. В шапке
-// документа — поля „Гос. номер“, флажок „Срочно“, поле „База“».
-//
-// Порядок работы задуман такой: оператор скачивает ШАБЛОН, заполняет его в Excel —
-// или прямо в буфере, — и вставляет ЦЕЛИКОМ, вместе с шапкой. Разбор шапку распознаёт
-// и пропускает, поэтому «вырезать заголовки» не нужно.
-
 export const importPaste = new Hono();
 
-// --- GET /ui/lines/template — отдать шаблон файлом -----------------------------------
-//
-// Файлом, а не текстом на экране: заполняют его в Excel, а оттуда копируют.
-// Копирование с экрана сохранило бы разметку и разделило колонки пробелами.
 importPaste.get('/ui/lines/template', (c) => {
   if (c.req.query('format') === 'xlsx') return c.body(excelTemplate(), 200, {
     'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -40,7 +27,7 @@ importPaste.get('/ui/lines/template', (c) => {
   });
 });
 
-// --- GET /ui/lines/paste-form — открыть форму вставки --------------------------------
+// --- GET /ui/lines/paste-form — открыть форму загрузки --------------------------------
 importPaste.get('/ui/lines/paste-form', async (c) => {
   const paste = importPanel(templateText(), await orderCustomers());
   if (c.req.header('HX-Request')) return c.html(paste);
@@ -49,44 +36,35 @@ importPaste.get('/ui/lines/paste-form', async (c) => {
 });
 
 // --- POST /ui/lines/paste — разобрать и создать заказ --------------------------------
-importPaste.post('/ui/lines/paste-preview', async c => {
-  const form = await c.req.parseBody();
-  const parsed=await readOrder(form.workbook, String(form.pasted ?? ''));
-  return c.html(pastePreview(parsed,await matchImportedParts(pool,parsed.rows)));
-});
-
 importPaste.post('/ui/lines/paste', async (c) => {
   const noRight = guard(c, 'request.create');
   if (noRight) return problemResponse(c, noRight);
 
   const form = await c.req.parseBody();
-  const text = String(form.pasted ?? '');
   const customerId = String(form.customerId ?? '');
   const contractId = String(form.contractId ?? '');
   function invalid(messages: string[]) {
     // При ошибке меняем только блок сообщений, сохраняя файл и выбор в форме.
-    c.header('HX-Retarget', '#paste-preview');
+    c.header('HX-Retarget', '#import-errors');
     c.header('HX-Reswap', 'innerHTML');
     return c.html(issues(messages), 400);
   }
 
-  const routed = form.matching === 'manual' || form.matching === 'exact' || (form.workbook instanceof File && !!form.workbook.name);
-  const { rows, errors } = await readOrder(form.workbook, text);
-  if (!rows.length || (routed && errors.length)) {
+  const { rows, errors } = await readOrder(form.workbook);
+  if (!rows.length || errors.length) {
     return invalid(errors.length ? errors : ['Ни одной строки с наименованием и количеством.']);
   }
 
   const client = await pool.connect();
   try {
     await client.query('begin');
-    // Старые текстовые запросы без формы не передают договор.
-    const contract = routed || contractId ? await selectedContract(client, customerId, contractId) : null;
-    if ((routed || contractId) && !contract) {
+    const contract = await selectedContract(client, customerId, contractId);
+    if (!contract) {
       await client.query('rollback');
       return invalid(['Выберите заказчика и его действующий договор. Если справочник изменился, обновите страницу.']);
     }
 
-    // Заказ один на всю вставку: «Заказ клиента» — документ, а не набор строк.
+    // Заказ один на весь файл: «Заказ клиента» — документ, а не набор строк.
     await client.query("select pg_advisory_xact_lock(hashtext('customer_order:ЗК'))");
     const seq = await client.query<{ n: string }>(
       `select (coalesce(max(nullif(regexp_replace(number, '[^0-9]', '', 'g'), '')::numeric), 0) + 1)::text as n
@@ -103,9 +81,9 @@ importPaste.post('/ui/lines/paste', async (c) => {
     );
     const orderId = order.rows[0]!.id;
 
-    await insertImportedRows(client,rows,orderId,`ВИТ-${number}`,customerId,contractId,userIdOf(c),routed);
+    await insertImportedRows(client,rows,orderId,`ВИТ-${number}`,customerId,contractId,userIdOf(c));
     await client.query('commit');
-    if (routed && c.req.header('HX-Request')) {
+    if (c.req.header('HX-Request')) {
       c.header('HX-Redirect', '/lines?view=sales&tasks=all&number=' + encodeURIComponent('ВИТ-' + number));
       return c.body(null, 200);
     }
@@ -121,7 +99,7 @@ importPaste.post('/ui/lines/paste', async (c) => {
 });
 
 export async function insertImportedRows(client:PoolClient,rows:ParsedRow[],orderId:string,internalNumber:string,
-  customerId:string,contractId:string,actor:string|null,routed:boolean,start:1|3=3) {
+  customerId:string,contractId:string,actor:string|null) {
   const matches=await matchImportedParts(client,rows);
   for (const [index,row] of rows.entries()) {
     const id = await client.query<{ id: string }>(
@@ -129,10 +107,10 @@ export async function insertImportedRows(client:PoolClient,rows:ParsedRow[],orde
                          nomenclature_id, comment, urgency, territory, internal_order_number,
                          customer_id, author_id, process_id, process_step, contract_id)
        values ($1, 'sale', 'new', $2, current_date,
-               $3, null, $4, $5, $6, $8, $9, case when $7 then 'happy' end, case when $7 then $11::int end, $10)
+               $3, null, $4, $5, $6, $7, $8, 'happy', 3, $9)
        returning id`,
       [orderId, row.quantity, matches[index],
-        /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, internalNumber, routed, customerId || null, actor, contractId || null,start],
+        /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, internalNumber, customerId, actor, contractId],
     );
     const lineId = id.rows[0]!.id;
 

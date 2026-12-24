@@ -34,6 +34,7 @@ export async function sendOrderGroups(c:Context) {
     }
     messages.unshift('Переведено строк — '+moved+' из '+chosen.reduce((n,g)=>n+g.lines.length,0)+'.');
   }
-  const filters={number:String(form.get('number')??''),page:String(Number(form.get('page'))||1)};
+  const filters={...Object.fromEntries(['number','customer','status','dateFrom','dateTo'].map(key=>[key,String(form.get(key)??'')])),
+    page:String(Number(form.get('page'))||1)};
   return c.html(await orderIndex(op,filters,role,messages.join(' ')));
 }

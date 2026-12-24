@@ -5,6 +5,23 @@ function setupOrderParties(box) {
   const customer = box.querySelector('[name=customerId]');
   const contract = box.querySelector('[name=contractId]');
   const hint = box.querySelector('[role=status]');
+  const form = box.closest('form');
+  const first = form.querySelector('[data-step="1"]');
+  const second = form.querySelector('[data-step="2"]');
+  function showUpload(upload) {
+    first.hidden = upload;
+    second.hidden = !upload;
+    form.elements.workbook.disabled = !upload;
+    second.querySelector('[type=submit]').disabled = !upload;
+    (upload ? second : first).querySelector('h3').focus();
+  }
+  first.querySelector('[data-next]').addEventListener('click', () => {
+    if (!customer.reportValidity() || contract.disabled || !contract.reportValidity()) return;
+    second.querySelector('[data-selection]').textContent =
+      customer.selectedOptions[0].text + ' · ' + contract.selectedOptions[0].text;
+    showUpload(true);
+  });
+  second.querySelector('[data-back]').addEventListener('click', () => showUpload(false));
   const all = Array.from(customer.options).slice(1);
   const normalize = value => value.trim().toLowerCase().replaceAll('ё', 'е');
   function showSelection() {

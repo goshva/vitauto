@@ -44,24 +44,24 @@ test('Excel загружает все позиции заказа длиннее
   ]);
   utils.book_append_sheet(book, sheet, 'Детали');
   const file = new File([write(book, {type:'array', bookType:'xlsx'})], 'заказ.xlsx');
-  expect((await readOrder(file,'')).rows).toHaveLength(501);
+  expect((await readOrder(file)).rows).toHaveLength(501);
 });
 
 test('Excel сохраняет артикул и дробное количество, не округляет ошибочные значения', async () => {
   const response = await request('/ui/lines/template?format=xlsx');
   const template = new File([await response.arrayBuffer()], 'template.xlsx');
-  expect((await readOrder(template,'')).rows).toMatchObject([
-    {name:'Фильтр масла двигателя', article:'FLT-OIL-001'},
-    {name:'Колодки передние, комплект', article:'КЛ-000742'},
+  expect((await readOrder(template)).rows).toMatchObject([
+    {name:'Фильтр масляный', article:'FLT-OIL-001'},
+    {name:'Деталь по описанию клиента', article:'ART-CLIENT-002'},
   ]);
   for (const ext of ['xls','xlsx'] as const) {
-    const parsed = await readOrder(workbook(ext), '');
+    const parsed = await readOrder(workbook(ext));
     expect(parsed.errors).toEqual([]);
     expect(parsed.rows[1]?.article).toBe('000123');
     expect(parsed.rows[1]?.quantity).toBe('1.5');
   }
-  expect((await readOrder(workbook('xlsx',true), '')).errors).toHaveLength(1);
-  expect((await readOrder(workbook('xlsx'), 'Вставка')).errors).toHaveLength(1);
+  expect((await readOrder(workbook('xlsx',true))).errors).toHaveLength(1);
+  expect((await readOrder(undefined)).errors).toHaveLength(1);
 });
 
 test('Один заказ, две отдельные строки M2, привязка с сохранением ФАКТ', async () => {
@@ -160,7 +160,7 @@ test('CSV · точный артикул или название, конфлик
     form.set('customerId','66666666-6666-6666-6666-666666666601');
     form.set('contractId','ee000000-0000-0000-0000-000000000003');
     const send=(suffix:string)=>request('/ui/lines/paste'+suffix,{method:'POST',body:form},'manager');
-    expect(await (await send('-preview')).text()).toContain('Автоматически привяжутся · 3. На сверку · 3.');
+    expect((await send('-preview')).status).toBe(404);
     expect((await send('')).status).toBe(200);
     const {rows}=await pool.query(`select f.fact_name,n.name from line l join line_fact f on f.id=l.id
       left join nomenclature n on n.id=l.nomenclature_id`);

@@ -1,3 +1,4 @@
+import { uploadCsv } from '../helpers/order-file.ts';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { request } from '../helpers/request.ts';
 import { seedExtra, seedProcess, seedRefs } from '../../db/seed.ts';
@@ -13,13 +14,6 @@ import { parseQuantity } from '../../src/import-numbers.ts';
 // ТИХАЯ: строка создастся, количество будет неверным, и заметят это на складе.
 
 const CUSTOMER = '66666666-6666-6666-6666-666666666601';
-
-const uiPost = (url: string, body: Record<string, string>) =>
-  request(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(body).toString(),
-  });
 
 const text = async (url: string) => {
   const r = await request(url, { headers: { accept: 'text/html' } });
@@ -47,9 +41,9 @@ describe('№8 · шаблон, который можно заполнить', (
     expect(body.split('\r\n')[0], 'разделитель не «;»').toContain(';');
   });
 
-  test('шапка шаблона называет все колонки, включая «База»', () => {
+  test('шапка шаблона называет все колонки, включая «Территория»', () => {
     const head = templateText().replace(/^\uFEFF/, '').split('\r\n')[0]!;
-    for (const col of ['Наименование', 'Артикул', 'Кол-во', 'Ед.', 'Гос. номер', 'Срочно', 'База']) {
+    for (const col of ['Наименование', 'Артикул', 'кол-во', 'ед. изм.', 'Машина ГРЗ', 'Срочность', 'Территория']) {
       expect(head, `колонки «${col}» нет в шаблоне`).toContain(col);
     }
   });
@@ -60,11 +54,14 @@ describe('№8 · шаблон, который можно заполнить', (
     expect(lines[1]).toContain('FLT-OIL-001');
   });
 
-  test('форма вставки показывает образец и ссылку на шаблон', async () => {
+  test('форма загрузки показывает образец и ссылку на шаблон', async () => {
     const { status, body } = await text('/ui/lines/paste-form');
     expect(status).toBe(200);
     expect(body).toContain('data-testid="paste-template-link"');
-    expect(body).toContain('data-testid="paste-input"');
+    expect(body).not.toContain('data-testid="paste-input"');
+    expect(body).not.toContain('Проверить строки');
+    expect(body).toContain('data-step="2" hidden');
+    expect(body).toContain('<summary>Правила загрузки</summary>');
     expect(body).toContain('data-testid="paste-example-text"');
   });
 
@@ -177,7 +174,7 @@ describe('№8 · вставка создаёт заказ', () => {
     const pasted = 'Наименование;Артикул;Кол-во;Ед.;Гос. номер;Срочно;База;№ заказа\n'
       + 'Фильтр масляный;FLT-OIL-001;2;шт;А123ВС77;да;Склад на Ленина;З-1001';
 
-    const r = await uiPost('/ui/lines/paste', { pasted, customerId: CUSTOMER });
+    const r = await uploadCsv(pasted, CUSTOMER);
     expect(r.status).toBe(200);
     expect(await r.text()).toContain('data-testid="paste-done"');
 
@@ -188,7 +185,7 @@ describe('№8 · вставка создаёт заказ', () => {
 
     expect(line.rows[0]!.status).toBe('новый'.replace('новый', 'new'));
     expect(line.rows[0]!.quantity, 'количество испорчено').toBe('2.00');
-    expect(line.rows[0]!.urgency, '«Срочно» не попало в строку').toBe('Срочно');
+    expect(line.rows[0]!.urgency, '«Срочно» не попало в строку').toBe('да');
     expect(line.rows[0]!.territory, '«База» не попала в строку').toBe('Склад на Ленина');
 
     // Гос. номер — в факте заявки: он относится к машине, а не к позиции.
@@ -206,7 +203,7 @@ describe('№8 · вставка создаёт заказ', () => {
 
   test('число из Excel не портится: «1 234,56» доходит как 1234.56', async () => {
     const pasted = 'Наименование;Кол-во\nМасло моторное;1\u00a0234,56';
-    await uiPost('/ui/lines/paste', { pasted, customerId: CUSTOMER });
+    await uploadCsv(pasted, CUSTOMER);
 
     const r = await pool.query<{ quantity: string }>(
       `select quantity::text from line order by created_at desc limit 1`);
@@ -218,7 +215,7 @@ describe('№8 · вставка создаёт заказ', () => {
       `select count(*)::text n from customer_order`)).rows[0]!.n);
 
     const pasted = 'Наименование;Кол-во\nФильтр;2\nКолодки;1\nСвеча;4';
-    await uiPost('/ui/lines/paste', { pasted, customerId: CUSTOMER });
+    await uploadCsv(pasted, CUSTOMER);
 
     const after = Number((await pool.query<{ n: string }>(
       `select count(*)::text n from customer_order`)).rows[0]!.n);
@@ -227,7 +224,7 @@ describe('№8 · вставка создаёт заказ', () => {
 
   test('позиция сопоставляется с номенклатурой по артикулу', async () => {
     const pasted = 'Наименование;Артикул;Кол-во\nЧто угодно;FLT-OIL-001;1';
-    await uiPost('/ui/lines/paste', { pasted, customerId: CUSTOMER });
+    await uploadCsv(pasted, CUSTOMER);
 
     const r = await pool.query<{ nomenclature_id: string | null }>(
       `select nomenclature_id from line order by created_at desc limit 1`);
@@ -239,9 +236,7 @@ describe('№8 · вставка создаёт заказ', () => {
     const before = Number((await pool.query<{ n: string }>(
       `select count(*)::text n from customer_order`)).rows[0]!.n);
 
-    const r = await uiPost('/ui/lines/paste', {
-      pasted: 'Наименование;Кол-во\nКолодки;две штуки', customerId: CUSTOMER,
-    });
+    const r = await uploadCsv('Наименование;Кол-во\nКолодки;две штуки', CUSTOMER);
     expect(r.status).toBe(400);
     expect(await r.text()).toContain('data-testid="paste-errors"');
 
@@ -250,27 +245,30 @@ describe('№8 · вставка создаёт заказ', () => {
     expect(after, 'заказ создан из мусора').toBe(before);
   });
 
-  test('пустая вставка объясняется словами', async () => {
-    const r = await uiPost('/ui/lines/paste', { pasted: '', customerId: CUSTOMER });
+  test('текст без файла отклоняется', async () => {
+    const r = await request('/ui/lines/paste', {method:'POST', body:new URLSearchParams({pasted: templateText()})});
     expect(r.status).toBe(400);
-    expect(await r.text()).toContain('Пусто');
+    expect(await r.text()).toContain('Прикрепите файл');
   });
 });
 
 describe('№8 · строки заявки не ломают существующие', () => {
   test('загруженные строки видны в списке', async () => {
     const pasted = 'Наименование;Артикул;Кол-во\nФильтр масляный;FLT-OIL-001;2';
-    await uiPost('/ui/lines/paste', { pasted, customerId: CUSTOMER });
+    await uploadCsv(pasted, CUSTOMER);
 
     const { body } = await text('/lines');
     expect(body, 'загруженной строки нет в списке').toContain('Фильтр масляный');
   });
 
-  test('неопознанная позиция попадает в неопознанные', async () => {
+  test('неопознанная позиция из файла поступает на сверку M2', async () => {
     const pasted = 'Наименование;Артикул;Кол-во\nСтранная деталь;НЕТ-ТАКОГО;1';
-    await uiPost('/ui/lines/paste', { pasted, customerId: CUSTOMER });
+    await uploadCsv(pasted, CUSTOMER);
 
-    const { body } = await text('/unidentified');
+    const { rows } = await pool.query(`select process_id, process_step, nomenclature_id from line
+      join line_fact using(id) where fact_name='Странная деталь'`);
+    expect(rows).toEqual([{process_id:'happy', process_step:3, nomenclature_id:null}]);
+    const { body } = await text('/lines?view=sales&tasks=all');
     expect(body, 'неопознанная позиция не попала на свой экран').toContain('Странная деталь');
   });
 });

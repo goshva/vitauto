@@ -1,3 +1,4 @@
+import { uploadCsv } from '../helpers/order-file.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { request } from '../helpers/request.ts';
 import { resetTo, seedRefs } from '../../db/seed.ts';
@@ -37,15 +38,11 @@ const post = (url: string, body: unknown, cookie?: string) =>
     body: JSON.stringify(body),
   });
 
-/** Строка, созданная ЧЕРЕЗ ПРИЛОЖЕНИЕ: у неё процесса нет по построению. */
+
 async function pasteLine(marker: string): Promise<{ id: string; processId: string | null }> {
   const pasted = `${HEAD}\nФильтр масляный;FLT-OIL-001;1;шт;;;Склад;${marker}`;
-  const r = await request('/ui/lines/paste', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ pasted, customerId: '' }).toString(),
-  });
-  expect(r.status, 'вставка листа не сработала').toBe(200);
+  const r = await uploadCsv(pasted);
+  expect(r.status, 'загрузка листа не сработала').toBe(200);
 
   const found = await pool.query<{ id: string; process_id: string | null }>(
     `select l.id, l.process_id from line l join line_fact f on f.id = l.id
@@ -55,7 +52,9 @@ async function pasteLine(marker: string): Promise<{ id: string; processId: strin
   );
   const row = found.rows[0];
   expect(row, `строка «${marker}» не создана`).toBeTruthy();
-  return { id: row!.id, processId: row!.process_id };
+  // Для проверки назначения процесса нужна строка без маршрута.
+  await pool.query('update line set process_id=null, process_step=null where id=$1', [row!.id]);
+  return { id: row!.id, processId: (await processOf(row!.id)).p };
 }
 
 const processOf = async (id: string): Promise<{ p: string | null; step: number | null; status: string }> => {

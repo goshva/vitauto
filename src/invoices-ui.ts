@@ -21,9 +21,7 @@ export async function invoicesPage(input:Record<string,string>,role:string): Pro
     active: 'invoices',role,
     title: 'Счета',
     testId: 'page-invoices',
-    body: `<p class="hint">Статус оплаты: черновик → отправлен → оплачен.
-      Бухгалтерии здесь нет — только то, без чего нельзя закрыть заказ.</p>
-      ${invoicesPanel(q,await loadInvoices(q))}`,
+    body: invoicesPanel(q,await loadInvoices(q)),
   });
 }
 

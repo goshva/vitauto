@@ -92,7 +92,7 @@ export function returnsFindPanel(items: FoundLine[], v: FindValues): string {
   return `<div id="find-panel" data-testid="find-panel" data-found="${items.length}">
   <form class="filters" data-testid="find-form"
         hx-get="/ui/returns/find" hx-target="#find-panel" hx-swap="outerHTML"
-        hx-trigger="change, submit, keyup[key=='Enter'] from:find input">
+        hx-trigger="submit">
     <div class="filters-row">
     ${inputs}
     </div>

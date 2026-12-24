@@ -47,7 +47,7 @@ export function sectionAllowed(role: string, path: string) {
   if (role==='storekeeper' && /^\/documents\/supplier-orders\/[a-f0-9-]{36}(?:\/print)?$/i.test(path)) return true;
   const [section, child] = path.replace(/^\/(ui\/)?/, '').split('/');
   if (section === 'documents' && child && Object.hasOwn(documentRoles, child)) return canOpenDocument(role, child);
-  if (section === 'lines' && ['paste-form','paste-preview','paste','template'].includes(child ?? ''))
+  if (section === 'lines' && ['paste-form','paste','template'].includes(child ?? ''))
     return sectionRoles['client-import'].includes(role);
   if (section && Object.hasOwn(sectionRoles, section))
     return sectionRoles[section as keyof typeof sectionRoles].includes(role);

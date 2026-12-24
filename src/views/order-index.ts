@@ -6,6 +6,7 @@ import type { FilterValues } from './filters.ts';
 import { stepAt } from '../domain/step-move.ts';
 
 import { routePercent } from '../domain/route-progress.ts';
+import { STATUSES, statusTitle } from '../domain/status.ts';
 
 type Order = { key:string; number:string; customer:string; day:string; positions:[string|null,number|null][]; stages:string[]; total:number; active:number; found:string };
 const limit = 40;
@@ -21,10 +22,10 @@ function meter(order:Order) {
   return `<span class="order-progress" style="--pct:${value}%" title="Среднее прохождение по всем строкам"><i aria-hidden="true"></i>${value}%</span>`;
 }
 
-async function orders(operation:string, search:string, offset:number, key?:string) {
+async function orders(operation:string, search:string, offset:number, key?:string, filters:FilterValues={}) {
   const {rows}=await pool.query<Order>(`
     with items as (
-      select o.order_key as key, not ${finalSql()} as active, l.order_date,l.process_id,l.process_step,
+      select o.order_key as key, not ${finalSql()} as active, l.order_date,l.process_id,l.process_step,l.status,
         coalesce(nullif(trim(case when l.operation='purchase' then so.number end),''),
           nullif(trim(co.number),''),nullif(trim(l.internal_order_number),''),
           nullif(trim(f.client_order_number),''),nullif(trim(co.client_order_number),'')) as num,
@@ -45,8 +46,12 @@ async function orders(operation:string, search:string, offset:number, key?:strin
       json_agg(json_build_array(process_id,process_step)) positions,
       coalesce(array_agg(distinct stage order by stage) filter(where stage is not null),'{}') as stages
     from items group by key having bool_or(concat_ws(' ',num,customer,refs) ilike '%' || $3 || '%')
+      and ($6='' or bool_or(customer ilike '%' || $6 || '%'))
+      and ($7='' or bool_or(status::text=$7))
+      and ($8='' or to_char(min(order_date),'YYYY-MM-DD') >= $8)
+      and ($9='' or to_char(min(order_date),'YYYY-MM-DD') <= $9)
     order by min(order_date) desc nulls last,key limit $4 offset $5`,
-    [operation,key??null,search,limit,offset]);
+    [operation,key??null,search,limit,offset,filters.customer?.trim()??'',filters.status??'',filters.dateFrom??'',filters.dateTo??'']);
   return rows;
 }
 
@@ -58,14 +63,14 @@ function stageLabel(order:Order) {
   return step ? step.nodes.join(' / ')+' · '+step.titles.join(' / ') : 'Без процесса';
 }
 
-function sendDialog(o:Order, groups:ReadyGroup[],op:string,page:number,search:string) {
+function sendDialog(o:Order, groups:ReadyGroup[],op:string,page:number,params:URLSearchParams) {
   if (!groups.length) return '';
   return `<dialog class="send-dialog" aria-label="Перевод готовых строк">
     <form hx-post="/ui/lines/send-order" hx-target="#lines-panel" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
       <strong>Заказ ${esc(o.number)} · Следующий шаг</strong>
       <input type="hidden" name="key" value="${o.key}">
       <input type="hidden" name="view" value="${view(op)}">
-      <input type="hidden" name="number" value="${esc(search)}">
+      ${Array.from(params,([name,value])=>`<input type="hidden" name="${name}" value="${esc(value)}">`).join('')}
       <input type="hidden" name="page" value="${page}">
       <input type="hidden" name="confirmed" value="true">
       <p>Неготовые строки останутся на текущем шаге. Группы обрабатываются независимо.</p>
@@ -81,9 +86,13 @@ function sendDialog(o:Order, groups:ReadyGroup[],op:string,page:number,search:st
 export async function orderIndex(op:string,filters:FilterValues,role:string,message='') {
   const search = filters.number?.trim()??'';
   const page = Math.max(1,Number(filters.page)||1);
-  const rows = await orders(op,search,(page-1)*limit);
+  const params=new URLSearchParams();
+  for (const key of ['number','customer','status','dateFrom','dateTo'] as const) {
+    if (filters[key]) params.set(key,filters[key]);
+  }
+  const rows = await orders(op,search,(page-1)*limit,undefined,filters);
   const count = Number(rows[0]?.found??0);
-  const listUrl = (p:number)=>'/lines?'+esc(new URLSearchParams({mode:'orders',view:view(op),number:search,page:String(p)}).toString());
+  const listUrl = (p:number)=>'/lines?'+esc(new URLSearchParams({mode:'orders',view:view(op),...Object.fromEntries(params),page:String(p)}).toString());
   const ready=await readyOrders(rows.map(o=>o.key),op,role);
   const rendered = rows.map(o=>{
     const groups=ready.get(o.key)??[];
@@ -95,7 +104,7 @@ export async function orderIndex(op:string,filters:FilterValues,role:string,mess
       <td><a href="${url}" data-testid="open-order">${esc(o.number)}</a><small>${esc(o.day??'')}</small></td>
       <td class="order-party">${esc(o.customer)}</td>
       <td class="order-stage">${esc(stageLabel(o))}</td>
-      <td class="order-ready"><div>${send}</div>${sendDialog(o,groups,op,page,search)}</td>
+      <td class="order-ready"><div>${send}</div>${sendDialog(o,groups,op,page,params)}</td>
       <td class="order-meter">${meter(o)}</td>
       <td class="order-open"><a href="${url}">Строки →</a></td>
     </tr>`;
@@ -107,8 +116,12 @@ export async function orderIndex(op:string,filters:FilterValues,role:string,mess
       <div>${['sale','purchase'].map(v=>`<a href="/lines?mode=orders&amp;view=${view(v)}" ${v===op?'aria-current="page"':''}>${v==='sale'?'Продажи':'Закупки'}</a>`).join('')}</div>
       <form action="/lines" method="get"><input type="hidden" name="mode" value="orders">
         <input type="hidden" name="view" value="${view(op)}">
-        <input type="search" name="number" placeholder="Номер или контрагент" aria-label="Номер или контрагент" value="${esc(search)}">
-        <button>Найти</button></form>
+        <label>Номер или контрагент<input type="search" name="number" placeholder="Номер или контрагент" value="${esc(search)}"></label>
+        <label>Контрагент<input type="search" name="customer" value="${esc(filters.customer)}"></label>
+        <label>Состояние строки<select name="status"><option value="">Все</option>${STATUSES.map(s=>`<option value="${s}" ${filters.status===s?'selected':''}>${esc(statusTitle(s))}</option>`).join('')}</select></label>
+        <label>Дата заказа с<input type="date" name="dateFrom" value="${esc(filters.dateFrom)}"></label>
+        <label>По<input type="date" name="dateTo" value="${esc(filters.dateTo)}"></label>
+        <button>Применить</button></form>
     </nav>
     ${message?`<p role="status">${esc(message)}</p>`:''}
     <div class="order-list"><table data-testid="order-index">

@@ -13,9 +13,8 @@ export function excelTemplate() {
 
 const fail = (message: string) => ({rows: [], errors: [message]});
 
-export async function readOrder(file: File | string | undefined, text: string) {
-  if (!(file instanceof File) || !file.name) return parsePasted(text);
-  if (text.trim()) return fail('Выберите один источник. Очистите текст или уберите файл.');
+export async function readOrder(file: File | string | undefined) {
+  if (!(file instanceof File) || !file.name) return fail('Прикрепите файл Excel или CSV.');
   if (file.size > 5 * 1024 * 1024) return fail('Размер файла превышает 5 МБ.');
   if (!file.size) return fail('Файл пуст.');
   if (/\.csv$/i.test(file.name)) return parsePasted(await file.text());

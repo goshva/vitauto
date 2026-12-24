@@ -158,7 +158,7 @@ describe('экран счетов /invoices', () => {
     const { body } = await html('/invoices');
 
     expect(body).toContain('Черновик');
-    expect(body).toContain('7777');
+    expect(body).toContain('7\u00a0777,00 ₽');
     expect(body).toContain('data-testid="invoice-action-');
   });
 
@@ -176,7 +176,7 @@ describe('экран счетов /invoices', () => {
     await post('/invoices', { counterpartyId: COUNTERPARTY, amount: '1234.00' });
     const { body } = await html('/invoices');
     expect(body).toContain('data-testid="invoices-unpaid"');
-    expect(body).toContain('1234');
+    expect(body).toContain('<strong>1\u00a0234,00 ₽</strong>');
   });
 
   test('оплата через экран доводит счёт до «Оплачен»', async () => {
