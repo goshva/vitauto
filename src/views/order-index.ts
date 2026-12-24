@@ -22,6 +22,7 @@ function meter(order:Order) {
   return `<span class="order-progress" style="--pct:${value}%" title="Среднее прохождение по всем строкам"><i aria-hidden="true"></i>${value}%</span>`;
 }
 
+// TODO(АРМ): Проверить сортировку заказов одного дня по времени создания, показывать часы и минуты и добавить фильтр «Сегодня».
 async function orders(operation:string, search:string, offset:number, key?:string, filters:FilterValues={}) {
   const {rows}=await pool.query<Order>(`
     with items as (

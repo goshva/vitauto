@@ -25,7 +25,7 @@ function control(f:Field, p:Props) {
 
 function createForm(p:Props) {
   const {d,values,error,edit} = p;
-  return `<dialog ${edit?`onclose="location.href='/directories?kind=${d.key}'"`:''} id="directory-add" class="modal" aria-labelledby="directory-title">
+  return `<dialog ${edit?`onclose="location.href='/directories?kind=${d.key}'"`:''} id="directory-add" closedby="any" class="modal" aria-labelledby="directory-title">
     <form method="post" action="/directories?kind=${d.key}${edit?'&amp;edit='+edit:''}" data-testid="directory-form">
       ${edit?`<input type="hidden" name="version" value="${esc(String(values.version))}">`:''}
       <header><h2 id="directory-title">${edit?'Редактировать':'Добавить'} ${d.singular}</h2>
@@ -36,10 +36,31 @@ function createForm(p:Props) {
         ${d.key==='employees'?'Роль в справочнике не меняет права учётной записи.':''}</p>`:''}
       ${!edit && values.counterparty_id && !error ? '<p class="hint">Контрагент выбран. Проверьте реквизиты договора.</p>' : ''}
       <div class="dir-fields">${d.fields.map(f=>`<label>${f.label}${f.required?' *':''}${control(f,p)}</label>`).join('')}</div>
-      <footer><button type="button" onclick="this.closest('dialog').close()">Отмена</button>
-      <button type="submit" class="primary" aria-label="Сохранить">${icon('save')}</button></footer>
+      <footer><button type="submit" class="primary" aria-label="Сохранить" title="Сохранить" disabled>${icon('save')}</button></footer>
     </form>
-  </dialog>${edit || error || values.counterparty_id ? '<script>document.getElementById("directory-add").showModal()</script>':''}`;
+  </dialog>
+  <script>
+    (() => {
+      const dialog = document.getElementById('directory-add');
+      const form = dialog.querySelector('form');
+      const save = form.querySelector('button[type=submit]');
+      function updateSave() {
+        save.disabled = !form.matches(':valid') ||
+          Array.from(form.querySelectorAll('[required]')).some(field => !field.value.trim());
+      }
+      form.addEventListener('input', updateSave);
+      form.addEventListener('change', updateSave);
+      updateSave();
+      if (!('closedBy' in dialog)) {
+        dialog.addEventListener('click', event => {
+          if (event.target !== dialog) return;
+          const rect = dialog.getBoundingClientRect();
+          if (event.clientX < rect.left || event.clientX > rect.right ||
+              event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+        });
+      }
+    })();
+  </script>${edit || error || values.counterparty_id ? '<script>document.getElementById("directory-add").showModal()</script>':''}`;
 }
 
 export function directoryLinks(admin:boolean,d?:Directory|'billing') {

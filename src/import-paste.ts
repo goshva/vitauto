@@ -47,7 +47,7 @@ importPaste.post('/ui/lines/paste', async (c) => {
     // При ошибке меняем только блок сообщений, сохраняя файл и выбор в форме.
     c.header('HX-Retarget', '#import-errors');
     c.header('HX-Reswap', 'innerHTML');
-    return c.html(issues(messages), 400);
+    return c.html(issues(messages, customerId), 400);
   }
 
   const { rows, errors } = await readOrder(form.workbook);
@@ -83,6 +83,7 @@ importPaste.post('/ui/lines/paste', async (c) => {
 
     await insertImportedRows(client,rows,orderId,`ВИТ-${number}`,customerId,contractId,userIdOf(c));
     await client.query('commit');
+    // TODO(АРМ): После импорта показать номер заказа, число загруженных и сопоставленных строк и переход к сверке остальных.
     if (c.req.header('HX-Request')) {
       c.header('HX-Redirect', '/lines?view=sales&tasks=all&number=' + encodeURIComponent('ВИТ-' + number));
       return c.body(null, 200);

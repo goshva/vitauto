@@ -49,6 +49,7 @@ function renderLineCatalog(panel, card, send) {
   button.type = 'button';
   lineWarnings.label(button,'catalog.bind','Привязать номенклатуру');
   let chosen, timer, controller;
+  // TODO(АРМ): При пустой выдаче или отказе от вариантов выделить создание позиции. После повторных поисков подсказать его и проверить дубли.
   function search(delay) {
     clearTimeout(timer);
     controller?.abort();

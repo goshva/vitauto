@@ -7,9 +7,12 @@
 // Linux и на печати, а шрифт иконок требует отдельного файла и мигает при загрузке.
 
 const PATHS: Record<string, string> = {
+  download: '<path d="M8 1.5v9m-3.5-3.5L8 10.5 11.5 7M2 10.5V14h12v-3.5"/>',
+  sheetEdit: '<path d="M7 14H1.5V2h10v2M2 5.5h7M2 9h4M5 6v8M8 14l.5-2.5 5-5 1.5 1.5-5 5z"/>',
+  upload: '<path d="M8 10.5v-9M4.5 5 8 1.5 11.5 5M2 10.5V14h12v-3.5"/>',
   reserve: '<rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2m-3 3v1.5"/>',
   reorder: '<path d="M2 7h8v7H2zM3.5 7V5a2.5 2.5 0 0 1 5 0v2M6 10v1M12.5 1.5v5M10 4h5"/>',
-  save: '<path d="M2.5 2.5h11l1.5 1.5v7H2.5V2.5zM5 2.5v5h6V2.5M3.5 9.5h9"/>',
+  save: '<path d="M2 2h9l3 3v9H2zM5 2v4h5V2M5 14V9h6v5"/>',
   check: '<path d="M3 8.7l3.4 3.3 6.1-8"/>',
   next: '<path d="M3 8h10m-5-5 5 5-5 5"/>',
   money: '<path d="M2 3.5h12v9H2zM2 6.5h12M5 10h2.5M10 10l1.5 1.5 2-2.5"/>',

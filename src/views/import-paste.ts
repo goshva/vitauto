@@ -1,4 +1,5 @@
 import type { OrderCustomer } from '../import-customers.ts';
+import { icon } from './icons.ts';
 import { esc } from './html.ts';
 import { COLUMNS, parsePasted } from '../import-template.ts';
 
@@ -7,20 +8,25 @@ export interface PasteDone {
   lines: number;
 }
 
-export function issues(errors: string[]) {
+function addContractUrl(customerId: string) {
+  return '/directories?kind=contracts&party=' + encodeURIComponent(customerId);
+}
+
+export function issues(errors: string[], customerId = '') {
   return errors.length ? `<div class="sheet-issues" role="alert" data-testid="paste-errors">
-    <strong>Исправьте ошибки перед загрузкой заказа</strong><ul>${errors.map(e => e.includes('действующ') && e.includes('договор')
-      ? `<li>У заказчика нет действующего договора. Выберите другого заказчика или <a href="/directories?kind=contracts" target="_blank" rel="noopener">добавьте договор в справочник</a>.</li>`
-      : `<li>${esc(e)}</li>`).join('')}</ul></div>` : '';
+    <strong>Исправьте ошибки перед загрузкой заказа</strong><ul>${errors.map(e => customerId && e.includes('действующ') && e.includes('договор')
+    ? `<li>Выберите действующий договор на первом шаге или <a href="${esc(addContractUrl(customerId))}" target="_blank" rel="noopener">добавьте договор в справочник</a>.</li>`
+    : `<li>${esc(e)}</li>`).join('')}</ul></div>` : '';
 }
 
 function grid(rows: ReturnType<typeof parsePasted>['rows']) {
   return `<div class="sheet-scroll" tabindex="0" role="region" aria-label="Таблица позиций"><table>
     <thead><tr>${COLUMNS.map(title => `<th scope="col">${esc(title)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr>${[r.urgencyText,r.plate,r.base,r.name,r.article,r.quantity,r.unit]
-      .map(value => `<td>${esc(value ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    <tbody>${rows.map(r => `<tr>${[r.urgencyText, r.plate, r.base, r.name, r.article, r.quantity, r.unit]
+    .map(value => `<td>${esc(value ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
+// TODO(АРМ): В образце пояснить источник артикула клиента, выделить Excel как основной формат скачивания.
 export function importPanel(
   template: string,
   customers: OrderCustomer[],
@@ -51,7 +57,7 @@ export function importPanel(
           <select required name="customerId" data-testid="order-customer">
             <option value="">Выберите заказчика</option>
             ${customers.map(c => `<option value="${esc(c.id)}" data-contracts="${esc(JSON.stringify(c.contracts))}"
-              data-search="${esc(c.full_name)}">${esc(c.name)}${c.inn ? ' · ИНН '+esc(c.inn) : c.code ? ' · '+esc(c.code) : ''}</option>`).join('')}
+              data-add-contract="${esc(addContractUrl(c.id))}" data-search="${esc(c.full_name)}">${esc(c.name)}${c.inn ? ' · ИНН ' + esc(c.inn) : c.code ? ' · ' + esc(c.code) : ''}</option>`).join('')}
           </select>
         </label>
         <label class="paste-field">Договор заказчика
@@ -59,6 +65,7 @@ export function importPanel(
             <option value="">Сначала выберите заказчика</option>
           </select>
         </label>
+        <a data-add-contract-link hidden target="_blank" rel="noopener">Добавить договор</a>
         <small role="status" aria-live="polite">Заказчик и договор будут указаны в заказе и каждой детали.</small>
       </fieldset>
       <div class="sheet-buttons"><button type="button" class="sheet-primary" data-next>Далее</button></div>
@@ -78,10 +85,18 @@ export function importPanel(
         <p>Откройте карточку строки и сравните «Заявка клиента (ФАКТ)» и «Наша номенклатура».</p>
       </details>
       <div class="paste-field">
-        <label for="paste-workbook"><strong>Скачать файл шаблона, заполнить данными и прикрепить заказ от клиента</strong></label>
-        <div class="sheet-buttons">
-          <a class="sheet-download" href="/ui/lines/template?format=xlsx" data-testid="excel-template" download>Скачать шаблон Excel</a>
-          <a class="sheet-download" href="/ui/lines/template" data-testid="paste-template-link" download>Скачать шаблон CSV</a>
+        <label for="paste-workbook"><strong> Шаблоны файлов заявки клиента для  заполнения и загрузки нового заказа</strong></label>
+        <div class="sheet-buttons workbook-actions">
+          <ol class="workbook-guide" aria-label="Как подготовить заявку">
+            <li>${icon('download')}Скачайте</li>
+            <li>${icon('sheetEdit')}Отредактируйте</li>
+            <li>${icon('upload')}Загрузите</li>
+          </ol>
+          <div class="workbook-templates">
+            <a class="sheet-download" href="/ui/lines/template?format=xlsx" data-testid="excel-template" download>Скачать шаблон Excel</a>
+            <a class="sheet-download" href="/ui/lines/template" data-testid="paste-template-link" download>Скачать шаблон CSV</a>
+          </div>
+
           <input id="paste-workbook" type="file" required disabled name="workbook" accept=".xlsx,.xls,.csv" data-testid="paste-file"
             hx-on:change="document.getElementById('import-errors').replaceChildren()">
         </div>

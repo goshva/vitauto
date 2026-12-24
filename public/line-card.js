@@ -379,6 +379,7 @@
     document.addEventListener('visibilitychange',check,{signal});
     timer=setTimeout(check,5000);
   }
+  // TODO(АРМ): После подтверждения раскрывать и фокусировать актуальный этап с сервера, сворачивая завершённые блоки.
   async function load(id, keepParts=false, watchSignal) {
     const url = '/ui/lines/' + encodeURIComponent(id) + '/card';
     const get = () => fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});

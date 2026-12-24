@@ -33,3 +33,22 @@
 .dir-fields label:first-child,.dir-fields label:has(select) { grid-column:1/-1; }
 .dir-fields :is(input,select) { width:100%; min-width:0; }
 @media(max-width:720px) { .dir-tools form { margin:0; } .dir-fields { grid-template-columns:minmax(0,1fr); } }
+
+#directory-add footer button.primary {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:40px;
+  height:40px;
+  padding:0;
+}
+#directory-add footer button.primary:enabled {
+  background:var(--accent);
+  border-color:var(--accent);
+  color:var(--accent-fg);
+}
+#directory-add footer button.primary:disabled {
+  background:var(--surface-2);
+  color:var(--fg-2);
+  cursor:not-allowed;
+}

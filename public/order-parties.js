@@ -4,6 +4,7 @@ function setupOrderParties(box) {
   const search = box.querySelector('input[type=search]');
   const customer = box.querySelector('[name=customerId]');
   const contract = box.querySelector('[name=contractId]');
+  const addContract = box.querySelector('[data-add-contract-link]');
   const hint = box.querySelector('[role=status]');
   const form = box.closest('form');
   const first = form.querySelector('[data-step="1"]');
@@ -30,8 +31,13 @@ function setupOrderParties(box) {
       : 'Выберите договор для всех строк заказа.';
   }
   contract.addEventListener('change', showSelection);
+  // TODO(АРМ): После сохранения договора обновить список и выбрать новый договор, только если заказчик не сменился.
   function selectCustomer() {
-    const data = customer.selectedOptions[0]?.dataset.contracts;
+    const option = customer.selectedOptions[0];
+    const data = option?.dataset.contracts;
+    addContract.hidden = !option?.dataset.addContract;
+    if (addContract.hidden) addContract.removeAttribute('href');
+    else addContract.href = option.dataset.addContract;
     const items = data ? JSON.parse(data) : [];
     const missing = customer.value && !items.length;
     const prompt = missing ? 'Нет действующих договоров'
@@ -43,15 +49,8 @@ function setupOrderParties(box) {
     const message = 'У заказчика нет действующего договора. Выберите другого заказчика или добавьте договор в справочник.';
     customer.setCustomValidity(missing ? message : '');
     if (items.length) showSelection();
-    else if (missing) {
-      hint.replaceChildren(document.createTextNode('У заказчика нет действующего договора. Выберите другого заказчика или '));
-      const link = document.createElement('a');
-      link.href = '/directories?kind=contracts';
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = 'добавьте договор в справочник';
-      hint.append(link, document.createTextNode('.'));
-    } else hint.textContent = 'Заказчик и договор будут указаны в заказе и каждой детали.';
+    else if (missing) hint.textContent = message;
+    else hint.textContent = 'Заказчик и договор будут указаны в заказе и каждой детали.';
   }
   search.addEventListener('input', () => {
     const q = normalize(search.value);

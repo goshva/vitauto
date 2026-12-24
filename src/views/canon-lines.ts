@@ -27,6 +27,7 @@ const stateClass: Record<string, string> = { VALUE: 'ec-editable', NULL_VALUE: '
 const policyTitle = (state: string, _hint: string): string => state === 'VISIBLE_EDITABLE' ? 'редактируется (доказанный write path)' : state === 'VISIBLE_READONLY' ? 'только чтение' : state === 'VISIBLE_RESTRICTED' ? 'значение закрыто серверной границей' : state === 'ACTION_REQUIRED' ? 'требуется операция (кнопка/документ)' : 'источник не подключён';
 
 // offer-select внутри ячейки delivery_term (не 59-я колонка), переиспользует контракт /ui/lines/{id}/offer
+// TODO(АРМ): При отсутствии предложений пояснить, когда появится срок поставки, и показать доступное действие.
 const offerCellHtml = (rowId: string, offers: SupplyOffer[], chosen: unknown, add=''): string => {
   const label = (o: SupplyOffer) => [esc(o.supplier), o.price == null ? null : esc(o.price)+' ₽', daysLabel(o.days)]
     .filter(Boolean).join(' · ');
@@ -93,6 +94,7 @@ function orderStripes() {
   };
 }
 
+// TODO(АРМ): Добавить явную ссылку «Открыть строку», сохраняя фильтры и прокрутку при возврате.
 function quickCard(r:CanonRowInput) {
   const name=String(r.nomenclature ?? '').trim();
   const title=name || String(r.factName ?? '').trim() || r.factArticle || 'Без наименования';

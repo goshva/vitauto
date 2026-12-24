@@ -439,6 +439,7 @@ function renderBilling(panel,card,send) {
   };
 }
 
+// TODO(АРМ): Разделить М4 на проверку потребности, сравнение предложений и подтверждение закупки. Показывать созданный заказ и следующий шаг.
 function renderMixedPurchase(panel,card,send,refreshStock) {
   const {stock,buy}=card.route.mixed;
   const qty=n=>[n.toLocaleString('ru-RU'),card.item.unit].filter(Boolean).join(' ');
@@ -503,6 +504,7 @@ function renderMixedPurchase(panel,card,send,refreshStock) {
   refresh.onclick=refreshStock;
 }
 
+// TODO(АРМ): Показать ход, время и результат обновления остатков, отличать нулевой остаток от ошибки. Проверить обе темы.
 function renderReservation(panel,card,send,refreshStock) {
   const r=card.reservation;
   if(!r){

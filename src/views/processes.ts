@@ -78,6 +78,7 @@ function workload(rows:Work[],id:string) {
   <p class="hint">Нажмите число, чтобы открыть строки. Раскройте роль, чтобы увидеть действия, причины задержек и заказы. Одна строка — один текущий шаг. Администратор видит все роли без повторов.</p>`;
 }
 
+// TODO(АРМ): Вывести последний запущенный процесс и следующее действие над свёрнутой сводкой. Пояснить переход от закупки к отгрузке.
 export function processPanel(selected:Process|null,all:Work[]) {
   const p=selected ?? PROCESSES[0]!;
   const active=all.filter(l=>l.kind!=='done');
