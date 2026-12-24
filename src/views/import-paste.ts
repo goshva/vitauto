@@ -26,7 +26,6 @@ function grid(rows: ReturnType<typeof parsePasted>['rows']) {
     .map(value => `<td>${esc(value ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-// TODO(АРМ): В образце пояснить источник артикула клиента, выделить Excel как основной формат скачивания.
 export function importPanel(
   template: string,
   customers: OrderCustomer[],
@@ -75,6 +74,7 @@ export function importPanel(
       <p data-selection></p>
       <details class="sheet-example" data-testid="paste-example">
         <summary>Образец заполнения</summary>
+        <p><strong>Артикул</strong> возьмите из заявки заказчика. Он может отличаться от внутреннего артикула ВитАвто.</p>
         <div data-testid="paste-example-text">${grid(parsePasted(template).rows)}</div>
         <p>Загружайте только поля ФАКТ из заявки клиента. Наша номенклатура, складские остатки, партия, статус, цена, РРЦ, оплата и поставщик заполняются после загрузки на следующих этапах.</p>
         <p><strong>Как проверить сопоставление на M2 в демобазе</strong></p>
@@ -93,12 +93,11 @@ export function importPanel(
             <li>${icon('upload')}Загрузите</li>
           </ol>
           <div class="workbook-templates">
-            <a class="sheet-download" href="/ui/lines/template?format=xlsx" data-testid="excel-template" download>Скачать шаблон Excel</a>
+            <a class="sheet-download sheet-primary" href="/ui/lines/template?format=xlsx" data-testid="excel-template" download>Скачать шаблон Excel</a>
             <a class="sheet-download" href="/ui/lines/template" data-testid="paste-template-link" download>Скачать шаблон CSV</a>
           </div>
 
-          <input id="paste-workbook" type="file" required disabled name="workbook" accept=".xlsx,.xls,.csv" data-testid="paste-file"
-            hx-on:change="document.getElementById('import-errors').replaceChildren()">
+          <input id="paste-workbook" type="file" required disabled name="workbook" accept=".xlsx,.xls,.csv" data-testid="paste-file">
         </div>
         <details class="sheet-example">
           <summary>Правила загрузки</summary>

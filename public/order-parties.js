@@ -9,11 +9,27 @@ function setupOrderParties(box) {
   const form = box.closest('form');
   const first = form.querySelector('[data-step="1"]');
   const second = form.querySelector('[data-step="2"]');
+  const workbook = form.elements.workbook;
+  const submit = second.querySelector('[type=submit]');
+  function updateSubmit() {
+    submit.disabled = workbook.disabled || !workbook.validity.valid || form.classList.contains('htmx-request');
+  }
+  workbook.addEventListener('change', () => {
+    const file = workbook.files[0];
+    let error = '';
+    if (file && !/\.(xlsx?|csv)$/i.test(file.name)) error = 'Выберите файл Excel (.xlsx, .xls) или CSV.';
+    else if (file && !file.size) error = 'Файл пуст.';
+    else if (file && file.size > 5 * 1024 * 1024) error = 'Размер файла превышает 5 МБ.';
+    workbook.setCustomValidity(error);
+    form.querySelector('#import-errors').textContent = error;
+    updateSubmit();
+  });
+  form.addEventListener('htmx:afterRequest', updateSubmit);
   function showUpload(upload) {
     first.hidden = upload;
     second.hidden = !upload;
-    form.elements.workbook.disabled = !upload;
-    second.querySelector('[type=submit]').disabled = !upload;
+    workbook.disabled = !upload;
+    updateSubmit();
     (upload ? second : first).querySelector('h3').focus();
   }
   first.querySelector('[data-next]').addEventListener('click', () => {
