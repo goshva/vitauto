@@ -28,11 +28,11 @@ async function openFor(role: string, url: string): Promise<number> {
 await seedRefs();
 
 const expected: Record<string,string[]> = {
-  admin: ['dashboard','lines','tasks','client-import','supply','documents','directories','stock','unidentified','invoices','processes','audit'],
-  manager: ['lines','tasks','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
-  storekeeper: ['lines','tasks','documents','stock','unidentified','processes'],
-  mechanic: ['lines','tasks','documents','directories','processes'],
-  municipality: ['lines','client-import'],
+  admin: ['dashboard','lines','orders','tasks','client-import','supply','documents','directories','stock','unidentified','invoices','processes','audit'],
+  manager: ['lines','orders','tasks','client-import','supply','documents','directories','stock','unidentified','invoices','processes'],
+  storekeeper: ['lines','orders','tasks','documents','stock','unidentified','processes'],
+  mechanic: ['lines','orders','tasks','documents','directories','processes'],
+  municipality: ['lines','orders','client-import'],
 };
 const docs: Record<string,string[]> = {
   admin: ['returns','shipments','supplier-orders','work-orders','picking'],
@@ -71,9 +71,9 @@ for (const role of ROLES) {
 
 
 describe('вкладки: заявлено в разметке', () => {
-  test('в панели 12 разделов, задачи сразу после строк', () => {
-    expect(NAV).toHaveLength(12);
-    expect(NAV[NAV.findIndex(n=>n.key==='lines')+1]?.title).toBe('Задачи');
+  test('в панели 13 разделов, между строками и задачами расположен список заказов', () => {
+    expect(NAV).toHaveLength(13);
+    expect(NAV.slice(1,4).map(n=>n.key)).toEqual(['lines','orders','tasks']);
   });
 
   test('Переключение ролей в задачах доступно администратору', async()=>{

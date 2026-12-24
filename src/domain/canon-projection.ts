@@ -10,7 +10,7 @@ export interface CanonCell { id: string; order: number; title: string; group: st
 export interface CanonLine { id: string; row: Record<string, unknown>; cells: CanonCell[]; }
 
 const NOT_IMPLEMENTED_IDS = new Set(['payment_form','invoice_number','upd_number','supplier_ship_territory','delivery_term','extra_flag']);
-const COST_FIELDS = new Set(['cost_price', 'cost_sum', 'price', 'total', 'costPrice', 'costSum','paid_status','paidStatus']);
+const COST_FIELDS = new Set(['cost_price', 'cost_sum', 'sum', 'price', 'total', 'costPrice', 'costSum','paid_status','paidStatus']);
 
 const costVisible = (role: string): boolean => !COST_HIDDEN_ROLES.includes(role as any);
 

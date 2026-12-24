@@ -23,8 +23,8 @@
  */
 const HIDDEN: Record<string, readonly string[]> = {
   municipality:['customerPaid','supplierPaid'],
-  storekeeper: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'total', 'price', 'paidStatus', 'paid_status','customerPaid','supplierPaid'],
-  mechanic: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'total', 'price', 'paidStatus', 'paid_status','customerPaid','supplierPaid'],
+  storekeeper: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'sum', 'total', 'price', 'paidStatus', 'paid_status','customerPaid','supplierPaid'],
+  mechanic: ['costPrice', 'costSum', 'cost_price', 'cost_sum', 'sum', 'total', 'price', 'paidStatus', 'paid_status','customerPaid','supplierPaid'],
 };
 
 /**
