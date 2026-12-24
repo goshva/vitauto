@@ -14,7 +14,7 @@ const canonOf = (id: string): CanonicalColumn | undefined => CANON_COLUMNS.find(
 const costCols = new Set(['price', 'cost_price', 'cost_sum', 'costPrice', 'costSum', 'total']);
 const calcCols = new Set(['sum', 'extra_field_2', 'ordered_in_transit_qty']);
 const stockCols = new Set(['stock_qty', 'reserve_qty', 'ordered_in_transit_qty']);
-const directWritePath = new Set(['qty','urgency_fact','territory_fact','doc_signed_original','comment','comment_2','coefficient','rrc','qty_norm_hours_client','extra_field_1','price','batch_fifo','stock_cell','name','nomenclature_id','batch_id','cell_id','zone_id','warehouse_id','urgency','territory','signed_original','norm_hours','sale_price']);
+const directWritePath = new Set(['qty','urgency_fact','territory_fact','doc_signed_original','comment','comment_2','coefficient','rrc','qty_norm_hours_client','extra_field_1','price','batch_fifo','stock_cell','name','nomenclature_id','batch_id','cell_id','zone_id','warehouse_id','urgency','territory','signed_original','norm_hours','sale_price','order_date','order_internal_number','internal_order_number','order_client_number','client_order_number','name_fact','fact_name','article_fact','fact_article','qty_fact','fact_qty','unit_fact','fact_unit','vehicle_plate_fact','vehicle_plate','markup_percent','assembly_sent_date','car_select','car_id']);
 const docGateCols = new Set(['doc_signed_original']);
 
 export const effectiveCell = (ctx: CellPolicyContext): CellPolicyResult => {
@@ -28,10 +28,11 @@ export const effectiveCell = (ctx: CellPolicyContext): CellPolicyResult => {
   // 3-5. тип/writable/канон — ужесточают, не ослабляют ниже
   if (ctx.operation !== 'read' && ctx.operation !== 'workflow_transition' && ctx.operation !== 'unavailable') {
     // 7-8. состояние строки/документа: неизменяемость закрытой строки и зарегистрированного документа (OD-ARM-02 перечисляет сохраняемое; не ослабляем)
-    if (ctx.documentRegistered) return { state: 'VISIBLE_READONLY', reason: 'реквизиты зарегистрированного документа неизменяемы; подписание оригинала не отменяет (OD-ARM-02)' };
-    if (ctx.lineClosed) return { state: 'VISIBLE_READONLY', reason: 'окончательно закрытая строка неизменяема (OD-ARM-02)' };
-    // 9. дополнительная защита оригинала: только её и снимает signing; не глобальный bypass
-    if (docGateCols.has(ctx.columnId) && !ctx.signedOriginal) return { state: 'VISIBLE_READONLY', reason: 'дополнительная защита подписания оригинала (OD-ARM-02); состояние подписания не открывает другие поля' };
+    // Для администратора (OD-ARM-05, полноценное АРМ) закрытие строки и регистрация документа не закрывают поля — только расчётные/складские/статус/неподключённые источники.
+    if (ctx.documentRegistered && ctx.role !== 'admin') return { state: 'VISIBLE_READONLY', reason: 'реквизиты зарегистрированного документа неизменяемы; подписание оригинала не отменяет (OD-ARM-02)' };
+    if (ctx.lineClosed && ctx.role !== 'admin') return { state: 'VISIBLE_READONLY', reason: 'окончательно закрытая строка неизменяема (OD-ARM-02)' };
+    // 9. дополнительная защита оригинала: только её и снимает signing; не глобальный bypass. Для admin защита снята (OD-ARM-05).
+    if (docGateCols.has(ctx.columnId) && !ctx.signedOriginal && ctx.role !== 'admin') return { state: 'VISIBLE_READONLY', reason: 'дополнительная защита подписания оригинала (OD-ARM-02); состояние подписания не открывает другие поля' };
     // 10. расчётные поля не редактируются никогда (подписание не превращает расчётное в редактируемое — OD-ARM-02)
     if (calcCols.has(ctx.columnId)) return { state: 'VISIBLE_READONLY', reason: 'расчётное поле; изменение — операция, не ячейка (OD-ARM-04/07)' };
     // 11. складские агрегаты — операции движения/резервирования (OD-ARM-07)

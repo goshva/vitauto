@@ -4,6 +4,11 @@ const lineFields = {
   qty_norm_hours_client:'norm_hours', comment:'comment', comment_2:'comment2', urgency_fact:'urgency',
   territory_fact:'territory', doc_signed_original:'signed_original',
   order_date:'order_date', order_internal_number:'internal_order_number',
+  name:'nomenclature_id', batch_fifo:'batch_id', stock_cell:'cell_id',
+  assembly_sent_date:'assembly_sent_at',
+  brand_fact:'brand', model_fact:'model', aggregate_fact:'aggregate', gosnomer_fact:'plate',
+  grz_fact:'chassis', vin_fact:'vin', engine_fact:'engine',
+  car_select:'car_id',
 };
 const factFields = {
   order_client_number:'client_order_number', name_fact:'fact_name', article_fact:'fact_article',

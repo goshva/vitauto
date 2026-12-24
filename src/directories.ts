@@ -12,11 +12,15 @@ import { isAllowed } from './domain/access.ts';
 
 export const directories = new Hono();
 const size = 40;
-const plate = "(select a.value_value from car_attribute a where a.car_id=x.id and a.attr_kind='plate' and a.deleted_at is null limit 1)";
+
+/** car_attribute.attr_kind, которые живут отдельной таблицей, а не колонкой car (марка/модель/агрегат/шасси/vin/двигатель и госномер). */
+const carAttrKinds = ['plate', 'brand', 'model', 'aggregate', 'chassis', 'vin', 'engine'] as const;
+const carAttr = (kind: string) =>
+  `(select a.value_value from car_attribute a where a.car_id=x.id and a.attr_kind='${kind}' and a.deleted_at is null limit 1)`;
 
 function snapshot(d:Directory) {
-  return d.fields.map(f=>f.type==='plate' ? plate+' as plate' :
-    f.type==='date' ? "to_char(x."+f.key+",'YYYY-MM-DD') as "+f.key : 'x.'+f.key+'::text as '+f.key).join(',');
+  return d.fields.map(f=>f.type==='plate' || carAttrKinds.includes(f.key as any) ? carAttr(f.key) + ' as ' + f.key
+    : f.type==='date' ? "to_char(x."+f.key+",'YYYY-MM-DD') as "+f.key : 'x.'+f.key+'::text as '+f.key).join(',');
 }
 
 async function page(c:Context, d:Directory, error = '', values:Record<string,string> = {}) {
@@ -37,7 +41,7 @@ async function page(c:Context, d:Directory, error = '', values:Record<string,str
   const options: Record<string,Option[]> = {};
   const joins:string[] = [];
   const columns = d.fields.map(f => {
-    if (f.type === 'plate') return plate+' as plate';
+    if (f.type === 'plate' || carAttrKinds.includes(f.key as any)) return carAttr(f.key) + ' as ' + f.key;
     if (f.type === 'date') return "to_char(x."+f.key+",'DD.MM.YYYY') as "+f.key;
     if (!f.ref) return 'x.'+f.key;
     const source = byKey(f.ref)!;
@@ -119,12 +123,12 @@ directories.post('/directories', async c => {
       if (!value && f.required) throw new Invalid('Заполните поле «'+f.label+'».');
       if (edit && (before[f.key]??'')===value) continue;
       if (!value) {
-        if (edit && f.type!=='plate') data[f.key]=f.key==='sort'?'0':null;
+        if (edit && f.type!=='plate' && !carAttrKinds.includes(f.key as any)) data[f.key]=f.key==='sort'?'0':null;
         continue;
       }
       if (value.length > 255 || (f.options && !Object.hasOwn(f.options,value)))
         throw new Invalid('Проверьте поле «'+f.label+'».');
-      if (f.type==='plate') continue;
+      if (f.type==='plate' || carAttrKinds.includes(f.key as any)) continue;
       if (f.type==='integer' && !/^\d{1,9}$/.test(value)) throw new Invalid('Укажите целое число в поле «'+f.label+'».');
       if (f.type==='decimal' && !/^\d{1,8}([.,]\d{1,2})?$/.test(value)) throw new Invalid('Проверьте число в поле «'+f.label+'».');
       if (f.key==='year' && (+value<1886 || +value>new Date().getFullYear()+1)) throw new Invalid('Проверьте год выпуска.');
@@ -142,11 +146,21 @@ directories.post('/directories', async c => {
       const sets=keys.map((key,i)=>key+'=$'+(i+1));
       sets.push('version=version+1','updated_at=now()');
       await db.query(`update ${d.table} set ${sets.join(',')} where id=$${keys.length+1}`,[...Object.values(data),edit]);
-      if (!toggle && d.key==='fleet' && 'plate' in form && values.plate!==(before.plate??'')) {
-        const updated=await db.query(`update car_attribute set value_value=$2,version=version+1,updated_at=now()
-          where car_id=$1 and attr_kind='plate' and deleted_at is null`,[id,values.plate||null]);
-        if (!updated.rowCount && values.plate) await db.query(
-          "insert into car_attribute(car_id,attr_kind,value_type,value_value) values($1,'plate','string',$2)",[id,values.plate]);
+      if (!toggle && d.key==='fleet') {
+        const attrChanged = (k:string) => form[k] !== undefined && values[k]!==(before[k]??'');
+        if ('plate' in form && values.plate!==(before.plate??'')) {
+          const updated=await db.query(`update car_attribute set value_value=$2,version=version+1,updated_at=now()
+            where car_id=$1 and attr_kind='plate' and deleted_at is null`,[id,values.plate||null]);
+          if (!updated.rowCount && values.plate) await db.query(
+            "insert into car_attribute(car_id,attr_kind,value_type,value_value) values($1,'plate','string',$2)",[id,values.plate]);
+        }
+        for (const kind of carAttrKinds) {
+          if (!attrChanged(kind)) continue;
+          const updated = await db.query(`update car_attribute set value_value=$2,version=version+1,updated_at=now()
+            where car_id=$1 and attr_kind=$3 and deleted_at is null`,[id,values[kind]||null,kind]);
+          if (!updated.rowCount && values[kind]) await db.query(
+            "insert into car_attribute(car_id,attr_kind,value_type,value_value) values($1,$3,'string',$2)",[id,values[kind],kind]);
+        }
       }
       const after=(await db.query(read,[id])).rows[0];
       await record(c,{entity:d.table,entityId:id,action:'update',field:toggle?'active':'directory',
@@ -156,8 +170,14 @@ directories.post('/directories', async c => {
       const r = await db.query<{id:string}>(`insert into ${d.table} (${keys.join(',')})
         values (${keys.map((_,i)=>'$'+(i+1)).join(',')}) returning id`,Object.values(data));
       id = r.rows[0]!.id;
-      if (d.key==='fleet' && values.plate) await db.query(
-        "insert into car_attribute(car_id,attr_kind,value_type,value_value) values($1,'plate','string',$2)",[id,values.plate]);
+      if (d.key==='fleet') {
+        if (values.plate) await db.query(
+          "insert into car_attribute(car_id,attr_kind,value_type,value_value) values($1,'plate','string',$2)",[id,values.plate]);
+        for (const kind of carAttrKinds) {
+          if (values[kind]) await db.query(
+            "insert into car_attribute(car_id,attr_kind,value_type,value_value) values($1,$2,'string',$3)",[id,kind,values[kind]]);
+        }
+      }
       await record(c,{entity:d.table,entityId:id,action:'create',newValue:values.name || values.full_name || values.code,
         details:{directory:d.key}},db,{strict:true});
     }

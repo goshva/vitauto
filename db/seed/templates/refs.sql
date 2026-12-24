@@ -64,7 +64,7 @@ insert into nomenclature (id, code, name, article, full_name, unit_id, kind, pri
 on conflict (id) do update set code = excluded.code, name = excluded.name,
   article = excluded.article, full_name = excluded.full_name, unit_id = excluded.unit_id,
   kind = excluded.kind, price = excluded.price,
-  brand_id = excluded.brand_id, ext_code = excluded.ext_code;
+  brand_id = excluded.brand_id, ext_code = excluded.ext_code, deleted_at = null;
 
 -- Аналоги (ФТ v2 п. 16). Связь прямая и НЕ симметричная в данных: заведена от одной
 -- позиции, а поиск идёт в обе стороны — иначе половина аналогов потерялась бы в
