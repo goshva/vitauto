@@ -1,4 +1,5 @@
-import { customerReceiptStep,managerRecords } from '../domain/step-move.ts';
+import { commonPlan } from '../domain/shipment-plan.ts';
+import { canConfirmPicking, customerReceiptStep,managerRecords } from '../domain/step-move.ts';
 import { icon } from './icons.ts';
 import { esc } from './html.ts';
 import { stepDocuments } from '../domain/step-documents.ts';
@@ -99,10 +100,13 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
   if (dispatch && role==='manager' && lines.some(l=>l.draftReady!==undefined)) {
     if (!orderScope || hidden || lines.some(l=>!l.draftReady || l.checks?.length || !l.version))
       return '<span>Для ведомости выберите готовые строки без привязанной отгрузки.</span>';
-    const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'});
+    const plan = commonPlan(lines);
+    if (plan.conflict) return '<span>Даты или номера отгрузки различаются. Согласуйте реквизиты или выберите строки одной ведомости.</span>';
+    const date=plan.date ?? new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'});
     const items=JSON.stringify(lines.map(l=>({id:l.id,version:l.version})));
     return `<div class="steps-panel" data-testid="steps-panel">
-      <label>Дата отгрузки <input type="date" name="dispatchDate" id="dispatch-date" required value="${date}"></label>
+      <label>Дата отгрузки <input type="date" name="dispatchDate" id="dispatch-date" required value="${esc(date)}"${plan.date ? ' readonly' : ''}></label>
+      ${plan.number ? `<span>№ ${esc(plan.number)}</span>` : ''}
       <button type="button" class="primary" data-testid="prepare-shipment"
         hx-post="/ui/lines/prepare-shipment" hx-include="#lines-filter,#dispatch-date"
         hx-vals="${esc(JSON.stringify({items,orderScope,confirmed:'true'}))}"
@@ -139,7 +143,7 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
     ? 'M1 · Регистрация в Vitauto → M2 · Подбор по заказу клиента'
     : nb.forward ? stepLabel(nb.forward) : '';
   const photo = step?.nodes.includes('K3');
-  const allowed = dispatch && role ? role==='manager' : photo && role ? role==='storekeeper' : owned || intake;
+  const allowed = dispatch && role ? role==='manager' : photo && role ? canConfirmPicking(role) : owned || intake;
   const action = dispatch ? 'Передать кладовщику → K5' : photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Далее → '+destination;
   const prompt = dispatch ? 'Передать выбранные строки кладовщику без списания товара?' : photo ? 'Подтвердить сборку всех выбранных строк от вашего имени?' : step?.nodes.includes('M9') ? 'Сформировать задание по каждой строке?' : '';
   const upload = !allowed ? '' : nb.forward && photo && lines.length === 1
@@ -151,7 +155,8 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
           <label class="step-evidence">${esc(required.map(r=>r.title).join(', '))} · до 5 МБ
           <input type="file" name="evidence" id="step-evidence"></label></details>`
     : '';
-  const forward = nb.forward && !allowed ? `<span>Выполняет — ${esc(photo?'Кладовщик':step.roles.map(r=>ROLE_TITLES[r] ?? r).join(', '))}</span>` : nb.forward
+  const performer = esc(photo?'Кладовщик':step.roles.map(r=>ROLE_TITLES[r] ?? r).join(', '));
+  const forward = nb.forward && !allowed ? `<span class="step-owner" title="Выполняет — ${performer}"><span class="order-mini">${icon('user')}</span><span class="order-long">Выполняет — </span><span class="performer">${performer}</span></span>` : nb.forward
     ? `<button type="button" data-testid="step-next" data-step-warning="${esc(point.processId+'.'+point.step)}" data-warning-key="batch.${esc(point.processId)}.${point.step}" data-action-label="${esc(action)}" data-prompt="${prompt}" data-from="${esc(step?.titles.join(' / ') ?? '')}" data-to="${esc(destination)}"
         hx-post="/ui/lines/step" hx-encoding="multipart/form-data" hx-include="[id='lines-filter'],[id='step-evidence']"${hidden || lines.some(l=>l.checks?.length) ? ' disabled' : ''}
         hx-vals="${esc(JSON.stringify({ dir: 'next', orderScope, ids: lines.map(l => l.id).join(','), process: point.processId, step: point.step }))}"

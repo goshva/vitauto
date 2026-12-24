@@ -1,4 +1,4 @@
-import { customerReceiptStep, managerRecords } from './domain/step-move.ts';
+import { canConfirmPicking, customerReceiptStep, managerRecords } from './domain/step-move.ts';
 import { lockOrder } from './order-scope.ts';
 import { checkDispatch } from './shipment-dispatch.ts';
 import type { Context } from 'hono';
@@ -19,7 +19,7 @@ import { notifyStatus } from './notices.ts';
 import { roleOf, userIdOf, actorOf } from './auth.ts';
 import { actorOfId } from './selection.ts';
 import { checkLineOrderAuthor } from './domain/document-rights.ts';
-import { attachmentSchema, saveStepEvidence, stepFacts } from './step-evidence.ts';
+import { attachmentSchema, batchFacts, saveStepEvidence, stepFacts } from './step-evidence.ts';
 import { processById } from './domain/process-map.ts';
 import { uuid } from './domain/uuid.ts';
 import { record } from './audit.ts';
@@ -209,8 +209,8 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     if (rows.some(r=>r.intake) && !accepting)
       throw new Problem(409,'mixed_intake','Выберите заявки с действующим заказом отдельно.');
     const picking = step.nodes.includes('M9'), assembly = step.nodes.includes('K3');
-    if (assembly && (role !== 'storekeeper' || !userIdOf(c)))
-      throw new Problem(403,'step_role','Комплектацию подтверждает кладовщик под своей учётной записью.');
+    if (assembly && (!canConfirmPicking(role) || !userIdOf(c)))
+      throw new Problem(403,'step_role','Комплектацию подтверждает кладовщик или администратор под своей учётной записью.');
     if ((assembly || picking) && (!confirmed || reserve || (picking && attachment)))
       throw new Problem(409,'review_required',assembly ? 'Подтвердите комплектацию.' : 'Подтвердите создание задания без вложения.');
     const owner = warehouseCardStep(process,step,role);
@@ -242,12 +242,17 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     const files: string[] = [];
     let status = target.status;
     let mixedOrder;
+    // На первых шагах happy строки уже заблокированы и не меняют остатки друг друга.
+    // Для складских шагов важны изменения предыдущих строк в этой же транзакции.
+    const initialFacts = process === 'happy' && step.n <= 3 && rows.length > 1
+      ? new Map((await batchFacts(client, rows.map(line => line.id))).map(f => [f.id, f]))
+      : undefined;
     for (const line of rows) {
       if (process==='mixed_order' && line.operation==='sale' && step.nodes.some(n=>['M2','P2','K2','M3','M8','M9'].includes(n))) {
         const {rows:[item]}=await client.query('select nomenclature_id from line where id=$1',[line.id]);
         if (item.nomenclature_id) await lockNomenclatures(client,[item.nomenclature_id]);
       }
-      const facts = await stepFacts(client,line.id);
+      const facts = initialFacts?.get(line.id) ?? await stepFacts(client,line.id);
       if(process==='stock' && step.nodes.includes('M3') && Number(facts.held)!==Number(facts.qty))
         throw new Problem(409,'reserve_changed','Перед комплектацией проверьте резерв строки.');
       if (accepting && !facts.customer) throw new Problem(409,'missing_order','Заказ клиента больше не доступен.');

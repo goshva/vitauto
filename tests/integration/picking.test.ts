@@ -35,7 +35,7 @@ test('M9 создаёт задание, K3 требует подтвержден
   // Доступ к разделу проверяется до поиска документа, в том числе для существующего задания.
   expect((await request(url+'/print',{},'mechanic')).status).toBe(403);
   expect((await move('manager')).status).toBe(403);
-  expect((await move('admin')).status).toBe(403);
+  expect((await move('admin',false)).status).toBe(409);
   expect((await move('storekeeper',false)).status).toBe(409);
   expect((await move('storekeeper')).status).toBe(200);
   expect((await card('manager')).step).toBe(13);
@@ -43,6 +43,17 @@ test('M9 создаёт задание, K3 требует подтвержден
   expect(completed).toContain('Комплектация подтверждена электронно');
   expect(completed).not.toContain('contentEditable');
   expect(await (await request(url)).text()).toContain('Комплектацию подтвердил');
+});
+
+test('Администратор подтверждает K3 из карточки без обязательного фото',async()=>{
+  expect((await move('manager')).status).toBe(200);
+  const admin = await card('admin');
+  expect(admin.route.current.nodes).toContain('K3');
+  expect(admin.route.next).toEqual((await card('storekeeper')).route.next);
+  expect((await move('admin')).status).toBe(200);
+  expect((await card('admin')).step).toBe(13);
+  expect(await (await request('/documents/picking/'+admin.task+'/print',{},'admin')).text())
+    .toContain('Комплектация подтверждена электронно');
 });
 
 test('K3 принимает фотографию и отклоняет текст',async()=>{

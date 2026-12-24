@@ -7,6 +7,8 @@
 // Linux и на печати, а шрифт иконок требует отдельного файла и мигает при загрузке.
 
 const PATHS: Record<string, string> = {
+  reserve: '<rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2m-3 3v1.5"/>',
+  reorder: '<path d="M2 7h8v7H2zM3.5 7V5a2.5 2.5 0 0 1 5 0v2M6 10v1M12.5 1.5v5M10 4h5"/>',
   save: '<path d="M2.5 2.5h11l1.5 1.5v7H2.5V2.5zM5 2.5v5h6V2.5M3.5 9.5h9"/>',
   check: '<path d="M3 8.7l3.4 3.3 6.1-8"/>',
   next: '<path d="M3 8h10m-5-5 5 5-5 5"/>',

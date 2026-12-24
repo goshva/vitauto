@@ -1,9 +1,11 @@
+import { stepAt } from './step-move.ts';
+
 // Состояние отгрузки. Как и у возврата, состояние ДОКУМЕНТА отдельно от статуса строк:
 // статус строки говорит, где товар, состояние отгрузки — где документ.
 //
 // Путь: M12 «создана» (ведомость) → K5 «отгружена» → M15 «закрыта» (документы проверены).
 //
-// Экспортов три: состояния, проверка перехода и сам тип. Таблица одна, потому что
+// Таблица одна, потому что
 // название состояния и статус строк в нём относятся к одному и тому же состоянию —
 // разложенные по разным константам, они расходились бы при правке одной из них.
 
@@ -42,4 +44,12 @@ export function checkShipmentTransition(from: string, to: string): string | null
     ? `Отгрузка уже закрыта (состояние «${state.title}»)`
     : `Из состояния «${state.title}» нельзя перейти в «${titleOf(to)}». ` +
       `Доступно: ${state.next.map(titleOf).join(', ')}`;
+}
+
+export function dispatchStep(process:string|null,n:number|null) {
+  if (!process || !n) return null;
+  const step=stepAt(process,n);
+  if (step?.nodes.includes('K5')) return 'K5';
+  if (step?.nodes.includes('M12') && stepAt(process,n+1)?.nodes.includes('K5')) return 'M12';
+  return null;
 }

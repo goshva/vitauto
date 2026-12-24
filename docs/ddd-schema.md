@@ -144,7 +144,7 @@ audit_log.entity_id, audit_log.trace_id, audit_log.user_id, car.model_id, contra
 | invoice | BASE TABLE | 21 |
 | invoice_allocation | BASE TABLE | 8 |
 | job | BASE TABLE | 7 |
-| line | BASE TABLE | 49 |
+| line | BASE TABLE | 51 |
 | line_allocations | VIEW | 3 |
 | line_fact | BASE TABLE | 7 |
 | line_mark | BASE TABLE | 3 |

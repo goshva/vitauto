@@ -1,5 +1,7 @@
+import { commonPlan } from './domain/shipment-plan.ts';
 import type { PoolClient } from 'pg';
 import type { Context } from 'hono';
+import { dispatchStep } from './domain/shipment-state.ts';
 import { stepAt } from './domain/step-move.ts';
 import { assertNoTransfer } from './zone-tasks.ts';
 import { Problem } from './problem.ts';
@@ -7,13 +9,7 @@ import { saveStepEvidence } from './step-evidence.ts';
 import { record } from './audit.ts';
 import { notifyStatus } from './notices.ts';
 
-export function dispatchStep(process:string|null,n:number|null) {
-  if (!process || !n) return null;
-  const step=stepAt(process,n);
-  if (step?.nodes.includes('K5')) return 'K5';
-  if (step?.nodes.includes('M12') && stepAt(process,n+1)?.nodes.includes('K5')) return 'M12';
-  return null;
-}
+export { dispatchStep } from './domain/shipment-state.ts';
 
 export function needsHandoff(process:string|null,n:number|null) {
   return dispatchStep(process,n)==='M12' || !!(process && n && stepAt(process,n)?.nodes.includes('M11'));
@@ -24,6 +20,24 @@ export async function nextShipmentNumber(db:PoolClient) {
   const {rows:[row]}=await db.query(`select (coalesce(max(substring(upper(trim(number))
     from '^ОТ-([0-9]+)$')::numeric),0)+1)::text as n from shipment`);
   return 'ОТ-'+row.n.padStart(4,'0');
+}
+
+// Вызывается после блокировки строк и общей блокировки shipment-number.
+export async function resolveShipmentPlan(db: PoolClient, ids: string[], input: {
+  date?: string; number?: string; attach?: boolean;
+} = {}) {
+  const { rows } = await db.query(`select planned_shipment_date::text as "plannedShipmentDate",
+    planned_shipment_number as "plannedShipmentNumber" from line where id=any($1::uuid[])`, [ids]);
+  const plan = commonPlan(rows);
+  if (plan.conflict || (plan.date && input.date && plan.date !== input.date)
+      || (plan.number && input.number && plan.number !== input.number))
+    throw new Problem(409,'shipment_plan_conflict','Даты или номера отгрузки расходятся. Согласуйте реквизиты или разделите строки.');
+  const number = plan.number || input.number || await nextShipmentNumber(db);
+  if (!input.attach) {
+    const duplicate = await db.query('select 1 from shipment where deleted_at is null and lower(trim(number))=lower($1)',[number]);
+    if (duplicate.rowCount) throw new Problem(409,'duplicate_number','Такой номер уже есть. Выберите существующую ведомость или укажите другой номер.');
+  }
+  return { number, date: plan.date ?? input.date };
 }
 
 export async function createShipmentDraft(db:PoolClient,lineId:string,number:string,date:string,actor:string|null) {

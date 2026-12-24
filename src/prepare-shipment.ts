@@ -9,7 +9,7 @@ import { record } from './audit.ts';
 import { uuid } from './domain/uuid.ts';
 import { lockOrder } from './order-scope.ts';
 import { lockNomenclatures } from './stock-moves.ts';
-import { checkDispatch,createShipmentDraft,nextShipmentNumber,readyForDraft } from './shipment-dispatch.ts';
+import { checkDispatch,createShipmentDraft,resolveShipmentPlan,readyForDraft } from './shipment-dispatch.ts';
 import { linesPanel,filtersOfBody } from './lines-ui.ts';
 import { canonLoadRows } from './lines-query.ts';
 import { Problem,problemResponse } from './problem.ts';
@@ -100,9 +100,9 @@ async function prepare(c:Context,kind:'shipment'|'purchase') {
       await checkDispatch(db,ids,'M12');
       if ((await readyForDraft(db,ids)).size!==ids.length)
         throw new Problem(409,'not_ready','Проверьте перемещения и резервы. Ведомость не создана.');
-      number=await nextShipmentNumber(db);
+      number=(await resolveShipmentPlan(db,ids,{date})).number;
       const shipment=await createShipmentDraft(db,first.id,number,date,actor);
-      const linked=await db.query(`update line set shipment_doc_id=$2,version=version+1,updated_at=now()
+      const linked=await db.query(`update line set shipment_doc_id=$2,planned_shipment_date=null,planned_shipment_number=null,version=version+1,updated_at=now()
         where id=any($1::uuid[]) and shipment_doc_id is null`,[ids,shipment]);
       if (linked.rowCount!==ids.length) throw changed();
       await record(c,{entity:'shipment',entityId:shipment,action:'create',field:'number',newValue:number,

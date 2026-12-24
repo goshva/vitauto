@@ -113,7 +113,7 @@ export function filtersPanel(v: FilterValues, options: {
     <input type="hidden" name="view" value="${options.operation === 'purchase' ? 'purchases' : 'sales'}">
 
     <details class="order-filters">
-    <summary>${icon('filter')} Фильтры${options.active ? ` · ${options.active}` : ''}</summary>
+    <summary title="Фильтры">${icon('filter')} <span class="order-long">Фильтры</span>${options.active ? ` · ${options.active}` : ''}</summary>
     <div class="filter-popup">
     <div class="filters-row">
       <label class="f">

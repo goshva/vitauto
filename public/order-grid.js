@@ -60,6 +60,22 @@ syncPageMark();
 document.addEventListener('htmx:afterSwap', syncPageMark);
 document.addEventListener('htmx:afterRequest', event => {
   const mark = event.detail.elt;
+  const {failed, xhr} = event.detail;
+  if (failed && xhr.status === 409 && mark.matches('.row-mark, .page-mark, .pick-ready')) {
+    let problem;
+    try { problem = JSON.parse(xhr.responseText); } catch { /* Используем обычную подсказку ниже. */ }
+    if (problem?.code === 'different_orders' && problem.message) {
+      if (mark.matches('input')) {
+        mark.checked = mark.defaultChecked;
+        syncPageMark();
+      } else {
+        const menu = mark.closest('details');
+        if (menu) menu.open = false;
+      }
+      document.body.dispatchEvent(new CustomEvent('vitauto:notify', {detail:{message:problem.message}}));
+      return;
+    }
+  }
   if (event.detail.failed && mark.matches('[data-testid="step-next"], .clone-form, .pick-ready')) {
     const hint = document.querySelector('[data-testid="actions-hint"]');
     let message = 'Не удалось переместить строку. Обновите список.';
@@ -158,6 +174,47 @@ function refreshAfterCatalog(id) {
   const picker = 'td:not([hidden]) .catalog-picker';
   let restore;
   let binding;
+  const markRequests = new WeakMap();
+  document.addEventListener('htmx:beforeRequest', ({detail}) => {
+    const mark = detail.elt;
+    if (!mark.matches('.row-mark, .page-mark, .pick-ready')) return;
+    const grid = mark.closest('#lines-panel')?.querySelector('.grid-scroll');
+    if (!grid) return;
+    // HTMX отключает флажки во время запроса, поэтому activeElement уже не указывает на строку.
+    markRequests.set(detail.xhr, {
+      id: mark.dataset.rowId, top:grid.scrollTop, left:grid.scrollLeft,
+      y: mark.matches('.row-mark') ? mark.getBoundingClientRect().top : null,
+    });
+  });
+  function restoreMark({detail}) {
+    const saved = markRequests.get(detail.xhr);
+    if (!saved) return;
+    const grid = document.querySelector('#lines-panel .grid-scroll');
+    if (!grid) return;
+    restore = null;
+    grid.scrollLeft = saved.left;
+    grid.scrollTop = saved.top;
+    const clicked = saved.id && grid.querySelector('.row-mark[data-row-id="'+CSS.escape(saved.id)+'"]:enabled');
+    const checked = clicked ? [] : grid.querySelectorAll('.row-mark:checked:enabled');
+    const target = clicked || checked[Math.floor(checked.length / 2)];
+    if (target) {
+      const bounds = grid.getBoundingClientRect();
+      const top = bounds.top + grid.querySelector('thead').offsetHeight;
+      const bottom = bounds.top + grid.clientHeight;
+      const box = target.getBoundingClientRect();
+      const y = clicked ? Math.max(top, Math.min(saved.y, bottom - box.height))
+        : (top + bottom - box.height) / 2;
+      grid.scrollTop += box.top - y;
+    }
+    (target || grid.querySelector('.page-mark:enabled') || grid).focus({preventScroll:true});
+  }
+  document.addEventListener('htmx:afterSwap', restoreMark);
+  document.addEventListener('htmx:afterSettle', event => {
+    if (!markRequests.has(event.detail.xhr)) return;
+    // После замены панели меняется высота панели действий и положение таблицы.
+    if (document.activeElement.matches('body, .row-mark, .page-mark, .grid-scroll')) restoreMark(event);
+    markRequests.delete(event.detail.xhr);
+  });
   document.addEventListener('catalog:bound',event=>{ binding=event.detail; });
   document.addEventListener('htmx:responseError',()=>{ binding=null; });
 
@@ -279,11 +336,19 @@ document.addEventListener('click', event => {
   const trigger = event.target.closest('.edit-grid-value');
   if (!trigger) return;
   const existing = document.querySelector('.inline-line-editor');
-  if (existing) { existing.elements.value.focus(); return; }
+  if (existing) {
+    if (existing.elements.value.disabled || !existing.querySelector('button').hidden) {
+      existing.elements.value.focus();
+      return;
+    }
+    existing.reset();
+  }
   const form = document.createElement('form');
   form.className = 'inline-line-editor';
   const input = document.createElement(trigger.dataset.editor === 'textarea' ? 'textarea' : 'input');
   if (trigger.dataset.editor === 'number') { input.type = 'number'; input.step = 'any'; }
+  if (trigger.dataset.editor === 'date') input.type = 'date';
+  if (trigger.dataset.field === 'planned_shipment_number') input.maxLength = 100;
   input.name = 'value';
   input.value = trigger.dataset.value;
   if (trigger.dataset.editor === 'checkbox') {
@@ -306,7 +371,7 @@ document.addEventListener('click', event => {
   trigger.after(form);
   form.append(input,save,cancel,message);
   input.focus();
-  if (input.type !== 'checkbox') input.select();
+  if (input.type !== 'checkbox' && input.type !== 'date') input.select();
   // Кнопка показывается ТОЛЬКО при изменении в связанном input: исходное значение —
   // data-value кнопки (заполняется при создании и после успешной отправки), а не
   // текущее поле (иначе любой ввод сразу делал бы кнопку видимой, и «изменение»
@@ -322,16 +387,16 @@ document.addEventListener('click', event => {
   input.addEventListener('input', reflect);
   input.addEventListener('change', reflect);
   function close() { form.remove(); trigger.hidden = false; trigger.focus(); }
+  form.onreset = close;
   cancel.onclick = close;
   input.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
   form.onsubmit = async e => {
     e.preventDefault();
-    if (save.disabled) return;
+    if (save.disabled || save.hidden) return;
     const {field, title, value: before, status} = trigger.dataset;
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
     const old = input.type === 'checkbox' && before !== '' ? before === 'true' : before;
     if (!await confirmLineEdit(save, field, title, old, value, status)) return;
-    save.dataset.value = input.type === 'checkbox' ? String(value === true) : String(value ?? '');
     save.hidden = true; cancel.hidden = true;
     save.disabled = cancel.disabled = input.disabled = true;
     try {
@@ -352,7 +417,7 @@ document.addEventListener('click', event => {
         document.querySelector('#lines-filter')?.requestSubmit();
       }
       close();
-    } catch (error) { message.textContent = error.message; }
+    } catch (error) { message.textContent = error.message; reflect(); }
     finally { save.disabled = cancel.disabled = input.disabled = false; }
   };
 });

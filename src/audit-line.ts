@@ -5,6 +5,7 @@ import { Problem } from './problem.ts';
 import { canPrice, multiplierFromPercent } from './domain/line-pricing.ts';
 import { roleOf, actorOf } from './auth.ts';
 import { checkLineOrderAuthor } from './domain/document-rights.ts';
+import { canPlanShipment, isShipmentPlanField } from './domain/shipment-plan.ts';
 import { requestFields, sourceFields } from './domain/manual-line-fields.ts';
 
 type Value = string | number | boolean | null;
@@ -13,7 +14,12 @@ const references = new Set(['nomenclature_id','batch_id','cell_id','zone_id','wa
 
 function normalize(field: string, value: Value) {
   if (value === null) return null;
-  if (field === 'order_date') {
+  if (field === 'planned_shipment_number') {
+    if (typeof value !== 'string' || value.trim().length > 100 || /[\r\n\0]/.test(value))
+      throw new Problem(400,'bad_request','Введите номер отгрузки до 100 символов.',field);
+    return value.trim() || null;
+  }
+  if (field === 'order_date' || field === 'planned_shipment_date') {
     const iso = String(value).replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1');
     const d = new Date(iso);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !Number.isFinite(d.getTime()) || d.toISOString().slice(0,10) !== iso)
@@ -44,8 +50,9 @@ export async function changeLineField(c: Context, id: string, field: string, inp
     }
   }
   const fact = requestFields.has(field);
-  const adminOnly = fact || field === 'internal_order_number' || field === 'order_date';
-  if (!sourceFields.has(field) && !references.has(field))
+  const plan = isShipmentPlanField(field);
+  const adminOnly = plan || fact || field === 'internal_order_number' || field === 'order_date';
+  if (!plan && !sourceFields.has(field) && !references.has(field))
     throw new Problem(400,'field_readonly',`Поле «${field}» не редактируется вручную.`,field);
   if (adminOnly && !admin) throw new Problem(403,'forbidden','Исправление доступно администратору.');
   if (admin && !confirmed) throw new Problem(409,'confirmation_required','Подтвердите изменение после проверки последствий.');
@@ -53,7 +60,7 @@ export async function changeLineField(c: Context, id: string, field: string, inp
   const db = await pool.connect();
   try {
     await db.query('begin');
-    const {rows:[current]} = await db.query(`select l.version,l.status,l.signed_original,
+    const {rows:[current]} = await db.query(`select l.version,l.status,l.signed_original,l.operation,l.shipment_doc_id,l.process_id,l.process_step,
       l.sale_price::text,l.coefficient::text,l.rrc,l.cost_price,${fact ? 'f' : 'l'}.${field === 'markup_percent' ? 'rrc' : field}::text as old_value
       from line l left join line_fact f on f.id=l.id where l.id=$1 and not l.deleted for update of l`,[id]);
     if (!current) throw new Problem(404,'not_found','Строка не найдена.');
@@ -66,6 +73,8 @@ export async function changeLineField(c: Context, id: string, field: string, inp
       throw new Problem(409,'line_closed','Строка закрыта для этой операции.');
     if (ifMatch !== undefined && Number(ifMatch) !== current.version)
       throw new Problem(409,'version_conflict',`Строку изменили: ожидалась версия ${ifMatch}, в базе ${current.version}. Откройте строку заново.`);
+    if (plan && !canPlanShipment(current.operation, !!current.shipment_doc_id, current.status, current.process_id, current.process_step))
+      throw new Problem(409,'shipment_locked','Реквизиты доступны только до формирования ведомости по активной продаже.',field);
     const value = normalize(field,input);
     if (field==='coefficient' && (value==null || Number(value)<0 || Number(value)>=1e12 || /\.\d{3}.*[1-9]/.test(String(value))))
       throw new Problem(400,'bad_request','Введите неотрицательный коэффициент с точностью до 0,001.',field);

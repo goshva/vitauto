@@ -1,3 +1,4 @@
+import { canPlanShipment } from '../domain/shipment-plan.ts';
 import { routePercent } from '../domain/route-progress.ts';
 import { processById } from '../domain/process-map.ts';
 import { inlineCatalog } from './inline-catalog.ts';
@@ -102,6 +103,14 @@ function quickCard(r:CanonRowInput) {
     title="${esc([title,hint].filter(Boolean).join(' · '))}" aria-haspopup="dialog">${esc(title)}</a>`;
 }
 
+function taskCell(r: any, role: string) {
+  const full = String(r.taskLabel ?? '');
+  const label = full.replace(/^[A-Z]\d+[a-z]?(?: (?:→|\+) [A-Z]\d+[a-z]?)* · /, '');
+  const catalog = inlineCatalog(r, role);
+  const title = [full, catalog?.hint].filter(Boolean).join('\n');
+  return `<td><span class="task-label" title="${esc(title)}">${esc(label)}</span>${catalog?.picker ?? ''}</td>`;
+}
+
 export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   // групповой заголовок (H.2/H.4): канон-группы, sticky-шапка, закреплённые первые колонки классом
   const titles: Record<string, string> = {
@@ -122,7 +131,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   });
   for (const column of columns) {
     const last = bands.at(-1);
-    const width=column.id==='cell_select'?2:column.id==='reserve_qty'?1+movements.length:1;
+    const width=column.id==='cell_select'?(opts.tasks ? 3 : 2):column.id==='reserve_qty'?1+movements.length:1;
     if (last?.group === column.group) last.span+=width;
     else bands.push({ group: column.group, span: width });
   }
@@ -132,7 +141,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   const choice = (id: string, label: string) =>
     `<label><input type="checkbox" value="${esc(id)}" checked> ${esc(label)}</label>`;
   const choices = columns.map(c => c.id === 'cell_select'
-    ? choice(c.id, 'Выбор строк') + choice(opts.tasks ? 'line_task' : 'line_card', opts.tasks ? 'Задача' : 'Карточка')
+    ? choice(c.id, 'Выбор строк') + (opts.tasks ? choice('line_task', 'Задача') : '') + choice('line_card', 'Карточка')
     : choice(c.id, columnTitle(c)) + (c.id==='reserve_qty' ? movements.map(([key,label])=>choice(key,label)).join('') : '')).join('');
   const active = rows.filter(r=>!finalLine(r.status,r.processId,r.processStep));
   const stripeFor = orderStripes();
@@ -167,7 +176,7 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     ${headerGroup ? `hx-post="/ui/lines/select-page" hx-trigger="change" hx-include="#lines-filter"
       hx-vals='${esc(JSON.stringify({ ids: headerRows.map(row => row.id).join(','), selected: String(!allSelected), orderScope: headerGroup }))}'
       hx-disabled-elt=".row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML"` : ''}>`;
-  const ths = columns.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}"${c.id==='cell_select'&&headerGroup?headerStripe:''}>${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id==='reserve_qty' ? movements.map(([key,label])=>`<th scope="col" class="c-col" data-movement="${key}">${label}</th>`).join('') : ''}${c.id === 'cell_select' ? `<th scope="col">${opts.tasks ? 'Задача' : 'Карточка'}</th>` : ''}`).join('\n      ');
+  const ths = columns.map((c) => `<th class="c-col c-${c.id}" data-column-id="${c.id}" data-order="${c.order}"${c.id==='cell_select'&&headerGroup?headerStripe:''}>${c.id === 'cell_select' ? pageMark : esc(columnTitle(c))}</th>${c.id==='reserve_qty' ? movements.map(([key,label])=>`<th scope="col" class="c-col" data-movement="${key}">${label}</th>`).join('') : ''}${c.id === 'cell_select' ? `${opts.tasks ? '<th scope="col">Задача</th>' : ''}<th scope="col">Карточка</th>` : ''}`).join('\n      ');
   const tbody = rows.map((r) => {
     const stripe = rowStripes.get(r.id) ?? '';
     const line = projectCanonLine(r, opts.role);
@@ -175,14 +184,21 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     const finished=finalLine(r.status,r.processId,r.processStep);
     const isMarked = !finished && markedCell?.value === true;
     const tds = pricingCells(line.cells,opts.role,line.row).map((cell) => {
-      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked, r.checks, routeProgress(r.processId,r.processStep),finished,r.result==='purchase'?'Готова к закупке':undefined) + (opts.tasks ?
-        `<td><button type="button" class="open-line-card task-label" data-line="${esc(line.id)}" aria-haspopup="dialog">${esc(r.taskLabel)}</button>${inlineCatalog(r,opts.role)}</td>` :
-        `<td>${quickCard(r)}</td>`);
-      if (opts.role === 'admin' && r.operation === 'sale' && cell.state === 'NULL_VALUE' &&
-          (cell.id === 'shipment_date' || cell.id === 'shipment_number')) {
-        return `<td data-column-id="${cell.id}"><button type="button" class="open-line-card fill-shipment"
-          data-line="${esc(line.id)}" data-shipment="${cell.id}" aria-haspopup="dialog"
-          aria-label="Заполнить: ${esc(cell.title)}">Заполнить</button></td>`;
+      if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked, r.checks, routeProgress(r.processId,r.processStep),finished,r.result==='purchase'?'Готова к закупке':undefined) +
+        (opts.tasks ? taskCell(r, opts.role) : "") + `<td>${quickCard(r)}</td>`;
+      if ((cell.id === 'shipment_date' || cell.id === 'shipment_number') && !r.shipmentDocId && cell.state === 'NULL_VALUE') {
+        const date = cell.id === 'shipment_date';
+        const value = date ? r.plannedShipmentDate : r.plannedShipmentNumber;
+        const editable = opts.role === 'admin' && canPlanShipment(r.operation, false, r.status, r.processId, r.processStep);
+        if (editable || value) {
+          const label = value ? esc(displayValue(cell.id, value)) : '<span class="empty">—</span>';
+          const control = editable ? `<button type="button" class="edit-grid-value" data-field="planned_${cell.id}"
+            data-version="${esc(r.version)}" data-title="${esc(cell.title)}" data-status="${esc(statusTitle(r.status))}"
+            data-editor="${date ? 'date' : 'text'}" data-value="${esc(value)}" aria-label="Изменить: ${esc(cell.title)}">${label}</button>` : label;
+          return `<td class="c-${cell.id}" data-column-id="${cell.id}" data-row-id="${esc(line.id)}"
+            data-source-state="${value ? 'VALUE' : 'NULL_VALUE'}" data-cell-policy="${editable ? 'VISIBLE_EDITABLE' : 'VISIBLE_READONLY'}"
+            title="План отгрузки · ведомость ещё не сформирована">${control}</td>`;
+        }
       }
       if (cell.id === 'doc_signed_original' && opts.role !== 'admin') {
         const signed = cell.value === true;

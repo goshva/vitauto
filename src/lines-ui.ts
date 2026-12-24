@@ -6,7 +6,7 @@ import { taskCounts } from './line-tasks.ts';
 import type { Context } from 'hono';
 import { roleOf, userIdOf } from './auth.ts';
 import { clearSelection, selectedLinesOf } from './selection.ts';
-import { layout } from './views/html.ts';
+import { layout, icon } from './views/html.ts';
 import { canonTableHtml } from './views/canon-lines.ts';
 export type { FilterValues } from './views/filters.ts';
 import { actionsPanel, type ActionsContext, type MarkedLine } from './views/actions.ts';
@@ -102,10 +102,9 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}"
       data-marked-count="${marked.length}" data-hidden-marked="${hiddenMarkedIds.length}"
       data-marked-ids="${escAttr(markedIds.size ? [...markedIds].join(',') : '')}">
+  <div class="sheet-toolbar order-toolbar">
   ${await orderBar(operation,filters)}
-  ${filters.orderKey && ['manager','admin','storekeeper'].includes(role)?`<a href="/order-actions?key=${filters.orderKey}">Операции по заказу · склад, оплаты и возвраты</a>`:''}
-  <div class="sheet-toolbar">
-    ${note ? `<p class="hint-partial transition-notice" role="status" title="${escAttr(note)}">${escAttr(note)}</p>` : ''}
+  ${filters.orderKey && ['manager','admin','storekeeper'].includes(role)?`<a class="order-operations" href="/order-actions?key=${filters.orderKey}" title="Операции по заказу · склад, оплаты и возвраты" aria-label="Операции по заказу · склад, оплаты и возвраты">${icon('orders')}</a>`:''}
     <div class="sheet-view-filters">
     <form class="filter" data-testid="view-filter"${filters.orderKey?' hidden style="display:none"':''}>
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
@@ -120,6 +119,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
     ${actionsBlock(marked, { hiddenMarkedIds, view: operation, role })}
     ${['manager','admin'].includes(role) ? newPurchaseButton(marked.length!==1)+'<div id="purchase-panel"></div>' : ''}
   </div>
+  ${note ? `<p class="hint-partial transition-notice" role="status" title="${escAttr(note)}">${escAttr(note)}</p>` : ''}
   ${filterChips(filters, operation === 'purchase' ? 'purchases' : 'sales')}
   ${mine && !rows.length && !active ? '<p class="hint" role="status">Для вашей роли в этом разделе нет открытых задач.</p>' : ''}
   ${rows.length === 0 && active > 0
@@ -164,8 +164,8 @@ export function filtersOfBody(form: Record<string, unknown>): FilterValues {
 
 /** Страница целиком: панель вставки и область списка. */
 async function linesPage(operation: string, filters: FilterValues, role: string, actorId: string): Promise<string> {
-  // Просмотр заказа в другой вкладке не должен сбрасывать выбор до явной отметки.
-  if (!filters.orderKey) await clearSelection(actorId);
+  // Просмотр заказа или очереди не должен сбрасывать выбор до явной отметки.
+  if (!filters.orderKey && !filters.queue) await clearSelection(actorId);
   return layout({
     active: filters.mode==='orders'?'orders':'lines',
     title: filters.mode==='orders'?'Заказы':'Строки заказов',
@@ -232,7 +232,7 @@ linesUi.get('/ui/lines/panel', async (c) => {
   const op = operation(c.req.query('view'));
   const actor=userIdOf(c) ?? '00000000-0000-0000-0000-000000000001';
   const filters=filtersOf(c.req.query()) as FilterValues;
-  if (!filters.orderKey) await clearSelection(actor);
+  if (!filters.orderKey && !filters.queue) await clearSelection(actor);
   return c.html(await linesPanel(op, filters, roleOf(c), actor));
 });
 

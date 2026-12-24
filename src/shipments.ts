@@ -1,4 +1,4 @@
-import { checkDispatch, dispatchStep, nextShipmentNumber } from './shipment-dispatch.ts';
+import { checkDispatch, dispatchStep, resolveShipmentPlan } from './shipment-dispatch.ts';
 import { oneOrder } from './order-scope.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
@@ -162,25 +162,25 @@ shipments.openapi(createRoute({
       await oneOrder(client,locked.ids);
       await checkDispatch(client,locked.ids,'M12');
     }
-    const number = await nextShipmentNumber(client);
+    const {number,date} = await resolveShipmentPlan(client,locked.ids);
 
     // Заголовок ПОСЛЕ проверки и ДО привязки: `line.shipment_doc_id` ссылается на существующий.
     const head = await client.query<{ id: string }>(
       `insert into shipment (id, number, status, operation, counterparty_id, customer_order_id,
-                             warehouse_id, zone_id, car_id, author_id)
+                             warehouse_id, zone_id, car_id, author_id, date)
        values ($1, $2, 'new', 'sale',
                (select customer_id from line where id = $3 and not deleted),
                (select customer_order_id from line where id = $3 and not deleted),
-               '44444444-4444-4444-4444-444444444401', $4, $5, $6)
+               '44444444-4444-4444-4444-444444444401', $4, $5, $6, coalesce($7::date::timestamp, localtimestamp))
        returning id`,
-      [shipmentId, number, locked.ids[0] ?? null, zoneId ?? null, carId ?? null, userIdOf(c)],
+      [shipmentId, number, locked.ids[0] ?? null, zoneId ?? null, carId ?? null, userIdOf(c), date ?? null],
     );
     const savedShipmentId = head.rows[0]!.id;
 
     const attached = await attachShipmentId(client, locked.ids, shipmentId);
-    if (attached === 0) {
+    if (attached !== locked.ids.length) {
       await client.query('rollback');
-      return problemResponse(c, new Problem(409, 'nothing_marked', 'Ни одна строка не прошла повторную проверку после вставки заголовка.'));
+      return problemResponse(c, new Problem(409, 'nothing_marked', 'Состав строк изменился. Обновите список.'));
     }
 
     for (const id of locked.ids.slice(0, attached)) {
@@ -194,6 +194,7 @@ shipments.openapi(createRoute({
     return c.json({ id: savedShipmentId, number, lines: attached, skipped }, 201);
   } catch (e) {
     await client.query('rollback');
+    if (e instanceof Problem) return problemResponse(c,e);
     throw e;
   } finally {
     client.release();

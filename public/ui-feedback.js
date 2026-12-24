@@ -4,7 +4,8 @@
   const fill = bar.firstElementChild;
   const activeRequests = new Set();
   let timer;
-  let progress = 7;
+  let motion;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let toastTimer;
 
   const orderColor = (source) => {
@@ -17,37 +18,43 @@
   };
 
   const start = (source, xhr) => {
-    if (xhr) activeRequests.add(xhr);
+    if (!xhr || activeRequests.has(xhr)) return;
+    activeRequests.add(xhr);
     if (activeRequests.size !== 1) return;
-    progress = 7;
-    const color = orderColor(source);
-    bar.style.setProperty('--request-color', color || 'var(--accent)');
     clearTimeout(timer);
+    const visible = bar.dataset.active === 'true';
+    motion?.cancel();
+    fill.style.transform = 'scaleX(.04)';
+    bar.style.setProperty('--request-color', orderColor(source) || 'var(--accent)');
     timer = setTimeout(() => {
       bar.dataset.active = 'true';
-      fill.style.width = `${progress}%`;
-      timer = setInterval(() => {
-        progress += (92 - progress) * 0.12;
-        fill.style.width = `${progress}%`;
-      }, 180);
-    }, 120);
+      if (reduced.matches) {
+        fill.style.transform = 'scaleX(.5)';
+        return;
+      }
+      motion = fill.animate([
+        { transform:'scaleX(.04)' }, { transform:'scaleX(.94)' }
+      ], {duration:9000, easing:'cubic-bezier(.08,.55,.24,1)', fill:'forwards'});
+    }, visible ? 0 : 80);
   };
 
   const finish = (xhr) => {
     if (!xhr || !activeRequests.delete(xhr) || activeRequests.size) return;
     clearTimeout(timer);
-    clearInterval(timer);
     if (bar.dataset.active !== 'true') return;
-    fill.style.width = '100%';
-    setTimeout(() => {
-      bar.dataset.active = 'false';
-      fill.style.width = '0';
-    }, 180);
+    const from = getComputedStyle(fill).transform;
+    motion?.cancel();
+    fill.style.transform = 'scaleX(1)';
+    if (!reduced.matches) motion = fill.animate([{transform:from},{transform:'scaleX(1)'}],
+      {duration:160, easing:'ease-out'});
+    timer = setTimeout(() => { bar.dataset.active = 'false'; }, 170);
   };
 
   document.body.addEventListener('htmx:beforeRequest', (event) => start(event.detail?.elt, event.detail?.xhr));
   document.body.addEventListener('htmx:afterRequest', (event) => finish(event.detail?.xhr));
   document.body.addEventListener('htmx:sendError', (event) => finish(event.detail?.xhr));
+  document.body.addEventListener('htmx:sendAbort', (event) => finish(event.detail?.xhr));
+  document.body.addEventListener('htmx:timeout', (event) => finish(event.detail?.xhr));
   document.body.addEventListener('htmx:responseError', (event) => finish(event.detail?.xhr));
 
   document.body.addEventListener('vitauto:notify', (event) => {

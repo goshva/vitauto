@@ -223,3 +223,11 @@ describe('отмена отгрузки', () => {
     expect(String(body.message)).toContain('Закрытую отгрузку');
   });
 });
+
+test('Общая отгрузка использует реквизиты строки и очищает план после привязки', async () => {
+  await pool.query("update line set status='ready_to_ship',planned_shipment_date='2026-12-14',planned_shipment_number='РЕЙС-74' where id=$1",[HAPPY]);
+  const doc = await makeShipment();
+  const result = await pool.query(`select s.number,s.date::date::text as date,l.planned_shipment_date,l.planned_shipment_number
+    from line l join shipment s on l.shipment_doc_id=s.id where l.id=$1 and s.id=$2`,[HAPPY,doc]);
+  expect(result.rows[0]).toEqual({number:'РЕЙС-74',date:'2026-12-14',planned_shipment_date:null,planned_shipment_number:null});
+});

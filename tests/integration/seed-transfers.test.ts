@@ -102,8 +102,11 @@ test('M12 передаёт одну готовую строку без спис�
   expect(receipt.customerReceipt.canConfirm).toBe(true);
   expect(receipt.route.current.roles).toBe('Менеджер');
   expect(receipt.route.blocks).toEqual([]);
-  const tasks=async()=> (await request('/lines?tasks=mine',{headers:{accept:'text/html'}},'manager')).text();
-  const label='data-line="'+id+'" aria-haspopup="dialog">N2a';
+  const tasks=async()=> {
+    const html=await (await request('/lines?tasks=mine',{headers:{accept:'text/html'}},'manager')).text();
+    return html.split('</tr>').find(row=>row.includes('data-testid="row-'+id+'"')) ?? '';
+  };
+  const label='title="N2a · Подтвердить получение клиентом">Подтвердить получение клиентом</span>';
   expect(await tasks()).toContain(label);
   expect(await list()).not.toContain('/shipments/'+doc+'/close');
   expect((await post('/shipments/'+doc+'/close','admin',{})).status).toBe(409);
@@ -204,7 +207,10 @@ test('ДЕМО-КОМПЛ-02 · одна ведомость на пять под
     }
     if (step===7) { await select(); await advance(7); }
   }
+  await pool.query("update line set planned_shipment_date='2026-12-17',planned_shipment_number='ОТ-ПЛАН-17' where id=$1",[ids[0]]);
   const panel=await (await select()).text();
+  expect(panel).toContain('id="dispatch-date" required value="2026-12-17" readonly');
+  expect(panel).toContain('ОТ-ПЛАН-17');
   expect(panel).toContain('Готовы к оформлению ведомости · 5 из 5');
   expect(panel).toContain('Сформировать ведомость (5)');
   const vals=panel.match(/data-testid="prepare-shipment"[^>]*hx-vals="([^"]+)"/)![1]!;
@@ -214,10 +220,14 @@ test('ДЕМО-КОМПЛ-02 · одна ведомость на пять под
   stale[0].version++;
   expect((await form('prepare-shipment',{...payload,items:JSON.stringify(stale)})).status).toBe(409);
   expect((await form('prepare-shipment',{...payload,article:'SPK-IR-001'})).status).toBe(409);
+  await pool.query("update line set planned_shipment_number='ОТ-ДРУГОЙ' where id=$1",[ids[1]]);
+  expect((await form('prepare-shipment',payload)).status).toBe(409);
+  expect((await pool.query("select id from shipment where number='ОТ-ПЛАН-17'")).rowCount).toBe(0);
+  await pool.query("update line set planned_shipment_number=null where id=$1",[ids[1]]);
   const r=await form('prepare-shipment',payload);
   const html=await r.text();
   expect(r.status,html.slice(0,200)).toBe(200);
-  expect(html).toContain('Ведомость № ОТ-');
+  expect(html).toContain('Ведомость № ОТ-ПЛАН-17');
   expect(html).toContain('Готовы к переходу · 5 из 5');
   expect((await form('prepare-shipment',payload)).status).toBe(409);
   await advance(8);

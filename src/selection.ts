@@ -32,6 +32,7 @@ export async function selectedLinesOf(actorId: string,orderKey?:string): Promise
   const params:unknown[] = [actorId];
   const r = await pool.query<MarkedLine>(
     `select l.id, l.status, l.version, o.order_key as "orderKey",
+       l.planned_shipment_date::text as "plannedShipmentDate",l.planned_shipment_number as "plannedShipmentNumber",
        concat_ws(' · ',coalesce(f.fact_article,n.article),coalesce(f.fact_name,n.name)) as label,
        t.id is not null as pending, o."activeCount",o.position,
        case when l.shipment_doc_id is not null then

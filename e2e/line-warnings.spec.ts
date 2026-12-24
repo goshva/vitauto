@@ -47,28 +47,46 @@ test('Отмена не отправляет правку, настройка д
   await expect.poll(()=>writes.length).toBe(2);
 });
 
-test('Отгрузка запоминает выбор только при явном ответе, выход по Escape не запоминает', async ({page}) => {
-  let requests = 0;
-  await page.route('**/ui/lines/*/shipment', async route => {
-    requests++;
-    await route.fulfill({status:200,json:{}});
+test('Дата и номер отгрузки сохраняются отдельно без создания ведомости', async ({page}) => {
+  expect((await page.request.post('/__test__/seed', {data:{process:'happy',reset:true}})).ok()).toBe(true);
+  let documents = 0;
+  page.on('request', r => {
+    if (r.method()==='POST' && /\/(shipment|shipments)$/.test(r.url())) documents++;
   });
-  await page.goto('/lines');
-  await page.locator('[data-shipment=shipment_number]').first().click();
-  const form = page.locator('.shipment-editor');
+  await page.goto('/lines?view=sales&tasks=all');
+  const row = page.locator('tr.line-row').first();
+  const date = row.locator('[data-field=planned_shipment_date]');
+  const number = row.locator('[data-field=planned_shipment_number]');
+  const editor = row.locator('.inline-line-editor');
   const warning = page.locator('#line-warning');
-  await form.locator('[name=shipment_date]').fill('2026-06-18');
-  await form.locator('[name=shipment_number]').fill('ОТ-177');
-  await form.locator('button').click();
-  await expect(warning.locator('[data-after]')).toHaveText('ОТ-177 от 18.06.2026');
-  await warning.getByRole('checkbox').check();
+  await number.click();
+  await expect(editor.locator('input')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(warning).toBeHidden();
-  await form.locator('button').click();
-  await expect(warning.getByRole('checkbox')).not.toBeChecked();
-  await warning.getByRole('checkbox').check();
-  await warning.locator('[data-choice=apply]').click();
-  await expect(page.locator('#line-card .card-message')).toHaveText('Отгрузка сохранена.');
-  expect(requests).toBe(1);
-  await expect(form.locator('button')).toHaveText('Подтвердить · Создать черновик');
+  await expect(editor).toHaveCount(0);
+  for (const [trigger, type, value, display] of [
+    [date, 'date', '2026-06-18', '18.06.2026'],
+    [number, 'text', 'ОТ-177', 'ОТ-177'],
+  ] as const) {
+    await trigger.click();
+    await expect(row.locator('.inline-line-editor input')).toHaveCount(1);
+    await expect(page.locator('#line-card')).not.toBeVisible();
+    const input = editor.locator('input');
+    await expect(input).toHaveJSProperty('type',type);
+    await input.fill(value);
+    const save = editor.locator('button').first();
+    await save.click();
+    await expect(warning.locator('[data-after]')).toHaveText(value);
+    await warning.getByRole('checkbox').check();
+    await page.keyboard.press('Escape');
+    await expect(warning).toBeHidden();
+    await save.click();
+    await expect(warning.getByRole('checkbox')).not.toBeChecked();
+    await warning.getByRole('checkbox').check();
+    await warning.locator('[data-choice=apply]').click();
+    await expect(trigger).toHaveText(display);
+  }
+  await page.reload();
+  await expect(date).toHaveText('18.06.2026');
+  await expect(number).toHaveText('ОТ-177');
+  expect(documents).toBe(0);
 });

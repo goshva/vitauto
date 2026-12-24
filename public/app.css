@@ -265,24 +265,14 @@ td.c-status {
 
 .request-progress { position:fixed; inset:0 0 auto; height:3px; z-index:120; opacity:0; pointer-events:none; transition:opacity .12s ease; }
 .request-progress[data-active="true"] { opacity:1; }
-.request-progress > span { display:block; width:0; height:100%; background:var(--request-color,var(--accent)); box-shadow:0 0 8px color-mix(in srgb,var(--request-color,var(--accent)) 45%,transparent); transition:width .18s ease-out; }
+.request-progress > span { display:block; width:100%; transform-origin:left; transform:scaleX(0); height:100%; background:var(--request-color,var(--accent)); box-shadow:0 0 8px color-mix(in srgb,var(--request-color,var(--accent)) 45%,transparent);  }
 @media (prefers-reduced-motion: reduce) { .request-progress, .request-progress > span { transition:none; } }
 
-.line-row.step-folding { overflow:hidden; transition:height 240ms ease; }
-.line-row.step-folding > td {
-  overflow:hidden;
-  padding-block:0 !important;
-  border-block-width:0 !important;
-  line-height:0 !important;
-  font-size:0 !important;
-  transition:height 240ms ease,padding-block 240ms ease,border-width 240ms ease,line-height 240ms ease,font-size 240ms ease;
-}
-.line-row.step-folding.step-folded,
-.line-row.step-folding.step-folded > td { height:0 !important; min-height:0 !important; }
+.line-row.step-folding { opacity:.55; transition:opacity .15s ease; }
 .modal.step-transitioning { background:color-mix(in srgb,var(--surface) 86%,transparent); }
 .modal.step-transitioning::backdrop { background:rgb(9 23 43 / 16%); }
 @media (prefers-reduced-motion:reduce) {
-  .line-row.step-folding > td { transition-duration:1ms; }
+  .line-row.step-folding { transition:none; }
 }
 
 /* НИЖНИЕ ПАНЕЛИ ПЕРЕЕХАЛИ НАВЕРХ, НАД СТРОКУ ОТБОРА.
@@ -1175,7 +1165,18 @@ tr[id^="invoice-"]:target, tr[id^="supply-"]:target { scroll-margin-top:100px; o
 .selection-tools .hint:empty, .clone-form [role="alert"]:empty { display: none; }
 .selection-tools [role="alert"] { color: var(--danger, #ac3434); }
 .selection-tools .print-menu { margin-left: auto; }
-.sheet-toolbar .print-menu .command-list { left: auto; right: 0; width: min(18rem,100%); }
+.sheet-toolbar .print-menu { position:relative; }
+.sheet-toolbar .print-menu .command-list { left:auto; right:0; width:min(18rem, calc(100vw - 24px)); }
+@supports (position-anchor: --print-toggle) {
+  .sheet-toolbar .print-menu > summary { anchor-name:--print-toggle; }
+  .sheet-toolbar .print-menu .command-list {
+    position:fixed; position-anchor:--print-toggle;
+    top:calc(anchor(bottom) + 4px); right:clamp(12px, anchor(right), 100vw - 18rem - 12px);
+  }
+  .sheet-toolbar.order-toolbar:has(.print-menu[open]):not(:has(details[open]:not(.print-menu))) {
+    overflow-x:auto; scrollbar-width:thin;
+  }
+}
 .print-menu a { padding: 6px; }
 .sheet-toolbar .clone-form { gap: 12px; width: min(32rem,100%); line-height: 1.45; }
 .clone-form label { display: block; font-weight: 500; }
@@ -1397,3 +1398,91 @@ tr[id^="invoice-"]:target, tr[id^="supply-"]:target { scroll-margin-top:100px; o
 .reserve-selection output { white-space:normal; color:var(--warn); }
 .reserve-selection output:empty { display:none; }
 .sheet-toolbar:has(.reserve-selection) [data-testid="actions-block"] { order:1; }
+
+/* Компактные подписи только в открытом заказе. */
+.order-mini { display:none; }
+.sheet-toolbar.order-toolbar {
+  height:auto; min-height:44px; padding:5px 7px; gap:5px; flex-wrap:nowrap;
+  border:1px solid var(--line); border-radius:9px; background:var(--surface-2);
+  font-size:13px; font-variant-numeric:tabular-nums;
+}
+.order-toolbar :is(.order-mini,.order-count,.step-owner) {
+  display:inline-flex; gap:4px; align-items:center; white-space:nowrap;
+}
+.order-toolbar .order-long {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.order-toolbar .order-nav { margin:0; gap:7px; font-size:13px; flex-wrap:nowrap; min-width:max-content; }
+.order-toolbar .sheet-view-filters, .order-toolbar .reserve-selection { flex-wrap:nowrap; flex-shrink:0; }
+.order-toolbar .order-operations { flex-shrink:0; }
+@media (max-width:1400px) {
+  .sheet-toolbar.order-toolbar .order-nav strong { max-width:5em; }
+  .order-toolbar .step-owner .performer { position:absolute; clip-path:inset(50%); }
+}
+.order-toolbar .order-nav a { padding:5px 6px; white-space:nowrap; }
+.order-toolbar .order-nav strong, .order-toolbar .supplier-label {
+  max-width:12em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.order-toolbar .order-active { white-space:nowrap; }
+.order-toolbar .order-progress { gap:4px; }
+.order-toolbar .order-progress i { width:36px; }
+.order-toolbar .order-operations {
+  display:inline-flex; justify-content:center; align-items:center; color:var(--accent);
+  width:30px; height:30px; border:1px solid var(--line); border-radius:7px; background:var(--surface);
+}
+.order-toolbar .order-operations:hover { background:var(--accent-2); }
+.order-toolbar .sheet-view-filters .filters { gap:4px; }
+.order-toolbar .task-role-filter select {
+  min-width:0; width:110px; height:30px; min-height:30px; padding:3px 4px; font-size:13px;
+}
+.order-toolbar .task-role-filter select:not(:has(option[value="all"]:checked)) { width:190px; }
+.order-toolbar .order-filters > summary, .order-toolbar .selection-tools :is(.batch-review,.print-menu) > summary {
+  padding:4px 6px; min-height:30px; gap:4px;
+}
+.order-toolbar [data-testid="actions-block"], .order-toolbar [data-testid="actions-panel"],
+.order-toolbar .selection-tools, .order-toolbar #purchase-panel:empty { display:contents; }
+.order-toolbar .selection-tools > *, .order-toolbar .selection-tools .steps-panel,
+.order-toolbar .selection-tools .print-menu, .order-toolbar .selection-tools .selection-clear,
+.order-toolbar .selection-tools .batch-review, .order-toolbar .selection-tools .selected-supplier-card {
+  order:0; margin:0; flex:0 0 auto; max-width:100%;
+}
+.order-toolbar .selection-tools .steps-panel { flex-wrap:nowrap; gap:6px; }
+.order-toolbar .selection-tools .hint[data-testid="actions-hint"] {
+  flex:0 1 auto; order:0; white-space:normal; overflow:visible; overflow-wrap:anywhere;
+}
+.order-toolbar .selection-tools .hint:empty { display:none; }
+.order-toolbar .order-count { color:var(--accent); margin-left:3px; gap:0; }
+.order-toolbar .reserve-selection { gap:4px; }
+.order-toolbar .selection-tools :is(.selection-clear,[data-bulk-reserve]) {
+  display:inline-flex; align-items:center; justify-content:center; width:31px; padding:4px;
+}
+.order-toolbar .selection-tools .selected-supplier-card { padding:4px 6px; gap:5px; }
+.order-toolbar .step-owner { color:var(--fg-2); }
+.order-toolbar [data-testid="steps-where"] { margin:0; white-space:nowrap; color:var(--accent); }
+.order-toolbar .order-mini svg { width:16px; height:16px; pointer-events:none; }
+.sheet-toolbar.order-toolbar:not(:has(details[open], #purchase-panel:not(:empty))) { overflow-x:auto; scrollbar-width:thin; }
+.order-toolbar .selection-tools .steps-panel { align-items:center; }
+.order-toolbar .order-count svg { margin-right:3px; }
+.order-toolbar .order-active { display:inline-flex; align-items:center; gap:3px; }
+.order-toolbar .active-symbol { display:none; }
+.order-toolbar .selection-tools [data-testid="actions-hint"]:has(> .order-long) { position:absolute; }
+@media (max-width:1510px) {
+  .sheet-toolbar.order-toolbar { gap:3px; padding-inline:4px; }
+  .order-toolbar .order-nav { gap:5px; font-size:12px; }
+  .order-toolbar .active-symbol { display:inline-flex; }
+  .order-toolbar .active-caption { position:absolute; clip-path:inset(50%); }
+  .order-toolbar .order-progress i { display:none; }
+  .order-toolbar .order-progress { color:var(--accent); }
+  .order-toolbar .task-role-filter select { width:95px; font-size:12px; }
+  .order-toolbar .selection-tools { font-size:12px; }
+  .order-toolbar .selection-tools .steps-panel { gap:4px; }
+  .order-toolbar .order-mini svg { width:15px; height:15px; }
+  .order-toolbar .selection-tools .selected-supplier-card { padding-inline:4px; gap:3px; }
+}
+@media (max-width:1400px) {
+  .order-toolbar .order-nav a { padding-inline:3px; }
+  .order-toolbar .selection-tools :is(.batch-review,.print-menu) > summary,
+  .order-toolbar .order-filters > summary { padding-inline:3px; }
+  .order-toolbar .selection-tools :is(.selection-clear,[data-bulk-reserve]) { width:28px; }
+  .order-toolbar .selection-tools .steps-panel { font-size:12px; }
+}

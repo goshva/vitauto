@@ -1,6 +1,6 @@
 import { physicalSupplier } from './supplier-draft.ts';
 import { dispatchStep,readyForDraft } from './shipment-dispatch.ts';
-import { customerReceiptStep,managerRecords } from './domain/step-move.ts';
+import { canConfirmPicking, customerReceiptStep,managerRecords } from './domain/step-move.ts';
 import { pool } from './db.ts';
 import { batchFacts } from './step-evidence.ts';
 import { reviewProcess } from './process-review.ts';
@@ -72,7 +72,7 @@ export async function checkSelected(lines:MarkedLine[],role:string, individual=f
     if (r.mixed || r.next.n!==step.n+1) reasons.push('Подтвердите маршрут в карточке строки смешанного заказа.');
     if (step.nodes.includes('M12') && r.next.nodes.includes('K5') && role==='admin')
       reasons.push('Ведомость передаёт менеджер.');
-    if (step.nodes.includes('K3') ? role!=='storekeeper' :
+    if (step.nodes.includes('K3') ? !canConfirmPicking(role) :
         !intake(line) && !(role==='manager' && managerRecords(step.nodes)) && role!=='admin' && !step.roles.includes(role==='mechanic'?'chief_mechanic':role))
       reasons.push('Ответственный за шаг — '+(step.nodes.includes('K3')?'Кладовщик':r.current?.roles)+'.');
     reasons.push(...r.blocks);

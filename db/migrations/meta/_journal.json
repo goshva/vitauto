@@ -407,6 +407,13 @@
       "when": 1798099200000,
       "tag": "0057_line_supplier_order_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798102800000,
+      "tag": "0058_line_shipment_plan",
+      "breakpoints": true
     }
   ]
 }

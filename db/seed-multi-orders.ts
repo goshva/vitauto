@@ -1,4 +1,5 @@
 import { seedOrderMix } from './seed-order-mix.ts';
+import { seedParts } from './seed-parts.ts';
 import type { PoolClient } from 'pg';
 import { pool } from '../src/db.ts';
 
@@ -55,6 +56,23 @@ export async function seedN1Orders(db: PoolClient) {
   })), 1);
 }
 
+async function seedLargeOrders(db: PoolClient) {
+  const sizes = [25, 30, 40, 50, 60, 75, 80, 90, 95, 100];
+  await seedParts(db, Array.from({length: 150}, (_,i) => 'large-order-'+i));
+  const parts = await db.query<{id:string; name:string}>(`
+    select id,name from nomenclature
+    where kind='good' and deleted_at is null and article is not null
+    order by id limit $1`, [Math.max(...sizes)]);
+  let offset = 0;
+  const orders = sizes.map((size,i): MultiOrder => {
+    if (parts.rows.length < size) throw Error('Недостаточно позиций каталога');
+    const items = Array.from({length:size}, (_,j) => parts.rows[(offset+j)%parts.rows.length]!);
+    offset += size;
+    return {number:'DEMO-LARGE-'+(11+i), items:items.map((p,j)=>[p.id,1+j%4,p.name])};
+  });
+  return await insertOrders(db,orders.slice(0,5),1) + await insertOrders(db,orders.slice(5),3);
+}
+
 async function insertOrders(db: PoolClient, fixtures: MultiOrder[], step: 1 | 3) {
   await db.query("select pg_advisory_xact_lock(hashtext('demo-multi-orders'))");
   let created = 0;
@@ -95,11 +113,11 @@ async function insertOrders(db: PoolClient, fixtures: MultiOrder[], step: 1 | 3)
   return created;
 }
 
-export async function applyMultiOrders(n1Only = false) {
+export async function applyMultiOrders(n1Only = false, largeOnly = false) {
   const db = await pool.connect();
   try {
     await db.query('begin');
-    const count = n1Only ? await seedN1Orders(db)
+    const count = largeOnly ? await seedLargeOrders(db) : n1Only ? await seedN1Orders(db)
       : await seedMultiOrders(db) + await seedOrderMix(db);
     await db.query('commit');
     console.log(`Добавлено многопозиционных заказов: ${count}`);
@@ -110,6 +128,6 @@ export async function applyMultiOrders(n1Only = false) {
 }
 
 if (import.meta.main) {
-  try { await applyMultiOrders(process.argv[2] === '--n1'); }
+  try { await applyMultiOrders(process.argv[2] === '--n1', process.argv[2] === '--large'); }
   finally { await pool.end(); }
 }

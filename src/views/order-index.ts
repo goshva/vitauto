@@ -1,7 +1,7 @@
 import { readyOrders, type ReadyGroup } from '../order-ready.ts';
 import { pool } from '../db.ts';
 import { finalSql } from '../domain/final-line.ts';
-import { esc } from './html.ts';
+import { esc, icon } from './html.ts';
 import type { FilterValues } from './filters.ts';
 import { stepAt } from '../domain/step-move.ts';
 
@@ -123,6 +123,6 @@ export async function orderBar(op:string,filters:FilterValues) {
   if (!o) return '';
   const url = '/lines?tasks=all&amp;view='+view(op)+'&amp;orderKey='+o.key;
   return `<nav class="order-browser order-nav"><a href="${url}">${esc(o.number)}</a>
-    <strong>${esc(o.customer)}</strong> <span>Активно ${o.active} из ${o.total}</span> ${meter(o)}
+    <strong title="${esc(o.customer)}">${esc(o.customer)}</strong> <span class="order-active" title="Активно ${o.active} из ${o.total}"><span class="active-caption">Активно </span><span class="active-symbol">${icon('lines')}</span>${o.active}/${o.total}</span> ${meter(o)}
   </nav>`;
 }

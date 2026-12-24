@@ -49,3 +49,24 @@ describe('R1/E1 канон-отметка', () => {
     expect(tdCellSelect, 'колонка отметки задвоена').toBe(1);
   });
 });
+
+test('M2 показывает сравнение номенклатуры только в подсказке задачи', () => {
+  const line = { ...row('a1000000-0000-0000-0000-000000005001', false), operation:'sale',
+    processId:'happy', processStep:3, taskLabel:'M2 · Поиск + подбор номенклатуры',
+    factArticle:'F1', nomenclatureArticle:'A1' };
+  const html = canonTableHtml([line], { view:'sales', role:'manager', tasks:true, statuses:[] });
+  expect(html).toContain('title="M2 · Поиск + подбор номенклатуры\nФАКТ · F1 · Фильтр → A1 · Фильтр">Поиск + подбор номенклатуры</span></td>');
+});
+
+test('При выборе роли задача идёт перед карточкой, переход виден в подсказке', () => {
+  const line = { ...row('a1000000-0000-0000-0000-000000005001', false), taskLabel: 'N1 → M2 · Принять заявку' };
+  const options = { view: 'sales' as const, role: 'manager', statuses: [] };
+  const html = canonTableHtml([line], { ...options, tasks: true });
+  expect(html).toContain('>Задача</th><th scope="col">Карточка</th>');
+  expect(html).toContain('title="N1 → M2 · Принять заявку">Принять заявку</span>');
+  expect(html.indexOf('mark-canon-' + line.id)).toBeLessThan(html.indexOf('class="task-label"'));
+  expect(html.indexOf('class="task-label"')).toBeLessThan(html.indexOf('open-line-card line-quick'));
+  const all = canonTableHtml([line], options);
+  expect(all).toContain('open-line-card line-quick');
+  expect(all).not.toContain('class="task-label"');
+});

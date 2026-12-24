@@ -1,4 +1,6 @@
-export interface MarkedLine {
+import type { ShipmentPlan } from '../domain/shipment-plan.ts';
+import { icon } from './icons.ts';
+export interface MarkedLine extends ShipmentPlan {
   id: string;
   status: string;
   version?: number;
@@ -35,7 +37,7 @@ export function printPanel(): string {
     ['shipment_correction','Корректировка ведомости'],
   ];
   return `<details class="order-commands print-menu" data-testid="print-panel">
-    <summary>Печать ▾</summary>
+    <summary title="Печать"><span class="order-mini" aria-hidden="true">${icon('print')} ▾</span><span class="order-long">Печать ▾</span></summary>
     <div class="command-list">${forms.map(([kind,title]) =>
       `<a href="/print/${kind}" target="_blank" rel="noopener" data-testid="print-${kind}">${title}</a>`).join('')}
     </div></details>`;

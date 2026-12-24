@@ -37,7 +37,8 @@ const listSql = (task = 'null::text', extended = false) => `
     order by priority desc,first_row desc,v."order" desc
     limit %LIMIT%
   )
-  select base.*, a."customerPaid",a."supplierPaid", (select to_order from line where id=v.id) as "toOrder", v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
+  select base.*, l.shipment_doc_id as "shipmentDocId", l.planned_shipment_date::text as "plannedShipmentDate",
+       l.planned_shipment_number as "plannedShipmentNumber", a."customerPaid",a."supplierPaid", (select to_order from line where id=v.id) as "toOrder", v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
          ${lineStock('base')},
          demo.examples as "demoExamples", part.analog_code as "analogCode",
          (l.operation='sale' and l.status in ('new','in_work','ordered') and l.supplier_order_id is null

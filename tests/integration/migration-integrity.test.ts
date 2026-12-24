@@ -271,7 +271,7 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     expect(second.exitCode).toBe(0);
     expect(Number(rows1.rows[0]!.c)).toBe(migrationJournal.entries.length);
     expect(Number(rows2.rows[0]!.c)).toBe(migrationJournal.entries.length);
-    expect(cols1).toBe(49);
+    expect(cols1).toBe(51);
     expect(cols2).toBe(cols1);
     expect(second.appliedNew).toEqual([]);
     expect(second.alreadyApplied).toHaveLength(migrationJournal.entries.length);

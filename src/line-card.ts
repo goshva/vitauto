@@ -1,4 +1,5 @@
-import { customerReceiptStep } from './domain/step-move.ts';
+import { canPlanShipment } from './domain/shipment-plan.ts';
+import { canConfirmPicking, customerReceiptStep } from './domain/step-move.ts';
 import { virtualCard,virtualDecision } from './virtual-buy.ts';
 import { billingPreview } from './billing-preview.ts';
 import {linkedPurchase} from './mixed-receipt.ts';
@@ -81,7 +82,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
   // Карточке не нужны группировка всего списка и предложения поставщиков.
   const sql = `select v.*, a."customerPaid",a."supplierPaid", l.to_order as "toOrder", (select count(*)::int ${orderItems}) as "itemCount", l.version,l.process_id as "processId",l.process_step as "processStep",
     ${lineStock('v')}, (select author_id from customer_order where id=l.customer_order_id) as "orderAuthor",
-    demo.examples as "demoExamples",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,l.car_id as "carId",
+    demo.examples as "demoExamples",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,
+    l.planned_shipment_date::text as "plannedShipmentDate",l.planned_shipment_number as "plannedShipmentNumber",l.car_id as "carId",
     case when ${linkedPurchase} then l.parent_line_id end as "pairedSale",
     case when l.process_id='mixed_order' and l.process_step in (5,12) then
       (select case when old_value ~ '^[0-9]+$' then old_value::int
@@ -109,6 +111,13 @@ lineCard.get('/ui/lines/:id/card', async c => {
     where l.id=$1`,[id.data]);
   const dateRow=dates.rows[0] ?? {};
   const cells = pricingCells(projectCanonLine(row,role).cells,role,row).map(cell => {
+    if (!row.shipment_doc_id && (cell.id === 'shipment_date' || cell.id === 'shipment_number')) {
+      const date = cell.id === 'shipment_date';
+      const value = date ? row.plannedShipmentDate : row.plannedShipmentNumber;
+      const edit = role === 'admin' && canPlanShipment(row.operation, false, row.status, row.processId, row.processStep);
+      if (edit || value) return { id:cell.id, title:cell.title, value:edit ? value : displayValue(cell.id,value),
+        state:value ? 'VALUE' : 'NULL_VALUE', field:edit ? 'planned_' + cell.id : null, editor:date ? 'date' : 'text' };
+    }
     const sourcedDate = cell.id==='supplier_order_date' ? dateRow.supplier_order_date
       : cell.id==='receipt_date' ? dateRow.actual_receipt_date
       : cell.id==='upd_date' && receipt?.posted ? receipt.date
@@ -143,7 +152,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const task = ['admin','storekeeper','manager'].includes(role) ? (await pickingDocs(undefined,id.data))[0]?.id : undefined;
   const receiving = row.operation==='sale' && step?.nodes.includes('K1') && processById(row.processId)?.steps.find(s=>s.n===row.processStep+1)?.nodes.includes('K2');
   const owner = step && warehouseCardStep(row.processId,step,role);
-  const facts = (assembly ? role === 'storekeeper' : role === 'admin' || owner || picking || (role === 'manager' && (point || serviceAtSelection))) ? await stepFacts(pool,id.data) : null;
+  const facts = (assembly ? canConfirmPicking(role) : role === 'admin' || owner || picking || (role === 'manager' && (point || serviceAtSelection))) ? await stepFacts(pool,id.data) : null;
   const route = facts ? reviewProcess(row.processId,row.processStep,row.status,facts) : null;
   const purchase = point === 'M4' && facts ? await cardPurchase(facts,row) : null;
   const vendors=route?.mixed && !route.mixed.existing && facts?.part && ['manager','admin'].includes(role)
@@ -163,7 +172,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     && (prepare || (role==='admin' && !stage));
   const docs = editShipment || (stage && ['manager','storekeeper','admin'].includes(role))
     ? await shipmentChoices(id.data) : null;
-  const shipment = editShipment && docs ? {...docs,automatic:prepare} : null;
+  const shipment = editShipment && docs ? {...docs,automatic:prepare,plannedDate:row.plannedShipmentDate,plannedNumber:row.plannedShipmentNumber} : null;
   const dispatch = stage && docs ? {stage,prepare,issue,document:docs.linked} : null;
   const work = role==='mechanic' && actor && row.operation==='sale' ? await planForLine(id.data,actor) : null;
   const services=await serviceChoices(id.data,role);

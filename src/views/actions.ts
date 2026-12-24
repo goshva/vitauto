@@ -1,5 +1,5 @@
 import { stepAt } from '../domain/step-move.ts';
-import { esc } from './html.ts';
+import { esc, icon } from './html.ts';
 import { printPanel, type MarkedLine } from './chain.ts';
 import { stepsPanel } from './steps.ts';
 export type { MarkedLine } from './chain.ts';
@@ -13,7 +13,7 @@ export interface ActionsContext {
 export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): string {
   const count = lines.length;
   const suppliers=[...new Map(lines.filter(l=>l.vendorId).map(l=>[l.vendorId!,{id:l.vendorId!,name:l.vendorName||'Поставщик'}])).values()];
-  const supplierLinks=suppliers.map(s=>`<a class="selected-supplier-card" data-testid="selected-supplier-card" href="/directories?kind=suppliers&amp;focus=${encodeURIComponent(s.id)}#dir-${encodeURIComponent(s.id)}">Карточка поставщика · ${esc(s.name)}</a>`).join('');
+  const supplierLinks=suppliers.map(s=>`<a class="selected-supplier-card" title="Карточка поставщика · ${esc(s.name)}" data-testid="selected-supplier-card" href="/directories?kind=suppliers&amp;focus=${encodeURIComponent(s.id)}#dir-${encodeURIComponent(s.id)}"><span class="order-mini">${icon('supply')}</span><span class="order-long">Карточка поставщика · </span><span class="supplier-label">${esc(s.name)}</span></a>`).join('');
   const hidden = ctx.hiddenMarkedIds?.length ?? 0;
   const excluded=new Set(ctx.hiddenMarkedIds);
   const warehouse=ctx.role==='storekeeper' && lines.some(l=>l.pending);
@@ -22,13 +22,14 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
     ? `<button type="button" class="open-line-card" data-testid="review-transfers" data-line="${esc(transfers[0]!.id)}">Открыть задание № ${esc(transfers[0]!.position ?? '')} · Осталось просмотреть ${transfers.length}</button>` : '';
   const canReserve=ctx.view==='sale' && ['admin','manager'].includes(ctx.role??'') && count>0;
   const reserve=canReserve ? `<span class="reserve-selection" data-reserve-lines="${esc(JSON.stringify(lines.map(({id,version})=>({id,version}))))}">
-    <button type="button" data-bulk-reserve="full"${hidden?' disabled':''}>Зарезервировать</button>
-    <button type="button" data-bulk-reserve="partial"${hidden?' disabled':''}>Резерв с дозаказом</button>
+    <button type="button" data-bulk-reserve="full"${hidden?' disabled':''} title="Зарезервировать"><span class="order-mini">${icon('reserve')}</span><span class="order-long">Зарезервировать</span></button>
+    <button type="button" data-bulk-reserve="partial"${hidden?' disabled':''} title="Резерв с дозаказом"><span class="order-mini">${icon('reorder')}</span><span class="order-long">Резерв с дозаказом</span></button>
     <output role="status"></output></span>` : '';
   const clearHidden=(warehouse || canReserve) && hidden ? `<button type="button" hx-post="/ui/lines/select-page"
     hx-target="#lines-panel" hx-swap="outerHTML" hx-include="#lines-filter"
     hx-vals="${esc(JSON.stringify({selected:'false',ids:ctx.hiddenMarkedIds!.join(',')}))}">Снять выбор со скрытых (${hidden})</button>` : '';
   let hint = '';
+  let selectedOf = 0;
   let steps = '';
   if (!count) hint = 'Отметьте строки';
   else if (new Set(lines.map(l=>l.orderKey)).size>1)
@@ -41,8 +42,10 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
     hint = 'Выберите только строки с действующим процессом.';
   else {
     steps = stepsPanel(lines,false,ctx.role);
-    if (steps && lines[0]?.activeCount && count < lines[0].activeCount)
+    if (steps && lines[0]?.activeCount && count < lines[0].activeCount) {
+      selectedOf = lines[0].activeCount;
       hint = `Активных строк выбрано · ${count} из ${lines[0].activeCount}`;
+    }
     if (!steps) hint = 'Для совместного действия выберите строки одного процесса на одном шаге.';
   }
   const checked = lines.filter(l=>l.checks);
@@ -71,10 +74,13 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
       hx-disabled-elt=".pick-ready, .row-mark, .page-mark" hx-vals="${esc(JSON.stringify(params))}">Оставить только ${esc(label)} (${g.length})</button>`;
   }).join('');
   if (pick) {
+    selectedOf = 0;
     hint = 'Строки находятся на разных этапах. Оставьте одну группу для общего перехода.';
   }
+  const reportLabel = issuing ? 'Строки к выдаче · '+checked.length : warehouse ? 'Задания по строкам · '+checked.length : purchasing ? 'Готовы к закупке · '+eligible.filter(l=>l.purchaseReady).length+' из '+checked.length : drafting ? 'Готовы к оформлению ведомости · '+draftCount+' из '+checked.length : 'Готовы к переходу · '+ready+' из '+checked.length;
+  const concise = !issuing && !warehouse && !purchasing && !drafting;
   const report = checked.length ? `<details class="batch-review order-commands">
-    <summary>${issuing ? 'Строки к выдаче · '+checked.length : warehouse ? 'Задания по строкам · '+checked.length : purchasing ? 'Готовы к закупке · '+eligible.filter(l=>l.purchaseReady).length+' из '+checked.length : drafting ? 'Готовы к оформлению ведомости · '+draftCount+' из '+checked.length : 'Готовы к переходу · '+ready+' из '+checked.length}</summary>
+    <summary title="${esc(reportLabel)}">${concise ? `<span class="order-mini" aria-hidden="true">${icon('tasks')} ${ready}/${checked.length}</span><span class="order-long">${reportLabel}</span>` : reportLabel}</summary>
     <ul class="command-list">${checked.map((l,i)=>`<li>
       <button type="button" class="open-line-card" data-line="${esc(l.id)}">${warehouse ? '№ '+esc(l.position??'')+(excluded.has(l.id)?' (скрыта)':'') : i+1}. ${esc(l.label||l.id.slice(0,8))}</button>
       ${l.checks!.length ? `<span class="blocked">${esc(l.checks!.join(' '))}</span>`
@@ -85,15 +91,15 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
     </li>`).join('')}</ul></details>` : '';
   return `<div data-testid="actions-panel" data-count="${count}" data-selected-ids="${esc(lines.map(l=>l.id).join(','))}" data-hidden-count="${hidden}">
     <div class="selection-tools">
-      <span>Выбрано <strong class="marked-count" data-testid="mark-count">${count}</strong></span>
+      <span class="order-count" title="${selectedOf ? esc(hint) : `Выбрано ${count}`}"><span class="order-mini">${icon('check')}</span><span class="order-long">Выбрано </span><strong class="marked-count" data-testid="mark-count">${count}</strong>${selectedOf ? `<span class="order-mini" aria-hidden="true">/${selectedOf}</span>` : ''}</span>
       ${review} ${report} ${pick} ${clearHidden}
       ${reserve}
       ${supplierLinks}
       ${steps}
-      <span class="hint" role="status" data-testid="actions-hint">${esc(hint)}</span>
+      <span class="hint" role="status" data-testid="actions-hint">${selectedOf ? `<span class="order-long">${esc(hint)}</span>` : esc(hint)}</span>
       ${hidden ? `<a data-testid="reveal-selection" href="/lines?view=${ctx.view==='purchase'?'purchases':'sales'}&amp;tasks=all&amp;marked=true">Показать</a>` : ''}
       ${count ? `<button type="button" class="selection-clear" data-testid="unmark-all"
-        hx-post="/ui/lines/unmark" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML">Снять выбор</button>` : ''}
+        hx-post="/ui/lines/unmark" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" title="Снять выбор"><span class="order-mini">${icon('close')}</span><span class="order-long">Снять выбор</span></button>` : ''}
       ${printPanel()}
     </div>
   </div>`;

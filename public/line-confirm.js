@@ -15,25 +15,16 @@ const lineWarnings = (() => {
   function restoreFoldedRows() {
     clearTimeout(foldTimer);
     for (const row of foldedRows) {
-      row.classList.remove('step-folding','step-folded');
-      row.style.removeProperty('height');
-      for (const cell of row.cells) cell.style.removeProperty('height');
+      row.classList.remove('step-folding');
     }
     foldedRows = [];
   }
   async function foldRows(ids) {
-    foldedRows = ids.map(id => [...document.querySelectorAll('#lines-body tr[data-row-id]')]
-      .find(row => row.dataset.rowId === id)).filter(Boolean);
-    for (const row of foldedRows) {
-      const height = row.getBoundingClientRect().height;
-      row.style.height = `${height}px`;
-      for (const cell of row.cells) cell.style.height = `${cell.getBoundingClientRect().height}px`;
-      row.offsetHeight;
-      row.classList.add('step-folding');
-    }
-    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 25 : 270;
-    requestAnimationFrame(() => foldedRows.forEach(row => row.classList.add('step-folded')));
-    await new Promise(resolve => setTimeout(resolve, duration));
+    restoreFoldedRows();
+    const selected = new Set(ids);
+    foldedRows = [...document.querySelectorAll('#lines-body tr[data-row-id]')]
+      .filter(row => selected.has(row.dataset.rowId));
+    for (const row of foldedRows) row.classList.add('step-folding');
     foldTimer = setTimeout(restoreFoldedRows, 12000);
   }
   document.body.addEventListener('htmx:responseError', event => {
@@ -108,13 +99,13 @@ const lineWarnings = (() => {
     dialog.querySelector('#warning-context').textContent = context + ' Действие будет записано в журнал под вашим именем.';
     checkbox.checked = false;
     dialog.returnValue = '';
-      dialog.classList.remove('step-transitioning');
-      beforeApplyAction = beforeApply;
+    beforeApplyAction = beforeApply;
     return new Promise(resolve => {
       dialog.addEventListener('close', () => {
-          dialog.classList.remove('step-transitioning');
-          folding = false;
-          beforeApplyAction = undefined;
+        dialog.classList.remove('step-transitioning');
+        folding = false;
+        beforeApplyAction = undefined;
+        dialog.querySelectorAll('[data-choice]').forEach(control => { control.disabled = false; });
         const choice = dialog.returnValue;
         if (checkbox.checked && (choice === 'apply' || choice === 'cancel')) {
           const muted = read();
@@ -151,6 +142,8 @@ const lineWarnings = (() => {
 // Общая проверка перед отправкой правки из таблицы и карточки.
 function confirmLineEdit(button, field, title, before, after, status) {
   const consequences = {
+    planned_shipment_date: 'Дата сохранится в строке и перейдёт в ведомость при её формировании.',
+    planned_shipment_number: 'Номер сохранится в строке и перейдёт в ведомость при её формировании.',
     quantity: 'Изменятся суммы и потребность в деталях. Проверьте уже оформленные закупки, резерв и отгрузку.',
     cost_price: 'Изменятся себестоимость и прибыль в отчётах.',
     sale_price: 'Цена будет задана вручную. Коэффициент будет рассчитан от себестоимости, сумма продажи изменится.',

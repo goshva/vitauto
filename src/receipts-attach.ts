@@ -65,7 +65,7 @@ export async function lockShipmentCandidateLines(
 /** Привязать отгрузку к существующему заголовку, только к кандидатам. */
 export async function attachShipmentId(client: PoolClient, ids: string[], shipmentId: string): Promise<number> {
   const u = await client.query<{ id: string }>(
-    `update line l set shipment_doc_id = $2, version = version + 1, updated_at = now()
+    `update line l set shipment_doc_id = $2, planned_shipment_date = null, planned_shipment_number = null, version = version + 1, updated_at = now()
        from (select id from line_mark where id = any($1::uuid[]) and marked) m
       where l.id = m.id
         and not l.deleted and l.shipment_doc_id is null

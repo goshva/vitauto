@@ -112,7 +112,7 @@
     if (typeof cell.value === 'boolean') return cell.value ? 'Да' : 'Нет';
     return String(cell.value);
   }
-  function shipmentForm({linked,options,automatic}) {
+  function shipmentForm({linked,options,automatic,plannedDate,plannedNumber}) {
     const form = document.createElement('form');
     form.className = 'shipment-editor';
     form.innerHTML = `<label class="shipment-options">Отгрузка заказа
@@ -131,7 +131,7 @@
     form.querySelector('.shipment-options').hidden = !!linked || !options.length;
     const selected = () => linked || options.find(d=>d.id===select.value);
     const today=new Date();
-    const draft = {date:automatic ? new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10) : '',number:''};
+    const draft = {date:plannedDate || (automatic ? new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10) : ''),number:plannedNumber || ''};
     if (automatic && !linked) {
       number.required=false;
       number.placeholder='Автоматически';
@@ -143,8 +143,8 @@
       const doc = selected();
       date.value = doc?.date ?? draft.date;
       number.value = doc?.number?.trim() || draft.number;
-      date.readOnly = !!doc;
-      number.readOnly = !!doc && !linked;
+      date.readOnly = !!doc || !!plannedDate;
+      number.readOnly = (!!doc && !linked) || !!plannedNumber;
       lineWarnings.label(button, linked ? 'shipment.number' : doc ? 'shipment.link' : 'shipment.create',
         linked ? 'Сохранить номер' : doc ? 'Привязать отгрузку' : automatic ? 'Сформировать ведомость' : 'Создать черновик');
       hint.textContent = linked ? 'Номер изменится у всех строк документа (' + linked.affected + ').'
@@ -155,6 +155,10 @@
       event.preventDefault();
       event.stopPropagation();
       if (saving) return;
+      if (fields.querySelector('form[data-field^="planned_shipment_"] [data-changed]')) {
+        message.textContent='Сначала сохраните изменённые реквизиты строки.';
+        return;
+      }
       if (fields.querySelector('.line-services[data-changed]')) {
         message.textContent='Сначала сохраните выбранные услуги.';
         return;
@@ -402,11 +406,19 @@
     for (const cell of card.cells) {
       if (card.virtualBuy?.suppliers && ['supplier','price','sum'].includes(cell.id)) continue;
       if (card.virtualBuy && card.step===5 && ['invoice_number','invoice_date','payment_form','paid_status'].includes(cell.id)) continue;
-      if (card.shipment && cell.id === 'shipment_date') {
+      const planned = cell.field?.startsWith('planned_shipment_');
+      if (planned && card.shipment && cell.id === 'shipment_number') {
+        const create = document.createElement('details');
+        const caption = document.createElement('summary');
+        caption.textContent = 'Сформировать или привязать ведомость';
+        create.append(caption, shipmentForm(card.shipment));
+        (visible.has(cell.id)?fields:more).append(create);
+      }
+      if (!planned && card.shipment && cell.id === 'shipment_date') {
         (visible.has(cell.id)?fields:more).append(shipmentForm(card.shipment));
         continue;
       }
-      if (card.shipment && cell.id === 'shipment_number') continue;
+      if (!planned && card.shipment && cell.id === 'shipment_number') continue;
       const row = document.createElement('div');
       row.className = 'card-line';
       row.dataset.columnId = cell.id;
@@ -430,7 +442,8 @@
         input.name = 'value';
         input.id = 'card-input-' + cell.field;
         label.htmlFor = input.id;
-        input.type = cell.editor === 'checkbox' ? 'checkbox' : cell.editor === 'number' ? 'number' : 'text';
+        input.type = cell.editor === 'date' ? 'date' : cell.editor === 'checkbox' ? 'checkbox' : cell.editor === 'number' ? 'number' : 'text';
+        if (cell.field === 'planned_shipment_number') input.maxLength = 100;
         if (input.type === 'number') input.step = 'any';
         input.checked = cell.value === true;
         input.value = cell.value ?? '';
@@ -673,7 +686,7 @@
       if (other !== form && el.dataset.changed) drafts.set(other.dataset.field,[el.value,el.checked]);
     }
     await load(currentId);
-    if (shipment && shipment !== form) fields.querySelector('.shipment-editor')?.replaceWith(shipment);
+    if (shipment && shipment !== form && !form.dataset.field?.startsWith('planned_shipment_')) fields.querySelector('.shipment-editor')?.replaceWith(shipment);
     for (const other of fields.querySelectorAll('form[data-field]')) {
       const draft = drafts.get(other.dataset.field);
       if (!draft) continue;

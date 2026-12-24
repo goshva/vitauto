@@ -1,5 +1,7 @@
 import {
   boolean,
+  date,
+  varchar,
   index,
   foreignKey,
   integer,
@@ -36,6 +38,8 @@ export const line = pgTable(
     carId: uuid('car_id'),
     receiptId: uuid('receipt_id'),
     shipmentId: uuid('shipment_doc_id'),
+    plannedShipmentDate: date('planned_shipment_date'),
+    plannedShipmentNumber: varchar('planned_shipment_number', { length: 100 }),
     // Ссылка на возврат — НОВЫЙ столбец, которого не было в исходных 82.
     // В legacy связь «возврат ↔ строки» жила в отдельной таблице `doc.return_line`.
     // Прототип держит ссылки на документы в самой строке (заказ, приёмка, отгрузка),

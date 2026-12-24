@@ -1,4 +1,4 @@
-import { createShipmentDraft, checkDispatch, dispatchStep, nextShipmentNumber } from './shipment-dispatch.ts';
+import { createShipmentDraft, checkDispatch, dispatchStep, resolveShipmentPlan } from './shipment-dispatch.ts';
 import { assertNoTransfer } from './zone-tasks.ts';
 import type { Context } from 'hono';
 import { z } from 'zod';
@@ -55,16 +55,14 @@ export async function saveLineShipment(c: Context) {
     if (stage==='K5') throw new Problem(409,'already_sent','Ведомость уже передана кладовщику.');
     if (stage==='M12') await checkDispatch(db,[line.id],'M12');
     else await assertNoTransfer(db,[line.id]);
-    const number = parsed.data.number || await nextShipmentNumber(db);
     if (line.operation!=='sale') throw new Problem(409,'not_sale','Отгрузка оформляется по строке продажи.');
     if (String(line.version)!==c.req.header('if-match')) throw conflict();
     if (line.shipment_doc_id && shipmentId!==line.shipment_doc_id) throw conflict();
 
     let target = shipmentId;
-    if (!shipmentId || line.shipment_doc_id) {
-      const duplicate = await db.query('select 1 from shipment where deleted_at is null and lower(trim(number))=lower($1)',[number]);
-      if (duplicate.rowCount) throw new Problem(409,'duplicate_number','Такой номер уже есть. Выберите черновик из списка или укажите другой номер.');
-    }
+    const {number} = await resolveShipmentPlan(db,[line.id],{
+      date,number:parsed.data.number,attach:!!shipmentId && !line.shipment_doc_id,
+    });
     if (!shipmentId) {
       target=await createShipmentDraft(db,line.id,number,date,userIdOf(c));
     } else if (line.shipment_doc_id) {
@@ -83,7 +81,7 @@ export async function saveLineShipment(c: Context) {
       if (stage==='M12') await checkDispatch(db,[line.id,...members.rows.map(l=>l.id)],stage);
       await db.query('update shipment set version=version+1,updated_at=now() where id=$1',[shipmentId]);
     }
-    await db.query('update line set shipment_doc_id=$2,version=version+1,updated_at=now() where id=$1',[line.id,target]);
+    await db.query('update line set shipment_doc_id=$2,planned_shipment_date=null,planned_shipment_number=null,version=version+1,updated_at=now() where id=$1',[line.id,target]);
     const details={confirmed:true,number,date,lineId:line.id,shipmentId:target,status:line.status,versionBefore:line.version};
     await record(c,{entity:'shipment',entityId:target!,action:shipmentId?'update':'create',
       field:shipmentId && !line.shipment_doc_id?'line_id':'number',newValue:shipmentId && !line.shipment_doc_id?line.id:number,

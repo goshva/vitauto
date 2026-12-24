@@ -69,3 +69,35 @@ test('Можно дописать номер связанного докумен
   expect((await pool.query('select number,status from shipment where id=$1',[doc.id])).rows[0])
     .toEqual({number:'ОТ-222',status:'shipped'});
 });
+
+const plan = (field:string,value:string|null,version:number,role='admin') =>
+  request('/lines/'+id,{method:'PATCH',headers:{'content-type':'application/json','if-match':String(version)},
+    body:JSON.stringify({field,value,confirmed:true})},role);
+
+test('Реквизиты сохраняются по одному, после привязки изменять их нельзя',async()=>{
+  const {version}=await card(id);
+  expect((await plan('planned_shipment_number',payload.number,version,'storekeeper')).status).toBe(403);
+  expect((await plan('planned_shipment_date','2026-02-31',version)).status).toBe(400);
+  expect((await plan('planned_shipment_number','x\ny',version)).status).toBe(400);
+  expect((await plan('planned_shipment_number',payload.number,version)).status).toBe(200);
+  expect((await plan('planned_shipment_date',payload.date,version)).status).toBe(409);
+  expect((await plan('planned_shipment_date',payload.date,version+1)).status).toBe(200);
+  expect((await card(id)).shipment).toMatchObject({plannedDate:payload.date,plannedNumber:payload.number});
+  expect((await pool.query('select id from shipment')).rowCount).toBe(0);
+  expect((await send(id,{...payload,number:'другой'},version+2)).status).toBe(409);
+  expect((await pool.query('select id from shipment')).rowCount).toBe(0);
+  const created=await send(id,payload,version+2);
+  expect(created.status).toBe(200);
+  expect((await pool.query(`select s.number,s.date::date::text as date,l.planned_shipment_date,l.planned_shipment_number
+    from line l join shipment s on s.id=l.shipment_doc_id where l.id=$1`,[id])).rows[0]).toEqual({
+    number:payload.number,date:payload.date,planned_shipment_date:null,planned_shipment_number:null});
+  expect((await plan('planned_shipment_number','замена',version+3)).status).toBe(409);
+});
+
+test('Можно очистить дату, не затрагивая номер и не создавая документ',async()=>{
+  const {version}=await card(id);
+  expect((await plan('planned_shipment_date',payload.date,version)).status).toBe(200);
+  expect((await plan('planned_shipment_number','  ОТ-55  ',version+1)).status).toBe(200);
+  expect((await plan('planned_shipment_date',null,version+2)).status).toBe(200);
+  expect((await card(id)).shipment).toMatchObject({plannedDate:null,plannedNumber:'ОТ-55',linked:null});
+});
