@@ -77,3 +77,8 @@
     outline-offset: -1px;
   }
 }
+
+.offer-empty { display:flex; align-items:center; font-size:12px; color:var(--fg-2); }
+.offer-empty summary { cursor:pointer; }
+.offer-empty summary:hover { color:var(--accent); }
+.offer-empty details > div { max-width:32ch; white-space:normal; padding:3px 0; }

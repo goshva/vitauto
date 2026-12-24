@@ -274,7 +274,7 @@ function refreshAfterCatalog(id) {
   });
   document.addEventListener('click', event=>{
     const cell = event.target.closest(cellSelector);
-    if (!cell || event.target.closest('button,input,textarea,select,a,form') || !window.getSelection().isCollapsed) return;
+    if (!cell || event.target.closest('button,input,textarea,select,a,form,summary') || !window.getSelection().isCollapsed) return;
     focusCell(cell);
   });
   document.addEventListener('keydown', event=>{

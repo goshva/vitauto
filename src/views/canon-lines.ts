@@ -27,12 +27,18 @@ const stateClass: Record<string, string> = { VALUE: 'ec-editable', NULL_VALUE: '
 const policyTitle = (state: string, _hint: string): string => state === 'VISIBLE_EDITABLE' ? 'редактируется (доказанный write path)' : state === 'VISIBLE_READONLY' ? 'только чтение' : state === 'VISIBLE_RESTRICTED' ? 'значение закрыто серверной границей' : state === 'ACTION_REQUIRED' ? 'требуется операция (кнопка/документ)' : 'источник не подключён';
 
 // offer-select внутри ячейки delivery_term (не 59-я колонка), переиспользует контракт /ui/lines/{id}/offer
-// TODO(АРМ): При отсутствии предложений пояснить, когда появится срок поставки, и показать доступное действие.
 const offerCellHtml = (rowId: string, offers: SupplyOffer[], chosen: unknown, add=''): string => {
   const label = (o: SupplyOffer) => [esc(o.supplier), o.price == null ? null : esc(o.price)+' ₽', daysLabel(o.days)]
     .filter(Boolean).join(' · ');
-  if (!offers.length) return add ? `<td class="c-offer" data-column-id="delivery_term">${add}</td>` :
-    '<td class="c-offer ec-unavailable" data-column-id="delivery_term"><span class="empty">—</span></td>';
+  if (!offers.length) return `<td class="c-offer" data-column-id="delivery_term">
+    <div class="offer-empty">
+      <details>
+        <summary>Предложения поставщиков отсутствуют</summary>
+        <div>Срок поставки определится после выбора предложения.</div>
+      </details>
+      ${add}
+    </div>
+  </td>`;
   if (offers.length === 1) return `<td class="c-offer" data-column-id="delivery_term" data-testid="offer-single-${esc(rowId)}"><span class="offer-one">${label(offers[0]!)}</span>${add}</td>`;
   const opts = offers.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? ' selected' : ''}>${label(o)}</option>`).join('');
   return `<td class="c-offer" data-column-id="delivery_term"><select aria-label="Предложение поставщика" data-testid="offer-${esc(rowId)}" hx-post="/ui/lines/${esc(rowId)}/offer" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" name="offerId"><option value="" disabled${offers.some(o => o.id === chosen) ? '' : ' selected'}>— выберите —</option>${opts}</select>${add}</td>`;
