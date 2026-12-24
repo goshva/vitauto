@@ -1,6 +1,7 @@
 import {
   boolean,
   index,
+  foreignKey,
   integer,
   numeric,
   pgTable,
@@ -9,6 +10,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { car } from './ref-auto.ts';
+import { supplierOrder } from './doc.ts';
 import { appUser } from './user.ts';
 
 // Ядро прототипа: `arm.line` (82 столбца) разрезан по карте prototype-spec.md §4.2.
@@ -30,6 +33,7 @@ export const line = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     customerOrderId: uuid('customer_order_id'),
     supplierOrderId: uuid('supplier_order_id'),
+    carId: uuid('car_id'),
     receiptId: uuid('receipt_id'),
     shipmentId: uuid('shipment_doc_id'),
     // Ссылка на возврат — НОВЫЙ столбец, которого не было в исходных 82.
@@ -142,6 +146,8 @@ export const line = pgTable(
   (t) => [
     index('line_status_idx').on(t.status),
     index('line_customer_order_idx').on(t.customerOrderId),
+    foreignKey({ name: 'line_car_fk', columns: [t.carId], foreignColumns: [car.id] }).onDelete('set null'),
+    foreignKey({ name: 'line_supplier_order_fk', columns: [t.supplierOrderId], foreignColumns: [supplierOrder.id] }),
     index('line_supplier_order_idx').on(t.supplierOrderId),
     index('line_nomenclature_idx').on(t.nomenclatureId),
     // If-Match: уникальность пары (id, version) делает конфликт версий дешёвым.

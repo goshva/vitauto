@@ -3,7 +3,7 @@
 Проверены одноколоночные внешние ключи внутри public и выбранные логические UUID-ссылки.
 Учитываются все строки, включая логически удалённые. NULL пропускается. Числа отражают ссылки, а не уникальные записи.
 
-Связей проверено — 110, из них с FK — 37, с данными — 78. Ссылок без цели — 0.
+Связей проверено — 110, из них с FK — 38, с данными — 78. Ссылок без цели — 0.
 
 ## Связи
 
@@ -50,7 +50,7 @@
 | line.shipment_doc_id | shipment.id | логическая | 218 | 0 |
 | line.supplier_id | counterparty.id | логическая | 542 | 0 |
 | line.supplier_offer_id | supplier_offer.id | FK | 0 | 0 |
-| line.supplier_order_id | supplier_order.id | логическая | 528 | 0 |
+| line.supplier_order_id | supplier_order.id | FK | 528 | 0 |
 | line.warehouse_id | warehouse.id | логическая | 703 | 0 |
 | line.work_order_id | work_order.id | логическая | 2 | 0 |
 | line.zone_id | warehouse_zone.id | логическая | 629 | 0 |

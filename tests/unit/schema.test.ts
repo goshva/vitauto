@@ -53,7 +53,7 @@ const ADDITIONS: Record<string, string[]> = {
   // `coefficient` добавлен по ФТ v2 п. 1 — коэффициент-множитель. В матрице
   // legacy это была «Наценка, %», и заказчик уточнил: это МНОЖИТЕЛЬ, а не процент.
   line: ['return_id', 'work_order_id', 'executor_id', 'issued_by_id', 'coefficient',
-    'supplier_offer_id',
+    'supplier_offer_id', 'car_id', // 0056 — автомобиль строки
     // `author_id` — кто создал строку (БТ п.20; миграция 0036_line_author_id; в исходных 82 нет).
     'author_id',
     // `parent_line_id` — связь «строка-родитель» (дочерняя строка/разузлование);
@@ -84,9 +84,9 @@ describe('карта 82 столбцов', () => {
 });
 
 describe('line — столбцы по метке L плюс задокументированные добавления', () => {
-  test('36 из карты и 12 дополнений, включая 0051 и 0052', () => {
+  test('36 из карты и 13 дополнений, включая автомобиль строки из 0056', () => {
     expect(names(line).length).toBe(byMark('L').length + documented('line').length);
-    expect(names(line).length).toBe(48);
+    expect(names(line).length).toBe(49);
   });
 
   test('имена = метка L карты + ровно задокументированные добавления', () => {

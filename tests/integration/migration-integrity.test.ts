@@ -205,7 +205,7 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     const { dir, pool } = await setupCase(14);
     const ok = await runMigrations(pool, REAL_DIR);
     expect(ok.exitCode).toBe(0);
-    await sql(pool, `alter table line drop column author_id`);
+    await sql(pool, `alter table line rename column author_id to legacy_author_id`);
     const v = await runDbVerify(pool, dir);
     const rerun = await runMigrations(pool, dir);
     expect(v.exitCode).toBe(1);
@@ -271,8 +271,8 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     expect(second.exitCode).toBe(0);
     expect(Number(rows1.rows[0]!.c)).toBe(migrationJournal.entries.length);
     expect(Number(rows2.rows[0]!.c)).toBe(migrationJournal.entries.length);
-    expect(cols1).toBe(46);
-    expect(cols2).toBe(46);
+    expect(cols1).toBe(49);
+    expect(cols2).toBe(cols1);
     expect(second.appliedNew).toEqual([]);
     expect(second.alreadyApplied).toHaveLength(migrationJournal.entries.length);
     await endPool(pool);
@@ -397,7 +397,8 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     expect(ok.exitCode).toBe(0);
     await sql(pool, `alter table line drop constraint if exists line_author_id_fkey`);
     await sql(pool, `alter table line drop constraint if exists line_author_fk`);
-    await sql(pool, `alter table line alter column author_id type text using author_id::text`);
+    await sql(pool, `alter table line rename column author_id to legacy_author_id`);
+    await sql(pool, `alter table line add column author_id text`);
     const v = await runDbVerify(pool, REAL_DIR);
     expect(v.exitCode).toBe(1); // type declared by 0036 DDL (uuid), actual text — mismatch (§2.2/§5)
     await endPool(pool);
@@ -423,14 +424,16 @@ describe('migration integrity: negative scenarios TASK 10.17-C §3 + 10.17-D §6
     const { line } = await import('../../db/schema/line.ts');
     const names = Object.values(getTableColumns(line)).map((c) => (c as { name: string }).name).sort();
     expect(names).toContain('author_id');
-    // (c) factual DB projection: 37/37 migrate on scratch → db:verify exit 0, line 46 (incl. author_id),
+    // (c) factual DB projection: migrate on scratch → db:verify exit 0, ORM parity (incl. author_id),
     //     FK tuple public.line.author_id → public.app_user.id ON DELETE SET NULL (the same facts tests 11-15/28-30 enforce).
     const { pool } = await setupCase(31, await claimScratchDb());
     const ok = await runMigrations(pool, REAL_DIR);
     expect(ok.exitCode).toBe(0);
     const verify = await runDbVerify(pool, REAL_DIR);
     expect(verify.exitCode).toBe(0);
-    expect(verify.lineColumns).toBe(46); // 36 map + 9 documented + author_id (0036_line_author_id)
+    expect(verify.lineColumns).toBe(names.length);
+    const actual = await pool.query("select column_name from information_schema.columns where table_schema='public' and table_name='line'");
+    expect(actual.rows.map(r => r.column_name).sort()).toEqual(names);
     const fk = await pool.query<{ rt: string; rc: string; dr: string }>(`select ccu.table_name as rt, ccu.column_name as rc, rc.delete_rule as dr
       from information_schema.table_constraints tc
       join information_schema.key_column_usage kcu on tc.constraint_name = kcu.constraint_name and tc.table_schema = kcu.table_schema

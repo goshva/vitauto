@@ -112,6 +112,13 @@ export async function verifySchema(pool: Pool, out: string[], migrationsDir?: st
     join information_schema.referential_constraints rc on rc.constraint_name = tc.constraint_name and rc.constraint_schema = tc.table_schema
     join information_schema.constraint_column_usage ccu on rc.unique_constraint_name = ccu.constraint_name and rc.unique_constraint_schema = ccu.constraint_schema
     where tc.table_schema='public' and tc.table_name='line' and tc.constraint_type='FOREIGN KEY'`);
+  const supplierFk = await pool.query(`select 1 from pg_constraint f
+    join pg_attribute a on a.attrelid=f.conrelid and f.conkey=array[a.attnum]
+    join pg_attribute b on b.attrelid=f.confrelid and f.confkey=array[b.attnum]
+    where f.contype='f' and f.conrelid=to_regclass('public.line')
+      and f.confrelid=to_regclass('public.supplier_order') and f.convalidated
+      and a.attname='supplier_order_id' and b.attname='id' and f.confdeltype='a'`);
+  if (!supplierFk.rowCount) out.push('Отсутствует проверенный FK line.supplier_order_id → supplier_order.id (NO ACTION)');
   const authorFks = fk.rows.filter((r) => r.column_name === 'author_id');
   const okFk = authorFks.find((r) =>
     r.constraint_schema === 'public' && r.ref_table === 'app_user' && r.ref_column === 'id' && r.delete_rule === 'SET NULL');
