@@ -8,6 +8,7 @@ const lineFields = {
   assembly_sent_date:'assembly_sent_at',
   brand_fact:'brand', model_fact:'model', aggregate_fact:'aggregate', gosnomer_fact:'plate',
   grz_fact:'chassis', vin_fact:'vin', engine_fact:'engine',
+  car_select:'car_id',
 };
 const factFields = {
   order_client_number:'client_order_number', name_fact:'fact_name', article_fact:'fact_article',

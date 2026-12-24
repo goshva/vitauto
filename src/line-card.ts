@@ -30,6 +30,7 @@ import { statusTitle } from './domain/status.ts';
 import { saveLineShipment, shipmentChoices } from './line-shipment.ts';
 import { dispatchStep } from './shipment-dispatch.ts';
 import { bindLineCar } from './line-car.ts';
+import { bindLineCarAttrs } from './line-car-attrs.ts';
 
 export const lineCard = new Hono();
 lineCard.post('/ui/lines/:id/virtual-buy',virtualDecision);
@@ -50,6 +51,7 @@ lineCard.get('/ui/lines/:id/transfer',async c=>{
 lineCard.post('/ui/lines/:id/catalog', bindCatalogPart);
 lineCard.post('/ui/lines/:id/shipment', saveLineShipment);
 lineCard.post('/ui/lines/:id/car', bindLineCar);
+lineCard.post('/ui/lines/:id/car-attrs', bindLineCarAttrs);
 // Та же граница заказа, что у списка строк. Работы и услуги не входят в состав деталей.
 const orderItems = `from line_order_scope current_line
   join line_order_scope item on item.order_key=current_line.order_key and item.operation=current_line.operation
@@ -187,7 +189,9 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const carId = row.carId ?? (await pool.query(`select sh.car_id from line l left join shipment sh on sh.id=l.shipment_doc_id and sh.deleted_at is null where l.id=$1`,[id.data])).rows[0]?.car_id ?? null;
   const cars = ['admin','manager'].includes(role) ? (await pool.query(`select c.id, c.code, c.name,
       (select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='plate' and a.deleted_at is null limit 1) as plate,
-      (select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='vin' and a.deleted_at is null limit 1) as vin
+      (select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='vin' and a.deleted_at is null limit 1) as vin,
+      coalesce((select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='brand' and a.deleted_at is null limit 1), '') as brand,
+      coalesce((select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='model' and a.deleted_at is null limit 1), '') as model
     from car c where c.deleted_at is null and not c.inactive order by c.code, c.name`)).rows : [];
   const reservation=actor && ['admin','manager'].includes(role) ? await reservationCard(id.data,actor,role==='admin') : null;
   const reserveHint=!reservation && row.operation==='sale' && ['admin','manager'].includes(role)

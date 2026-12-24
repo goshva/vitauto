@@ -393,6 +393,20 @@ function renderBilling(panel,card,send) {
     link.textContent='Счёт № '+b.number;
     row.append(link,' · '+[b.date,b.amount==null?'Сумма не указана':money(b.amount),states[b.status]||b.status].filter(Boolean).join(' · '));
   }
+  if (!confirmed) {
+    if (order.status==='new') {
+      const p=add('p','');
+      const link=document.createElement('a');
+      link.href='/documents/supplier-orders/'+encodeURIComponent(order.id)+'#order-head';
+      link.target='_blank';
+      link.rel='noopener';
+      link.textContent='Открыть заказ поставщику';
+      p.append('После согласования с поставщиком ',link,' и нажмите «Подтвердить заказ».');
+    } else {
+      add('p','Проверьте состояние заказа у поставщика.');
+    }
+    return;
+  }
   if (!confirmed) return add('p',order.status==='new'?
     'После согласования с поставщиком откройте заказ и нажмите «Подтвердить заказ».':'Проверьте состояние заказа у поставщика.');
   if (!bills.length) return hint('Откройте ',' и заполните форму «Добавить счёт».',true);
@@ -631,9 +645,12 @@ function renderLineProcess(panel, card, send, refreshStock) {
   if (card.supplierOrder) {
     const link = document.createElement('a');
     const order=card.supplierOrder;
-    link.href = card.billing ? billingUrl(order,order.status==='confirmed' && order.preview?.bills.length===0)
-      : '/documents/supplier-orders/'+order.id;
-    link.textContent = (card.billing ? 'Счета и оплата · ' : 'Заказ поставщику · ')+(card.supplierOrder.number || 'Открыть');
+    const docUrl='/documents/supplier-orders/'+encodeURIComponent(order.id);
+    link.href = card.billing && order.status!=='new'
+      ? billingUrl(order,order.status==='confirmed' && order.preview?.bills.length===0)
+      : docUrl;
+    link.textContent = (card.billing && order.status!=='new' ? 'Счета и оплата · ' : 'Заказ поставщику · ')+(card.supplierOrder.number || 'Открыть');
+    if (order.status==='new') link.target='_blank';
     panel.append(link);
   }
   if (card.dispatch && (card.dispatch.stage==='M12' || card.dispatch.document?.status!=='shipped'))

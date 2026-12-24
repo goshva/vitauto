@@ -7,6 +7,19 @@
 // Linux и на печати, а шрифт иконок требует отдельного файла и мигает при загрузке.
 
 const PATHS: Record<string, string> = {
+  save: '<path d="M2.5 2.5h11l1.5 1.5v7H2.5V2.5zM5 2.5v5h6V2.5M3.5 9.5h9"/>',
+  check: '<path d="M3 8.7l3.4 3.3 6.1-8"/>',
+  next: '<path d="M3 8h10m-5-5 5 5-5 5"/>',
+  money: '<path d="M2 3.5h12v9H2zM2 6.5h12M5 10h2.5M10 10l1.5 1.5 2-2.5"/>',
+  send: '<path d="M1.5 7 15 1.5l-5.5 13-2-6zM7.5 9 15 1.5"/>',
+  receive: '<path d="M2 9v5h12v-5M8 2.5v8M5 7l3.5 3.5 3.5-3.5"/>',
+  stop: '<path d="M13 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0M4.5 4.5l7 7"/>',
+  edit: '<path d="M3.5 13.5 13.5 2.5l2.5 2.5-9 9zM14 5.5l3.5 3.5"/>',
+  add: '<path d="M8 2.5v11M2.5 8h11"/>',
+  close: '<path d="M4.5 4.5l7 7M4.5 11.5l7-7"/>',
+  eye: '<path d="M2 8Q9 1 16 8 9 15 2 8ZM9 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/>',
+  search: '<path d="M12 6.5a5.5 5.5 0 1 0-11 0 5.5 5.5 0 1 0 11 0M15 15l3.5 3.5"/>',
+  print: '<path d="M4 5V2h8v3M4 12h8v5H4zM4 9h8v3H4zM13 7h1"/>',
   audit: '<path d="M2 6a6.2 6.2 0 1 1 .4 5M2 2v4h4M8 4.5V8l2.5 1.5"/>',
   filter: '<path d="M1.5 2.5h13L9.5 8v4.5l-3 1V8z"/>',
   actions: '<circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/>',

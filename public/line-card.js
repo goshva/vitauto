@@ -447,10 +447,22 @@
       } else if (cell.id==='car_select') {
         const sel = document.createElement('div');
         sel.className = 'card-car-select';
+        const wrap = document.createElement('div');
+        wrap.className = 'car-picker';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = 'card-input-car_select';
+        input.placeholder = 'Поиск авто (от 3 букв)';
+        input.autocomplete = 'off';
+        input.setAttribute('aria-label', 'Поиск автомобиля по марке, модели, госномеру или VIN');
+        const list = document.createElement('ul');
+        list.className = 'car-suggest';
+        list.setAttribute('role', 'listbox');
+        input.after(list);
         const select = document.createElement('select');
         select.name = 'carId';
         select.id = 'card-input-car_select';
-        label.htmlFor = select.id;
+        label.htmlFor = input.id;
         select.append(new Option('Не выбран', ''));
         for (const car of card.cars ?? []) {
           const labelCar = [car.code, car.name, car.plate, car.vin].filter(Boolean).join(' · ');
@@ -463,7 +475,7 @@
         addBtn.textContent = '+ Добавить автомобиль';
         addBtn.setAttribute('aria-label', 'Добавить автомобиль в справочник автопарка');
         addBtn.onclick = () => { window.open('/directories?kind=fleet', '_blank'); };
-        sel.append(select, addBtn);
+        sel.append(wrap, select, addBtn);
         row.append(sel);
         const form = document.createElement('form');
         form.dataset.field = 'car_select';
@@ -477,6 +489,47 @@
         button.hidden = true;
         form.append(button);
         row.append(form);
+        let suggestAbort = null;
+        input.oninput = () => {
+          list.replaceChildren();
+          input.dataset.changed = 'true';
+          suggestAbort?.abort();
+          const q = input.value.trim().toLowerCase();
+          if (q.length < 3) return;
+          suggestAbort = new AbortController();
+          (async () => {
+            try {
+              const res = await fetch('/ui/lines/' + encodeURIComponent(currentId) + '/car-suggest?q=' + encodeURIComponent(q), {signal: suggestAbort.signal, cache:'no-store'});
+              if (!res.ok || suggestAbort.signal.aborted) return;
+              const cars = await res.json();
+              if (suggestAbort.signal.aborted) return;
+              for (const car of cars) {
+                const opt = document.createElement('li');
+                opt.setAttribute('role', 'option');
+                opt.textContent = [car.code, car.name, car.plate, car.vin].filter(Boolean).join(' · ');
+                opt.dataset.carId = car.id;
+                opt.onclick = () => { select.value = car.id; input.value = ''; list.replaceChildren(); input.dataset.changed = 'true'; };
+                list.append(opt);
+              }
+              if (!cars.length) { const empty = document.createElement('li'); empty.textContent = 'Нет совпадений'; empty.className = 'car-suggest-empty'; list.append(empty); }
+            } catch { /* запрос прерван — молчим */ }
+          })();
+        };
+        input.onkeydown = (e) => {
+          if (e.key === 'Escape') { input.value = ''; list.replaceChildren(); }
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            const opts = list.querySelectorAll('li[role=option]');
+            if (!opts.length) return;
+            e.preventDefault();
+            const focus = Array.from(opts).findIndex(o => o === document.activeElement);
+            const next = e.key === 'ArrowDown' ? (focus < 0 ? 0 : Math.min(focus+1, opts.length-1)) : (focus < 0 ? opts.length-1 : Math.max(focus-1, 0));
+            opts[next]?.focus();
+          } else if (e.key === 'Enter') {
+            const focus = list.querySelector('li[role=option]:focus');
+            if (focus) { select.value = focus.dataset.carId; input.value = ''; list.replaceChildren(); input.dataset.changed = 'true'; }
+          }
+        };
+        list.addEventListener('mouseleave', () => document.activeElement?.blur());
       } else {
         const value = document.createElement('span');
         value.textContent = (cell.demo ? 'Демо · ' : '') + display(cell);

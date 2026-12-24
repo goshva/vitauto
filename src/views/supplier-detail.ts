@@ -52,8 +52,18 @@ function billingPanel(data:SupplierDetail, sum:number|null,addInvoice:boolean) {
         <td>${canPay && b.kind==='incoming' && b.status==='sent'?`<button type="button" data-billing="pay" data-invoice="${b.id}"
           data-effect="Счёт № ${value(b.number)} от ${value(b.date)} на ${money(b.amount)} · ${value(h.supplier)}. Подтвердите факт оплаты. Денежный перевод не выполняется.">Подтвердить оплату</button>`:'—'}</td>
       </tr>`).join('')}</tbody></table></div>`:'<p>К заказу пока не привязаны счета.</p>'}
-    ${canAdd?`<details class="bill-add"${addInvoice?' open':''}><summary>Добавить счёт</summary>
+    ${!bills.length && canAdd?`<div class="bill-empty">
+      <p>Счёт поставщика ещё не зарегистрирован. Без него заказ останется на шаге P1.</p>
+      <button type="button" id="bill-add-open" aria-haspopup="dialog" aria-controls="bill-add-dialog"
+        title="Зарегистрировать входящий счёт поставщика по этому заказу. Счёт привяжется к заказу и заполнит себестоимость позиций без цены."
+        aria-label="Добавить счёт">Добавить счёт</button>
+    </div>`:''}
+    ${canAdd?`<dialog class="bill-add-dialog" id="bill-add-dialog" aria-labelledby="bill-add-title">
       <form class="bill-form" enctype="multipart/form-data">
+        <header class="bill-dialog-header">
+          <h3 id="bill-add-title">Добавить счёт</h3>
+          <button type="button" class="bill-dialog-close" data-bill-close aria-label="Закрыть">×</button>
+        </header>
         ${full?`<div class="bill-lines">
           <label><input type="checkbox" data-full-order checked> По всем позициям заказа · ${data.items.length}</label>
           <div data-price-list${demoPrices?' data-demo-prices':''}>
@@ -74,8 +84,12 @@ function billingPanel(data:SupplierDetail, sum:number|null,addInvoice:boolean) {
         <label>Сумма, ₽<input required name="amount" type="number" step="0.01" min="0.01" value="${defaultAmount}" ${full?'readonly':''}></label>
         <label>Срок оплаты<input required name="due" type="date" min="${today}"></label>
         <label class="bill-file">PDF или фото до 5 МБ · необязательно<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
-        <button type="submit" aria-label="Сохранить счёт">${icon('save')}</button>
-      </form></details>`:''}
+        <div class="bill-dialog-actions">
+          <button type="button" class="bill-dialog-cancel" data-bill-close>Отмена</button>
+          <button type="submit" aria-label="Сохранить счёт">${icon('save')}<span>Сохранить счёт</span></button>
+        </div>
+      </form>
+    </dialog>`:''}
     ${active && incoming.length && (p1||drafts)?`<button data-billing="send" data-effect="На контроль оплаты перейдут строки заказа на P1 (${p1}). Счета будут переданы на M7 без отметки об оплате.">Передать на оплату</button>`:''}
   </section>`;
 }

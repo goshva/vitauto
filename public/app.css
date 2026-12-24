@@ -1039,8 +1039,30 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 
 #billing { scroll-margin-top: 85px; }
 #billing .po-scroll { margin-bottom: 12px; }
-.bill-add { margin: 14px 0; }
-.bill-add summary { cursor:pointer; font-weight:600; color:var(--accent); }
+
+/* Нет ни одного счёта — блок добавления показываем прямо в секции, а не прячем в диалоге.
+   Ширина как у поля «Номер счёта», чтобы кнопка вставала в сетку формы запятой в одну линию. */
+.bill-empty { display:grid; gap:10px; padding:14px; margin:12px 0; border:1px dashed var(--line);
+  border-radius:10px; background:var(--surface-2); }
+.bill-empty p { margin:0; font-size:14px; color:var(--fg-2); }
+.bill-empty #bill-add-open { justify-self:start; }
+
+/* Диалог: нативный <dialog>, сам центрируется и держит top layer. */
+.bill-add-dialog { padding:0; border:0; background:transparent; max-width:min(680px,100%); width:100%; color:var(--fg); }
+.bill-add-dialog::backdrop { background:rgba(15,23,42,.45); }
+.bill-add-dialog > .bill-form {
+  margin:0; padding:18px 20px; background:var(--surface);
+  border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow-2);
+}
+.bill-dialog-header { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:4px; }
+.bill-dialog-header h3 { margin:0; font-size:17px; }
+.bill-dialog-close { min-height:32px; padding:0 10px; border:0; background:transparent; color:var(--fg-2); font-size:20px; line-height:1; }
+.bill-dialog-close:hover { color:var(--fg); background:var(--surface-2); }
+.bill-dialog-actions { grid-column:1/-1; display:flex; justify-content:flex-end; gap:10px; }
+.bill-dialog-actions button { min-height:36px; }
+.bill-dialog-actions button[type=submit] { background:var(--accent); border-color:var(--accent); color:var(--accent-fg); }
+.bill-dialog-actions button[type=submit]:hover { opacity:.9; background:var(--accent); }
+.bill-dialog-cancel { background:var(--surface); color:var(--fg); }
 .bill-form { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:8px; background:var(--bg); display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end; }
 .bill-form label { display:grid; gap:5px; min-width:0; }
 .bill-form input { width:100%; }

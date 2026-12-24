@@ -1,13 +1,22 @@
 (() => {
   const card = document.querySelector('.po-card');
-  const dialog = card.querySelector('dialog');
   const error = card.querySelector('[role=alert]');
-  const apply = dialog.querySelector('[data-apply]');
-  const back = dialog.querySelector('[data-back]');
+  // Диалог добавления счёта — отдельный <dialog>, он есть только когда счёт можно добавить.
+  const addDialog = card.querySelector('#bill-add-dialog');
+  const addOpen = card.querySelector('#bill-add-open');
+  if (addDialog && addOpen) {
+    addOpen.onclick = () => addDialog.showModal();
+    for (const close of addDialog.querySelectorAll('[data-bill-close]')) close.onclick = () => addDialog.close();
+    if (new URLSearchParams(location.search).get('addInvoice')) addDialog.showModal();
+  }
+  // Диалог подтверждения действия над заказом.
+  const dialog = card.querySelector('.modal');
+  const apply = dialog?.querySelector('[data-apply]');
+  const back = dialog?.querySelector('[data-back]');
   const form = card.querySelector('.bill-form');
   let action, body;
-  back.onclick = () => dialog.close();
-  dialog.oncancel = e => { if (apply.disabled) e.preventDefault(); };
+  if (back) back.onclick = () => dialog.close();
+  if (dialog) dialog.oncancel = e => { if (apply.disabled) e.preventDefault(); };
   function confirmAction(title,effect,data,path) {
     body = data;
     action = path;
@@ -66,6 +75,7 @@
     file.onchange = () => file.setCustomValidity(file.files[0]?.size > 5242880 ? 'Выберите файл до 5 МБ.' : '');
     form.onsubmit = e => {
       e.preventDefault();
+      addDialog?.close();
       const data = new FormData(form);
       data.set('action','add');
       if (full?.checked) data.set('items',JSON.stringify(prices.map(p=>({
