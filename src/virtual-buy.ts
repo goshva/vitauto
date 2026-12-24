@@ -15,7 +15,11 @@ import { virtualSupplierCode } from './supplier-draft.ts';
 
 const cardSql = `select l.id,l.version,l.status,l.process_step,l.quantity,l.cost_price,l.supplier_id,l.supplier_order_id,
   round(l.quantity*l.cost_price,2) as total,n.article,n.name,cp.name as supplier,
-  review.decision,review.comment,e.id as file
+  review.decision,review.comment,e.id as file,
+  (l.process_step=4 and l.status='ordered' and coalesce(l.cost_price,0)=0
+    and exists (select 1 from supplier_order so where so.id=l.supplier_order_id
+      and so.counterparty_id=l.supplier_id and so.deleted_at is null and so.status in ('new','confirmed'))
+  ) as "missingLinkedPrice"
   from line l left join lateral (${latestReview}) review on true
   left join nomenclature n on n.id=l.nomenclature_id and n.deleted_at is null
   left join counterparty cp on cp.id=l.supplier_id and cp.deleted_at is null and cp.is_supplier
@@ -33,6 +37,7 @@ export async function virtualCard(id:string,role:string) {
       where is_supplier and not inactive and deleted_at is null
       order by virtual desc nulls last,name,id`,[virtualSupplierCode])).rows;
   }
+  if (row) row.missingLinkedPrice = row.missingLinkedPrice && role==='admin' && row.decision!=='return';
   return row ? {...row,admin:role==='admin',file:role==='admin'?row.file:null} : null;
 }
 
@@ -69,7 +74,9 @@ export async function virtualDecision(c:Context) {
     if (decision==='submit' ? l.decision==='submit' : l.decision==='return')
       throw new Problem(409,'already_sent','Заявка уже передана. Дождитесь ответа.');
     await assertNoTransfer(db,[l.id]);
-    if (purchase && (decision==='return' || l.supplier_order_id))
+    // У связанного заказа можно только заполнить отсутствующую цену строки на M13.
+    const fillPrice = approve && l.missingLinkedPrice && purchase?.supplierId===l.supplier_id;
+    if (purchase && (decision==='return' || (l.supplier_order_id && !fillPrice)))
       throw new Problem(409,'locked_purchase','Изменение закупки недоступно.');
     const before={supplierId:l.supplier_id,supplier:l.supplier,costPrice:l.cost_price,total:l.total};
     if (decision!=='return') {
@@ -77,7 +84,11 @@ export async function virtualDecision(c:Context) {
         and is_supplier and not inactive and deleted_at is null for share`,[purchase?.supplierId ?? l.supplier_id]);
       if (!supplier) throw new Problem(409,'incomplete_purchase','Выберите действующего поставщика.');
       l.supplier=supplier.name;
-      if (purchase) {
+      if (purchase && fillPrice) {
+        const {rows:[updated]}=await db.query(`update line set cost_price=$2
+          where id=$1 returning cost_price,round(quantity*cost_price,2) as total`,[l.id,purchase.price]);
+        Object.assign(l,updated);
+      } else if (purchase) {
         const {rows:[updated]}=await db.query(`update line set supplier_id=$2,cost_price=$3,
           supplier_offer_id=case when supplier_id=$2 and cost_price=$3 then supplier_offer_id end
           where id=$1 returning supplier_id,cost_price,round(quantity*cost_price,2) as total`,

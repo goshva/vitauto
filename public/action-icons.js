@@ -72,7 +72,7 @@
     const aria=el.getAttribute('aria-label');
     const text=el.textContent.replace(/\s+/g,' ').trim();
     if (el.matches('.password button')) { el.title=aria; return; }
-    if (el.closest('.oa, .card-reserve, .card-returns, .line-quick, #line-warning, .navbar, .pick-ready, .batch-review, .card-process, .order-browser, .selection-tools, .card-process .open-line-card')) return;
+    if (el.closest('.oa, .card-reserve, .card-returns, .line-quick, .card-goal, #line-warning, .navbar, .pick-ready, .batch-review, [data-card-process], .order-browser, .selection-tools')) return;
     // В этих кнопках текст является значением поля или результатом поиска.
     if (el.matches('.supply-match button,.supply-action[data-zone],.edit-grid-value,.task-label,.catalog-options button,[data-testid^="match-apply-"],.card-parts-toggle,[data-testid="review-transfers"]')) {
       el.title=aria || text;

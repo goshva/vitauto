@@ -47,6 +47,7 @@ function renderLineCatalog(panel, card, send) {
   actions.append(addPart);
   const button = add('button','');
   button.type = 'button';
+  button.dataset.goal = '';
   lineWarnings.label(button,'catalog.bind','Привязать номенклатуру');
   let chosen, timer, controller;
   // TODO(АРМ): При пустой выдаче или отказе от вариантов выделить создание позиции. После повторных поисков подсказать его и проверить дубли.

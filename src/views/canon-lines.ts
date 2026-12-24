@@ -100,7 +100,6 @@ function orderStripes() {
   };
 }
 
-// TODO(АРМ): Добавить явную ссылку «Открыть строку», сохраняя фильтры и прокрутку при возврате.
 function quickCard(r:CanonRowInput) {
   const name=String(r.nomenclature ?? '').trim();
   const title=name || String(r.factName ?? '').trim() || r.factArticle || 'Без наименования';
@@ -108,7 +107,8 @@ function quickCard(r:CanonRowInput) {
     r.factArticle && r.nomenclatureArticle && r.factArticle!==r.nomenclatureArticle
       ? 'В заявке другой артикул · '+r.factArticle : r.nomenclatureArticle;
   return `<a class="open-line-card line-quick" href="/line?card=${esc(r.id)}" data-line="${esc(r.id)}"
-    title="${esc([title,hint].filter(Boolean).join(' · '))}" aria-haspopup="dialog">${esc(title)}</a>`;
+    title="Открыть карточку строки · ${esc([title,hint].filter(Boolean).join(' · '))}"
+    aria-label="Открыть карточку строки · ${esc(title)}" aria-haspopup="dialog" aria-controls="line-card" aria-expanded="false">${esc(title)}</a>`;
 }
 
 function taskCell(r: any, role: string) {

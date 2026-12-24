@@ -68,5 +68,7 @@ test('При выборе роли задача идёт перед карточ
   expect(html.indexOf('class="task-label"')).toBeLessThan(html.indexOf('open-line-card line-quick'));
   const all = canonTableHtml([line], options);
   expect(all).toContain('open-line-card line-quick');
+  expect(all).toContain('title="Открыть карточку строки · Фильтр');
+  expect(all).toContain('aria-controls="line-card" aria-expanded="false"');
   expect(all).not.toContain('class="task-label"');
 });

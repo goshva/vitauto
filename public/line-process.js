@@ -53,6 +53,7 @@ function renderTransfer(panel,card,send) {
     const button=add('button','Подтвердить выполнение');
     button.type='button';
     button.className='primary';
+    button.dataset.goal = '';
     button.dataset.testid='transfer-done';
     const label=document.createElement('label');
     const check=document.createElement('input');
@@ -117,19 +118,24 @@ function renderReceipt(panel,card,send) {
       <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
     <label><input type="checkbox" required> Товар и количество сверены с УПД</label>
     <small>После приёмки проверьте задание на размещение.</small>
-    <button class="primary">Провести приёмку → K2</button>`;
+    <button type="submit" data-goal form="card-receipt">Провести приёмку → K2</button>`;
+  form.id='card-receipt';
+  const button=form.querySelector('button');
+  const validate=()=>{button.disabled=!form.matches(':valid');};
+  form.addEventListener('input',validate);
+  form.addEventListener('change',validate);
+  validate();
   form.querySelector('small').before(documentZone(card,'Зона приёмки','Зона приёмки по умолчанию'));
   form.querySelector('span').textContent=[item.name,item.article,'Ожидается '+Number(item.quantity)].filter(Boolean).join(' · ');
   form.onsubmit=async event=>{
     event.preventDefault();
     event.stopPropagation();
     const data=new FormData(form);
-    const button=form.querySelector('button');
     button.disabled=true;
     try {
       await send('/ui/lines/'+card.id+'/receive',{version:card.version,confirmed:true,
         number:data.get('number'),date:data.get('date'),quantity:data.get('quantity'),zoneId:data.get('zoneId')||undefined},form.querySelector('[name=file]').files[0]);
-    } finally {button.disabled=false;}
+    } finally {validate();}
   };
 }
 
@@ -158,16 +164,23 @@ function renderVirtualBuy(panel, card, send) {
   add('strong',returned?'Возвращено менеджеру':'Виртуальная закупка · Ожидает подтверждения');
   if (v.comment) add('p',(returned?'Причина возврата — ':'Комментарий менеджера — ')+v.comment);
   add('p',[v.article,v.name,!v.suppliers && (v.supplier || 'Поставщик не указан')].filter(Boolean).join(' · '));
-  let supplier,price;
-  if (v.suppliers) {
+  let supplier,price,priceError;
+  if (v.suppliers || v.missingLinkedPrice) {
     const editor=add('div','');
     editor.className='virtual-purchase';
-    supplier=add('select','',add('label','Поставщик',editor));
-    supplier.name='virtualSupplier';
-    supplier.add(new Option('Выберите поставщика',''));
-    for (const s of v.suppliers) supplier.add(new Option(s.name+(s.virtual?' · виртуальный':''),s.id));
-    supplier.value=v.supplier_id || '';
-    price=add('input','',add('label','Цена за единицу, ₽',editor));
+    if (v.suppliers) {
+      supplier=add('select','',add('label','Поставщик',editor));
+      supplier.name='virtualSupplier';
+      supplier.add(new Option('Выберите поставщика',''));
+      for (const s of v.suppliers) supplier.add(new Option(s.name+(s.virtual?' · виртуальный':''),s.id));
+      supplier.value=v.supplier_id || '';
+    }
+    const priceField=add('div','',editor);
+    price=add('input','',add('label','Цена за единицу, ₽',priceField));
+    priceError=add('small','',priceField);
+    priceError.id='virtual-price-error';
+    priceError.setAttribute('aria-live','polite');
+    price.setAttribute('aria-describedby',priceError.id);
     price.name='virtualPrice';
     price.inputMode='decimal';
     price.placeholder='0,00';
@@ -186,11 +199,11 @@ function renderVirtualBuy(panel, card, send) {
     file.type='file';
     file.accept='application/pdf,image/jpeg,image/png,image/webp';
   }
-  const comment=add('input','',add('label',v.admin?'Комментарий · обязателен для возврата':'Комментарий администратору'));
-  comment.maxLength=500;
   const actions=add('div','');
   actions.className='virtual-actions';
-  const error=add('p','');
+  const comment=add('input','',add('label',v.admin?'Комментарий · обязателен для возврата':'Комментарий администратору',actions));
+  comment.maxLength=500;
+  const error=add('p','',actions);
   error.setAttribute('role','alert');
   const amount=()=>price ? price.value.trim().replace(',','.') : String(v.cost_price ?? '');
   const validPrice=()=>/^\d{1,13}(\.\d{1,2})?$/.test(amount()) && Number(amount())>0;
@@ -200,26 +213,39 @@ function renderVirtualBuy(panel, card, send) {
     if (!v.name) problems.push('Привяжите товар.');
     if (!(Number(v.quantity)>0)) problems.push('Проверьте количество.');
     if (!selected()) problems.push('Выберите поставщика.');
-    if (!validPrice()) problems.push('Укажите цену больше нуля с точностью до копеек.');
     const total=validPrice()?Math.round(Number(v.quantity)*Number(amount())*100)/100:null;
-    if (validPrice() && total===0) problems.push('Сумма закупки должна быть больше нуля.');
+    const priceMessage = total===null ? 'Укажите цену больше нуля с точностью до копеек.'
+      : total===0 ? 'Сумма закупки должна быть больше нуля.' : '';
+    if (priceError) priceError.textContent=priceMessage;
+    else if (priceMessage) problems.push(priceMessage);
     summary.textContent=Number(v.quantity)+' × '+money(validPrice()?amount():null)+' = '+money(total);
     error.textContent=problems.join(' ');
+    if (supplier) supplier.setAttribute('aria-invalid', String(!selected()));
+    if (price) {
+      price.setAttribute('aria-invalid', String(!!priceMessage));
+      if (priceMessage) problems.push(priceMessage);
+    }
     button.disabled=problems.length>0;
+    button.title=button.disabled ? problems.join(' ') : 'К цели';
   }
   const action=(decision,label)=>{
     const button=add('button',label,actions);
+    error.before(button);
     button.type='button';
     lineWarnings.label(button,'virtual.'+decision,label);
+    if (decision==='return') button.classList.add('reverse-action');
     if (decision!=='return') {
+      button.dataset.goal = '';
       update(button);
       if (supplier) {
         supplier.onchange=()=>{
           price.value=supplier.value===v.supplier_id ? v.cost_price ?? '' : '';
           update(button);
+          if (selected() && !validPrice()) price.focus();
         };
-        price.oninput=()=>update(button);
       }
+      if (price) price.oninput=()=>update(button);
+      comment.oninput=()=>update(button);
     }
     button.onclick=async()=>{
       if (decision!=='return') {
@@ -237,7 +263,7 @@ function renderVirtualBuy(panel, card, send) {
         : decision==='return'?'Причина возврата — '+note:'Закупка появится в задачах администратора.';
       const review=returned?'Возвращено менеджеру':waiting?'Передано администратору':'Ожидает подтверждения';
       const result=approve?'Подтверждено':decision==='return'?'Возвращено менеджеру':'Передано администратору';
-      const purchase=supplier && decision!=='return' ? {supplierId:supplier.value,price:amount()} : undefined;
+      const purchase=price && decision!=='return' ? {supplierId:supplier?.value ?? v.supplier_id,price:amount()} : undefined;
       const changes=purchase ? [['Поставщик',v.supplier || 'Не указан',selected()],
         ['Цена за единицу',money(v.cost_price),money(purchase.price)]] : [];
       if (!await lineWarnings.ask(button,label+'?',review,result,effect,card.number,{
@@ -291,8 +317,9 @@ function renderDispatch(panel,card,send) {
   button.type='button';
   const zone=issue?documentZone(card,'Зона выдачи','По ведомости и резервам'):null;
   if(zone)button.before(zone);
+  button.dataset.goal = '';
   button.dataset.testid=issue?'confirm-dispatch':'handoff-dispatch';
-  button.dataset.warningKey=issue?'shipment.issue':'shipment.handoff';
+  lineWarnings.label(button,issue?'shipment.issue':'shipment.handoff',button.textContent);
   button.onclick=async()=>{
     if (!await lineWarnings.ask(button,issue?'Подтвердить фактическую выдачу товара?':'Передать строку кладовщику?',
       issue?card.statusTitle:stage,issue?'Отгружен':'K5',issue?'Товар будет списан со склада, резерв снят.':
@@ -339,6 +366,7 @@ function renderCustomerReceipt(panel,card,send) {
   const button=add('button','Подтвердить получение → M15 + K7');
   button.type='button';
   button.className='primary';
+  button.dataset.goal = '';
   button.dataset.testid='confirm-customer-receipt';
   button.disabled=true;
   check.onchange=()=>{ button.disabled=!check.checked; };
@@ -426,6 +454,7 @@ function renderBilling(panel,card,send) {
   const button=add('button',advancing?'Следующий шаг → '+next.title:'Передать на оплату → M7');
   button.type='button';
   const action=advancing?'next':'send';
+  button.dataset.goal = '';
   lineWarnings.label(button,'billing.'+action,button.textContent);
   button.onclick=async()=>{
     const total=money(bills.reduce((sum,b)=>sum+Number(b.amount),0));
@@ -468,6 +497,7 @@ function renderMixedPurchase(panel,card,send,refreshStock) {
     const action=stock?'Зарезервировать и закупить остаток':'Создать закупку → M4';
     const button=add('button',action);
     button.type='button';
+    button.dataset.goal = '';
     button.dataset.testid='mixed-buy';
     lineWarnings.label(button,'mixed.buy.'+(stock?'partial':'all'),action);
     const amount=()=>price.value.trim().replace(',','.');
@@ -526,6 +556,7 @@ function renderReservation(panel,card,send,refreshStock) {
   const act=(title,path,params,question)=>{
     const btn=add('button',title);
     btn.type='button';
+    if (path==='/order-actions/release' || path==='/order-actions/reselect') btn.classList.add('reverse-action');
     btn.onclick=async()=>{
       if(confirm([card.number,card.item.article,question()].filter(Boolean).join('\n')))
         await send(path,{lineId:card.id,version:card.version,...params()});
@@ -558,6 +589,7 @@ function renderReservation(panel,card,send,refreshStock) {
     const submit=act('Зарезервировать','/supply/available',
       ()=>({zoneId:select.value||undefined,full:!rest(),expectedQty:take()}),
       ()=>select.selectedOptions[0].text+'\n'+preview.textContent+' Подтвердить?');
+    submit.dataset.goal = '';
     select.onchange=()=>{
       preview.textContent='В резерв '+take()+' · К дозаказу '+rest()+'.';
       submit.textContent=rest()?'Зарезервировать доступное и создать дозаказ':'Зарезервировать';
@@ -666,7 +698,9 @@ function renderLineProcess(panel, card, send, refreshStock) {
       const ready = document.createElement('strong');
       ready.textContent='✓ Заказ клиента найден. Заявку можно принять.';
       panel.dataset.level='safe';
-      panel.append(ready,document.createElement('br'));
+      panel.append(ready);
+      button.type = 'button';
+      button.dataset.goal = '';
       const action = card.step === 1 ? 'Принять заявку' : 'Завершить регистрацию';
       lineWarnings.label(button,'register.'+card.process+'.'+card.step,action+' → M2');
       button.onclick = async () => {
@@ -705,6 +739,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
     const effect = 'Назначение закрепит маршрут. Сменить его или вернуться назад из карточки нельзя. Статус и документы сохранятся.';
     add('small',effect);
     const button = add('button','Назначить процесс');
+    button.dataset.goal = '';
     button.disabled = true;
     select.onchange = () => {
       const choice = r.choices.find(x => x.id === select.value);
@@ -774,6 +809,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
       for (const supplier of p.suppliers) select.add(new Option(supplier.name,supplier.id));
       select.value = p.selected || '';
       const button = add('button','Создать закупку');
+      button.dataset.goal = '';
       lineWarnings.label(button,'purchase.create','Создать закупку');
       const refresh = () => { button.disabled = !select.value; };
       select.onchange = refresh;
@@ -846,6 +882,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
     : card.purchase ? 'Перейти на P1' : r.reserve ? 'Зарезервировать и перейти на M3' : 'Перейти на следующий шаг';
   const button = add('button',action);
   button.type = 'button';
+  button.dataset.goal = '';
   if (readiness) button.dataset.testid = 'confirm-readiness';
   if (upload && !photo) {
     button.disabled = true;
@@ -893,11 +930,31 @@ function drawTimeline(host, timeline, current, next) {
     parent.append(el);
     return el;
   };
-  const box = node(host,'div','','route-map');
-  const head = node(box,'div','','route-heading');
+  const box = node(host,'details','','route-map');
+  const summary = node(box,'summary');
+  const progress = at ? 'Шаг '+at+' из '+total : 'Предпросмотр · шагов '+total;
+  summary.setAttribute('aria-label',title+' · '+progress+' · Подробности процесса');
+  summary.title = title+' · '+progress;
+  const dots = node(summary,'span','','route-dots');
+  dots.setAttribute('aria-hidden','true');
+  for (const step of steps) {
+    const dot = node(dots,'span');
+    dot.title = step.code+' · '+stepTitle(step)+' — '+step.roles;
+    if (at && step.n < at) dot.className = 'route-past';
+    if (step.n === at) dot.setAttribute('aria-current','step');
+  }
+  const head = node(summary,'span','','route-heading');
   node(head,'strong',title);
-  node(head,'span',at ? 'Шаг '+at+' из '+total : 'Предпросмотр · шагов '+total);
-  const list = node(box,'ol','','route-track');
+  node(head,'span',progress);
+  const scroll = node(box,'div','','route-scroll');
+  const list = node(scroll,'ol','','route-track');
+  box.addEventListener('toggle', () => {
+    if (!box.open) return;
+    const active = list.querySelector('[aria-current="step"]');
+    if (!active) return;
+    const rect = active.getBoundingClientRect();
+    scroll.scrollLeft += rect.left - scroll.getBoundingClientRect().left + (rect.width - scroll.clientWidth) / 2;
+  });
   list.setAttribute('aria-label','Этапы процесса');
   let last = 0;
   for (const step of steps) {
@@ -922,6 +979,7 @@ function drawTimeline(host, timeline, current, next) {
   }
   if (list.children.length < total) {
     const details = node(box,'details');
+    details.open = true;
     node(details,'summary','Все шаги процесса ('+total+')');
     const all = node(details,'ol');
     for (const step of steps) {

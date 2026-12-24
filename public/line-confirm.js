@@ -94,7 +94,9 @@ const lineWarnings = (() => {
       }
       if (from !== to) newValue.className = 'changed';
     }
-    dialog.querySelector('[data-choice="apply"]').textContent = action;
+    const apply = dialog.querySelector('[data-choice="apply"]');
+    apply.textContent = action;
+    apply.classList.toggle('reverse-action', button.classList.contains('reverse-action'));
     dialog.querySelector('#warning-effect').textContent = effect;
     dialog.querySelector('#warning-context').textContent = context + ' Действие будет записано в журнал под вашим именем.';
     checkbox.checked = false;

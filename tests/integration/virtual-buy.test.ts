@@ -118,3 +118,31 @@ test('M13 — передача, возврат с причиной и повто
   expect((await decide('manager','submit')).status).toBe(200);
   expect((await decide('admin','approve')).status).toBe(200);
 });
+
+test('M13 с заказом поставщику — администратор дополняет только пустую цену строки', async () => {
+  const {rows:[order]} = await pool.query(`insert into supplier_order
+    (number,date,status,operation,counterparty_id,customer_order_id,organization_id,total)
+    select 'M13-'||left(gen_random_uuid()::text,8),now(),'confirmed','purchase',l.supplier_id,
+           l.customer_order_id,o.organization_id,900
+    from line l join customer_order o on o.id=l.customer_order_id where l.id=$1
+    returning id,counterparty_id`,[id]);
+  try {
+    await pool.query('update line set supplier_order_id=$2,quantity=1,cost_price=null where id=$1',[id,order.id]);
+    const {version,virtualBuy}=await card();
+    expect(virtualBuy.missingLinkedPrice).toBe(true);
+    expect(virtualBuy.suppliers).toBeUndefined();
+    expect((await card('manager')).virtualBuy.missingLinkedPrice).toBe(false);
+    const purchase={supplierId:order.counterparty_id,price:'900,00'};
+    expect((await post('manager',{version,decision:'submit',purchase})).status).toBe(409);
+    expect((await post('admin',{version,decision:'approve',purchase:{...purchase,supplierId:crypto.randomUUID()}})).status).toBe(409);
+    await pool.query('update line set cost_price=800 where id=$1',[id]);
+    expect((await post('admin',{version,decision:'approve',purchase})).status).toBe(409);
+    await pool.query('update line set cost_price=null where id=$1',[id]);
+    expect((await post('admin',{version,decision:'approve',purchase})).status).toBe(200);
+    expect((await card()).virtualBuy).toMatchObject({supplier_order_id:order.id,supplier_id:order.counterparty_id,
+      process_step:5,status:'paid',cost_price:'900.00',missingLinkedPrice:false});
+  } finally {
+    await pool.query('update line set supplier_order_id=null where id=$1',[id]);
+    await pool.query('delete from supplier_order where id=$1',[order.id]);
+  }
+});

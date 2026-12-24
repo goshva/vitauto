@@ -232,6 +232,10 @@ function refreshAfterCatalog(id) {
     const grid = document.querySelector('.grid-scroll');
     const previous = restore;
     restore = null;
+    if (grid && previous?.scroll) {
+      grid.scrollTop = previous.scroll.top;
+      grid.scrollLeft = previous.scroll.left;
+    }
     if (grid && binding) {
       const {id,candidates} = binding;
       binding=null;
@@ -252,7 +256,9 @@ function refreshAfterCatalog(id) {
   }
   document.addEventListener('htmx:beforeSwap', () => {
     const cell = document.activeElement?.closest(cellSelector);
-    restore = cell && {id:cell.parentElement.dataset.rowId,index:cell.cellIndex};
+    const grid = document.activeElement?.closest('.line-quick')?.closest('.grid-scroll');
+    restore = cell && {id:cell.parentElement.dataset.rowId, index:cell.cellIndex,
+      scroll:grid && {top:grid.scrollTop, left:grid.scrollLeft}};
   });
   document.addEventListener('htmx:afterSettle',focusGrid);
   document.addEventListener('focusin',event=>{

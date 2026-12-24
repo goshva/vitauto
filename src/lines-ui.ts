@@ -203,10 +203,13 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
           <button type="button" class="modal-primary" data-choice="apply">Подтвердить</button></footer>
       </dialog>
       <dialog id="line-card" aria-labelledby="line-card-title"><header>
-      <div><h2 id="line-card-title">Карточка строки</h2><div class="card-item"></div>
-        <button type="button" data-copy-card hidden>Скопировать ссылку</button></div>
-      <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>
-      <button type="button" class="dialog-close" data-card-close aria-label="Закрыть" title="Закрыть">×</button></header>
+      <div class="card-heading"><h2 id="line-card-title">Карточка строки</h2><div class="card-item"></div></div>
+      <div class="card-actions" role="group" aria-label="Действия со строкой">
+        <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>
+        <button type="button" data-copy-card hidden>Скопировать ссылку</button>
+        <span class="card-goal"></span>
+        <button type="button" class="dialog-close" data-card-close aria-label="Закрыть" title="Закрыть">×</button>
+      </div></header>
       <dialog id="card-parts" aria-labelledby="card-parts-title">
         <h3 id="card-parts-title">Состав заказа</h3>
         <p role="status"></p>
@@ -215,7 +218,7 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
           <div class="parts-end" aria-hidden="true"></div>
         </div>
       </dialog>
-      <p role="status" class="card-message"></p><section class="card-comparison" aria-label="Сопоставление детали" hidden></section><section class="card-reserve" aria-label="Резерв"></section><section class="card-returns" aria-label="Возвраты" hidden></section><section class="card-process" aria-label="Движение по процессу" hidden></section><div class="card-fields"></div></dialog>`,
+      <p role="status" class="card-message"></p><section class="card-comparison" aria-label="Сопоставление детали" hidden></section><section class="card-reserve" aria-label="Резерв"></section><section class="card-returns" aria-label="Возвраты" hidden></section><section data-card-process aria-label="Движение по процессу" hidden></section><div class="card-fields"></div></dialog>`,
   });
 }
 

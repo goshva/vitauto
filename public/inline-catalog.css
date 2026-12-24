@@ -3,7 +3,7 @@
   display: inline-block; white-space: nowrap; color: var(--accent);
 }
 .card-comparison:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:12px; margin:10px 0; padding:12px; border-radius:10px; background:var(--surface-2); overflow-wrap:anywhere; }
-.card-comparison strong { display:block; font-size:12px; color:var(--accent); margin-bottom:4px; }
+.card-comparison strong { display:block; font-size:12px; color:var(--fg-2); margin-bottom:4px; }
 .catalog-dropdown {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box;
   width: min(460px, 95vw); max-height: 85vh; overflow: auto;

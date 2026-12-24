@@ -7,6 +7,7 @@
   const fields = dialog.querySelector('.card-fields');
   const title = dialog.querySelector('h2');
   const partsToggle = dialog.querySelector('.card-parts-toggle');
+  const goal = dialog.querySelector('.card-goal');
   const copyCard = dialog.querySelector('[data-copy-card]');
   const itemSummary = dialog.querySelector('.card-item');
   const partsDialog = dialog.querySelector('#card-parts');
@@ -425,7 +426,7 @@
         if (card.id !== currentId) return;
         if (path !== '/lines/step') { message.textContent = text; return; }
         message.textContent = '';
-        const panel = dialog.querySelector('.card-process');
+        const panel = dialog.querySelector('[data-card-process]');
         const alert = document.createElement('p');
         alert.setAttribute('role','alert');
         alert.className = 'step-error';
@@ -534,7 +535,16 @@
       catch (error) { message.textContent=error.message; }
     };
     renderReservation(reserveBox,card,send,refreshStock);
-    renderLineProcess(dialog.querySelector('.card-process'),card,send,refreshStock);
+    goal.replaceChildren();
+    const process = dialog.querySelector('[data-card-process]');
+    renderLineProcess(process,card,send,refreshStock);
+    // Переносим саму кнопку, сохраняя её обработчики и состояние проверки полей.
+    const action = process.querySelector('button[data-goal]') || reserveBox.querySelector('button[data-goal]');
+    if (action) {
+      action.classList.add('primary');
+      if (!action.title) action.title = 'К цели';
+      goal.append(action);
+    }
     title.textContent = 'Строка №'+card.position+(card.number ? ' · Заказ '+card.number : '');
     const keepOpen = fields.querySelector('.card-more[open]') && fields.dataset.step===String(card.step);
     fields.dataset.step=String(card.step);
@@ -551,6 +561,7 @@
     fields.append(heading);
     if (card.canBindCar) fields.append(carPicker(card));
     for (const cell of card.cells) {
+      if (card.virtualBuy?.missingLinkedPrice && ['price','sum'].includes(cell.id)) continue;
       if (card.virtualBuy?.suppliers && ['supplier','price','sum'].includes(cell.id)) continue;
       if (card.virtualBuy && card.step===5 && ['invoice_number','invoice_date','payment_form','paid_status'].includes(cell.id)) continue;
       const planned = cell.field?.startsWith('planned_shipment_');
@@ -612,6 +623,9 @@
       (visible.has(cell.id)?fields:more).append(row);
     }
     fields.append(more);
+    if (!watchSignal && !keepParts) {
+      process.querySelector('.virtual-purchase [aria-invalid="true"]')?.focus();
+    }
     watchTransfer(card);
   }
   function cardAddress(id) {
@@ -631,15 +645,21 @@
       if (currentId===id) window.prompt('Скопируйте ссылку на карточку',link.href);
     }
   };
+  function markOpenRow(id) {
+    document.querySelector('.line-quick[aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
+    if (id) document.querySelector('.line-quick[data-line="' + CSS.escape(id) + '"]')?.setAttribute('aria-expanded', 'true');
+  }
   async function openCard(id,shipment) {
     transferWatch?.abort();
     hideParts();
     currentId = id;
     cardAddress(id);
+    markOpenRow(id);
+    goal.replaceChildren();
     copyCard.hidden=true;
     copyCard.textContent='Скопировать ссылку';
     if (!dialog.open) dirty = false;
-    dialog.querySelector('.card-process').hidden = true;
+    dialog.querySelector('[data-card-process]').hidden = true;
     dialog.querySelector('.card-comparison').hidden = true;
     dialog.querySelector('.card-returns').hidden = true;
     dialog.querySelector('.card-reserve').replaceChildren();
@@ -679,6 +699,7 @@
     transferWatch?.abort();
     hideParts();
     cardAddress(null);
+    markOpenRow(null);
     currentId = null;
     if (boundPart) refreshAfterCatalog(boundPart);
     else if (dirty) document.querySelector('#lines-filter')?.requestSubmit();
