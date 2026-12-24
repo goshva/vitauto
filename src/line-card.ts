@@ -196,12 +196,17 @@ lineCard.get('/ui/lines/:id/card', async c => {
       and exists(select 1 from storage_cell sc where sc.zone_id=z.id and not sc.inactive and not sc.blocked and sc.deleted_at is null)
       order by z.sort`)).rows : [];
   const carId = row.carId ?? (await pool.query(`select sh.car_id from line l left join shipment sh on sh.id=l.shipment_doc_id and sh.deleted_at is null where l.id=$1`,[id.data])).rows[0]?.car_id ?? null;
-  const cars = ['admin','manager'].includes(role) ? (await pool.query(`select c.id, c.code, c.name,
-      (select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='plate' and a.deleted_at is null limit 1) as plate,
-      (select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='vin' and a.deleted_at is null limit 1) as vin,
-      coalesce((select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='brand' and a.deleted_at is null limit 1), '') as brand,
-      coalesce((select a.value_value from car_attribute a where a.car_id=c.id and a.attr_kind='model' and a.deleted_at is null limit 1), '') as model
-    from car c where c.deleted_at is null and not c.inactive order by c.code, c.name`)).rows : [];
+  const canBindCar = ['admin','manager'].includes(role);
+  const cars = canBindCar ? (await pool.query(`select c.id, c.code, c.name,
+      max(a.value_value) filter (where a.attr_kind='brand') as brand,
+      max(a.value_value) filter (where a.attr_kind='model') as model,
+      max(a.value_value) filter (where a.attr_kind='aggregate') as aggregate,
+      max(a.value_value) filter (where a.attr_kind='plate') as plate,
+      max(a.value_value) filter (where a.attr_kind='chassis') as chassis,
+      max(a.value_value) filter (where a.attr_kind='vin') as vin,
+      max(a.value_value) filter (where a.attr_kind='engine') as engine
+    from car c left join car_attribute a on a.car_id=c.id and a.deleted_at is null
+    where c.deleted_at is null and not c.inactive group by c.id order by c.code,c.name,c.id`)).rows : [];
   const reservation=actor && ['admin','manager'].includes(role) ? await reservationCard(id.data,actor,role==='admin') : null;
   const reserveHint=!reservation && row.operation==='sale' && ['admin','manager'].includes(role)
       && ['new','ordered','reserve'].includes(row.status) && row.itemKind!=='service'
@@ -218,7 +223,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     timeline:row.previousStep ? {...processTimeline(row.processId),previous:row.previousStep} : processTimeline(row.processId),
     shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:row.toOrder && row.status==='new'?'К дозаказу':statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,position:row.order,itemCount:row.itemCount,
-    carId, cars,
+    carId, cars, canBindCar, directCarId:row.carId,
     item:{name:row.nomenclature ?? row.factName,article:row.nomenclatureArticle ?? row.factArticle,
       quantity:row.quantity ?? row.factQty,unit:row.nomenclatureUnit ?? row.factUnit}});
 });

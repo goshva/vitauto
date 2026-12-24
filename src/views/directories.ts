@@ -100,5 +100,14 @@ export function directoryPage(p:Props) {
       ${more || number>1?`<div class="dir-pages">${number>1?`<a href="${href(number-1)}">← Назад</a>`:''}
         Страница ${number} ${more?`<a href="${href(number+1)}">Далее →</a>`:''}</div>`:''}
       ${createForm(p)}
+      ${d.key==='fleet' && !p.edit ? '<script>if(location.hash==="#add") document.getElementById("directory-add").showModal()</script>' : ''}
+      ${d.key==='fleet' && p.focus && !p.changed ? `<script>
+        const addedCar = new URLSearchParams(location.search).get('added');
+        if (addedCar && 'BroadcastChannel' in window) {
+          const channel = new BroadcastChannel('vitauto-fleet-added');
+          channel.postMessage(addedCar);
+          channel.close();
+        }
+      </script>` : ''}
     </section>`});
 }

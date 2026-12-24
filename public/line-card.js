@@ -184,6 +184,145 @@
     };
     return form;
   }
+  let awaitingCar;
+  const fleetChanges = 'BroadcastChannel' in window ? new BroadcastChannel('vitauto-fleet-added') : null;
+  if (fleetChanges) fleetChanges.onmessage = event => awaitingCar?.(event.data);
+  dialog.addEventListener('close', () => { awaitingCar = null; });
+  function carPicker(card) {
+    awaitingCar = null;
+    const box = document.createElement('details');
+    box.className = 'card-car-picker';
+    box.innerHTML = '<summary></summary><form class="shipment-editor car-editor">' +
+      '<small class="shipment-options car-match"></small>' +
+      '<label class="shipment-options">Поиск автомобиля<input type="search" autocomplete="off" placeholder="Марка, модель, госномер, VIN или другой реквизит"></label>' +
+      '<label class="shipment-options">Автомобиль из автопарка<select name="carId" size="4"></select></label>' +
+      '<div class="shipment-options car-preview" aria-live="polite"></div>' +
+      '<a href="/directories?kind=fleet#add" target="_blank" rel="noopener">Добавить в автопарк ↗</a>' +
+      '<button type="submit">Привязать и заполнить поля</button></form>';
+    const form = box.querySelector('form');
+    const search = form.querySelector('input');
+    const select = form.elements.carId;
+    const submit = form.querySelector('button');
+    const preview = form.querySelector('.car-preview');
+    const labels = {brand:'Марка',model:'Модель',aggregate:'Агрегат',plate:'Госномер',
+      chassis:'№ Шасси',vin:'VIN (ХТС)',engine:'Двигатель'};
+    let cars = card.cars;
+    const current = cars.find(c=>c.id === card.carId);
+    const normalize = value => String(value || '').toLowerCase().replace(/[\s-]+/g,'');
+    const plateKey = value => normalize(value).replace(/[abekmhopctyx]/g,
+      ch=>'авекмнорстух'['abekmhopctyx'.indexOf(ch)]);
+    const plate = card.cells.find(cell=>cell.id==='vehicle_plate_fact')?.value;
+    const byPlate = () => plateKey(plate) ? cars.filter(car=>plateKey(car.plate)===plateKey(plate)) : [];
+    const suggested = byPlate();
+    box.querySelector('summary').textContent = 'Выбрать или добавить автомобиль' +
+      (current ? ' · ' + (current.name || current.plate || current.code) :
+        suggested.length === 1 ? ' · Найден по ГРЗ ' + plate : '');
+    box.open = !current && !!plate && suggested.length !== 1;
+    function showCar() {
+      const car = cars.find(c=>c.id === select.value);
+      submit.disabled = !car || car.id === card.directCarId;
+      preview.replaceChildren();
+      if (!car) {
+        preview.textContent = select.length ? 'Выберите автомобиль из списка.' : 'Автомобили не найдены.';
+        return;
+      }
+      for (const [key,label] of Object.entries(labels)) {
+        const field = document.createElement('div');
+        const title = document.createElement('small');
+        title.textContent = label;
+        field.append(title, document.createTextNode(car[key] || '—'));
+        preview.append(field);
+      }
+    }
+    function filter(preferredId) {
+      const exact = byPlate();
+      const hint = form.querySelector('.car-match');
+      hint.textContent = current ? 'Можно выбрать другой автомобиль. ГРЗ из заявки сохранится.' :
+        !plate ? 'Выберите автомобиль из автопарка.' :
+        !exact.length ? 'По ГРЗ ' + plate + ' совпадений нет. Выберите автомобиль из автопарка.' :
+        exact.length > 1 ? 'ГРЗ ' + plate + ' найден у нескольких автомобилей. Уточните выбор по VIN.' :
+        'В заявке указан ГРЗ ' + plate + '. Можно выбрать другой автомобиль.';
+      const terms = search.value.trim().split(/\s+/).map(normalize);
+      const matches = cars.filter(car=>{
+        const values = [car.code,car.name,...Object.keys(labels).map(k=>car[k])].map(normalize);
+        return terms.every(t=>values.some(v=>v.includes(t)) || plateKey(car.plate).includes(plateKey(t)));
+      });
+      select.replaceChildren(...matches.map(car=>new Option(
+        [car.code,car.name,car.plate,car.vin].filter(Boolean).join(' · '),car.id)));
+      select.value = matches.length === 1 && search.value.trim() ? matches[0].id :
+        preferredId || card.carId || (exact.length === 1 ? exact[0].id : '');
+      showCar();
+      if (!matches.length && search.value.trim()) {
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.textContent = 'Показать весь автопарк';
+        reset.onclick = () => { search.value = ''; filter(); select.focus(); };
+        preview.append(reset);
+      }
+    }
+    search.oninput = () => filter();
+    select.onchange = showCar;
+    let autoOpen = box.open;
+    box.ontoggle = () => {
+      if (!box.open) return;
+      filter();
+      if (!autoOpen) search.focus({preventScroll:true});
+      autoOpen = false;
+    };
+    form.querySelector('a').onclick = () => {
+      awaitingCar = async addedId => {
+        if (!box.isConnected || currentId !== card.id) return;
+        try {
+          const res = await fetch('/ui/lines/'+encodeURIComponent(card.id)+'/card',{cache:'no-store'});
+          if (!res.ok) throw Error();
+          const known = new Set(cars.map(car=>car.id));
+          const next = (await res.json()).cars;
+          if (!awaitingCar || !box.isConnected || saving) return;
+          cars = next;
+          const added = cars.filter(car=>!known.has(car.id));
+          const created = added.find(car=>car.id===addedId) || (added.length===1 && added[0]);
+          if (created) {
+            awaitingCar = null;
+            search.value = '';
+          }
+          filter(created ? created.id : select.value);
+        } catch { preview.textContent = 'Не удалось обновить автопарк. Откройте карточку заново.'; }
+      };
+      window.addEventListener('focus', () => awaitingCar?.(), {once:true});
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (saving || submit.disabled || !select.value) return;
+      if (fields.querySelector('.line-services[data-changed]')) {
+        message.textContent='Сначала сохраните выбранные услуги.';
+        return;
+      }
+      const id = card.id;
+      saving = true;
+      submit.disabled = search.disabled = select.disabled = true;
+      try {
+        const response = await fetch('/ui/lines/'+encodeURIComponent(id)+'/car',{
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({carId:select.value, version:card.version, confirmed:true}),
+        });
+        if (!response.ok) throw Error((await response.json()).message || 'Не удалось выбрать автомобиль.');
+        if (currentId !== id) return;
+        dirty = true;
+        await reloadKeepingDrafts(form);
+        const updated = fields.querySelector('.card-car-picker');
+        if (updated) updated.open = true;
+        message.textContent = 'Автомобиль привязан.';
+      } catch (error) {
+        preview.textContent = error.message;
+      } finally {
+        saving = false;
+        submit.disabled = search.disabled = select.disabled = false;
+      }
+    };
+    return box;
+  }
+
   function currentFields(card) {
     const ids = new Set(['qty','comment']);
     const add = names => names.split(' ').forEach(name=>ids.add(name));
@@ -370,7 +509,13 @@
     };
     const review = card.transfer?.canAct && !card.transfer.seen_at && !card.transfer.done_at;
     partsToggle.onclick = () => {
-      if (!partsDialog.open) return showParts(card,send,review);
+      if (!partsDialog.open) {
+        const loading = showParts(card,send,review);
+        partsToggle.focus({preventScroll:true});
+        // Кнопка в закреплённой шапке, а состав начинается вверху самой карточки.
+        dialog.scrollTop = 0;
+        return loading;
+      }
       hideParts();
       setCount(card.itemCount);
     };
@@ -403,6 +548,7 @@
     summary.textContent='Все остальные поля';
     more.append(summary);
     fields.append(heading);
+    if (card.canBindCar) fields.append(carPicker(card));
     for (const cell of card.cells) {
       if (card.virtualBuy?.suppliers && ['supplier','price','sum'].includes(cell.id)) continue;
       if (card.virtualBuy && card.step===5 && ['invoice_number','invoice_date','payment_form','paid_status'].includes(cell.id)) continue;
@@ -432,7 +578,7 @@
       row.append(label);
       if (cell.id==='service_type' && card.services) {
         row.append(renderLineServices(card,send));
-      } else if (cell.field && cell.id!=='car_select') {
+      } else if (cell.field) {
         const form = document.createElement('form');
         form.dataset.field = cell.field;
         form.dataset.title = cell.title;
@@ -457,92 +603,6 @@
         input.dataset.initial = input.type === 'checkbox' ? String(input.checked) : input.value;
         form.append(input,button);
         row.append(form);
-      } else if (cell.id==='car_select') {
-        const sel = document.createElement('div');
-        sel.className = 'card-car-select';
-        const wrap = document.createElement('div');
-        wrap.className = 'car-picker';
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.id = 'card-input-car_select';
-        input.placeholder = 'Поиск авто (от 3 букв)';
-        input.autocomplete = 'off';
-        input.setAttribute('aria-label', 'Поиск автомобиля по марке, модели, госномеру или VIN');
-        const list = document.createElement('ul');
-        list.className = 'car-suggest';
-        list.setAttribute('role', 'listbox');
-        input.after(list);
-        const select = document.createElement('select');
-        select.name = 'carId';
-        select.id = 'card-input-car_select';
-        label.htmlFor = input.id;
-        select.append(new Option('Не выбран', ''));
-        for (const car of card.cars ?? []) {
-          const labelCar = [car.code, car.name, car.plate, car.vin].filter(Boolean).join(' · ');
-          select.add(new Option(labelCar, car.id));
-        }
-        select.value = card.carId ?? '';
-        const addBtn = document.createElement('button');
-        addBtn.type = 'button';
-        addBtn.className = 'add-car';
-        addBtn.textContent = '+ Добавить автомобиль';
-        addBtn.setAttribute('aria-label', 'Добавить автомобиль в справочник автопарка');
-        addBtn.onclick = () => { window.open('/directories?kind=fleet', '_blank'); };
-        sel.append(wrap, select, addBtn);
-        row.append(sel);
-        const form = document.createElement('form');
-        form.dataset.field = 'car_select';
-        form.dataset.title = cell.title;
-        form.dataset.before = JSON.stringify(card.carId ?? null);
-        form.dataset.status = card.statusTitle;
-        form.style.display = 'none';
-        form.append(select);
-        const button = document.createElement('button');
-        button.type = 'submit';
-        button.hidden = true;
-        form.append(button);
-        row.append(form);
-        let suggestAbort = null;
-        input.oninput = () => {
-          list.replaceChildren();
-          input.dataset.changed = 'true';
-          suggestAbort?.abort();
-          const q = input.value.trim().toLowerCase();
-          if (q.length < 3) return;
-          suggestAbort = new AbortController();
-          (async () => {
-            try {
-              const res = await fetch('/ui/lines/' + encodeURIComponent(currentId) + '/car-suggest?q=' + encodeURIComponent(q), {signal: suggestAbort.signal, cache:'no-store'});
-              if (!res.ok || suggestAbort.signal.aborted) return;
-              const cars = await res.json();
-              if (suggestAbort.signal.aborted) return;
-              for (const car of cars) {
-                const opt = document.createElement('li');
-                opt.setAttribute('role', 'option');
-                opt.textContent = [car.code, car.name, car.plate, car.vin].filter(Boolean).join(' · ');
-                opt.dataset.carId = car.id;
-                opt.onclick = () => { select.value = car.id; input.value = ''; list.replaceChildren(); input.dataset.changed = 'true'; };
-                list.append(opt);
-              }
-              if (!cars.length) { const empty = document.createElement('li'); empty.textContent = 'Нет совпадений'; empty.className = 'car-suggest-empty'; list.append(empty); }
-            } catch { /* запрос прерван — молчим */ }
-          })();
-        };
-        input.onkeydown = (e) => {
-          if (e.key === 'Escape') { input.value = ''; list.replaceChildren(); }
-          else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            const opts = list.querySelectorAll('li[role=option]');
-            if (!opts.length) return;
-            e.preventDefault();
-            const focus = Array.from(opts).findIndex(o => o === document.activeElement);
-            const next = e.key === 'ArrowDown' ? (focus < 0 ? 0 : Math.min(focus+1, opts.length-1)) : (focus < 0 ? opts.length-1 : Math.max(focus-1, 0));
-            opts[next]?.focus();
-          } else if (e.key === 'Enter') {
-            const focus = list.querySelector('li[role=option]:focus');
-            if (focus) { select.value = focus.dataset.carId; input.value = ''; list.replaceChildren(); input.dataset.changed = 'true'; }
-          }
-        };
-        list.addEventListener('mouseleave', () => document.activeElement?.blur());
       } else {
         const value = document.createElement('span');
         value.textContent = (cell.demo ? 'Демо · ' : '') + display(cell);
@@ -641,25 +701,6 @@
     }
     const value = input.type === 'checkbox' ? input.checked : input.value || null;
     const btn = form.querySelector('button');
-    if (form.dataset.field === 'car_select') {
-      const select = form.querySelector('select[name=carId]');
-      const carId = select.value || null;
-      if (saving) return;
-      saving = true;
-      message.textContent = 'Сохранение автомобиля…';
-      try {
-        const response = await fetch('/ui/lines/' + encodeURIComponent(currentId) + '/car',{
-          method:'POST', headers:{'Content-Type':'application/json','If-Match':String(version)},
-          body:JSON.stringify({carId, version, confirmed:true}),
-        });
-        if (!response.ok) throw Error((await response.json()).message || 'Не удалось выбрать автомобиль.');
-        dirty = true;
-        await reloadKeepingDrafts(form);
-        message.textContent = carId ? 'Автомобиль привязан.' : 'Автомобиль снят.';
-      } catch (error) { message.textContent = error.message; }
-      finally { saving = false; }
-      return;
-    }
     if (!await confirmLineEdit(btn, form.dataset.field, form.dataset.title,
       JSON.parse(form.dataset.before), value, form.dataset.status)) return;
     saving = true;
