@@ -36,8 +36,8 @@ export async function bindCatalogPart(c:Context) {
         for update`,[id.data,version,parsed.data.previousId??null]);
     if (!line?.process_id || !processById(line.process_id)?.steps.some(s=>s.n===line.process_step && s.nodes.includes('M2')))
       throw new Problem(409,'version_conflict','Строка изменилась или подбор уже выполнен. Откройте карточку заново.');
-    const {rows:[part]} = await db.query('select article,name from nomenclature where id=$1 and deleted_at is null and not inactive for share',[nomenclatureId]);
-    if (!part) throw new Problem(409,'part_missing','Позиция больше не доступна. Выберите другую.');
+    const {rows:[part]} = await db.query("select article,name from nomenclature where id=$1 and deleted_at is null and not inactive and stock_enabled and kind='good' for share",[nomenclatureId]);
+    if (!part) throw new Problem(409,'part_missing','Позиция недоступна для складского учёта. Выберите другой товар.');
     await db.query(`update line set nomenclature_id=$2,version=version+1,updated_at=now() where id=$1`,
       [id.data,nomenclatureId]);
     await record(c,{entity:'line',entityId:id.data,action:'update',field:'nomenclature_id',

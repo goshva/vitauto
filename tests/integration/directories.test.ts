@@ -8,6 +8,30 @@ const get = (kind:string,role='admin') => request('/directories?kind='+kind,{},r
 const add = (kind:string,values:Record<string,string>,role='admin') =>
   request('/directories?kind='+kind,{method:'POST',body:new URLSearchParams(values)},role);
 
+test('Контакты и договоры заказчика сохраняются вместе, неверный срок отменяет все изменения',async()=>{
+  const name='Заказчик '+crypto.randomUUID();
+  const contacts=[{position:'Директор',fio:'Иван Иванов'},{position:'Главный механик',fio:'Пётр Петров'}];
+  const base={name:'Договор',contract_date:'2026-01-01',valid_until:'2026-12-31',amount:'1299,55',ikz:'0005',active:true};
+  const contracts=[base,{...base,name:'Второй',active:false}];
+  const created=await add('customers',{name,bik:'001234567',customerDetails:JSON.stringify({contacts,contracts})});
+  expect(created.status).toBe(303);
+  const id=new URL(created.headers.get('location')!,'http://localhost').searchParams.get('added')!;
+  try {
+    const customer=async()=> (await pool.query('select name,contacts,bik,version from counterparty where id=$1',[id])).rows[0];
+    const current=await customer();
+    expect(current).toMatchObject({name,contacts,bik:'001234567'});
+    expect((await pool.query('select amount::text,ikz,inactive from contract where counterparty_id=$1 order by inactive',[id])).rows)
+      .toEqual([false,true].map(inactive=>({amount:'1299.55',ikz:'0005',inactive})));
+    const invalid=await add('customers&edit='+id,{name:'Изменено',version:String(current.version),
+      customerDetails:JSON.stringify({contacts:[],contracts:[{...base,valid_until:'2025-01-01'}]})});
+    expect(invalid.status).toBe(400);
+    expect(await customer()).toEqual(current);
+  } finally {
+    await pool.query('delete from contract where counterparty_id=$1',[id]);
+    await pool.query('delete from counterparty where id=$1',[id]);
+  }
+});
+
 test('Справочники доступны по ролям и не пересекаются с закрытыми данными',async()=>{
   for (const role of ['mechanic','storekeeper','municipality']) {
     expect((await get('customers',role)).status).toBe(403);
@@ -28,7 +52,7 @@ test('Записи всех справочников, привязка дого�
     const fields: Record<string,Record<string,string>> = {
       employees:{full_name:'Иван Иванов',role:'manager'},
       fleet:{plate:'А001АА77',mileage:'44',year:'2021'},nomenclature:{kind:'good',article:'TEST'},
-      contracts:{contract_no:'КП-1',contract_date:'2026-12-01'},maintenance:{day_interval:'100'},
+      contracts:{contract_date:'2026-12-01'},maintenance:{day_interval:'100'},
     };
     for (const d of [...catalogs].sort((a,b)=>Number(a.fields.some(f=>f.ref&&f.required))-Number(b.fields.some(f=>f.ref&&f.required)))) {
       const role=d.admin?'admin':'manager';

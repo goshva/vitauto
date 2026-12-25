@@ -17,6 +17,8 @@ export interface StockRow {
   cell: string | null;
   onHand: string;
   reserved: string;
+  unit?: string;
+  package_quantity?: string;
 }
 
 const num = (v: string): string =>
@@ -28,7 +30,7 @@ export const available = (r: StockRow): number => Number(r.onHand) - Number(r.re
 function row(r: StockRow, i: number): string {
   const free = available(r);
   return `<tr data-testid="stock-row-${i}" data-nomenclature="${esc(r.nomenclatureId)}">
-  <td>${esc(r.nomenclature)}</td>
+  <td>${esc(r.nomenclature)}${r.package_quantity?`<br><small>Учёт · ${esc(r.unit)} · 1 уп. = ${num(r.package_quantity)} ${esc(r.unit)}</small>`:''}</td>
   <td class="c-code">${esc(r.article ?? '—')}</td>
   <td>${esc(r.warehouse ?? '—')}</td>
   <td>${esc(r.zone ?? 'Без зоны')}</td>

@@ -21,7 +21,8 @@ export async function matchImportedParts(db:Pick<PoolClient,'query'>,items:Input
       select idx,id,rank() over(partition by idx order by count(*) desc) place
         from hits group by idx,id
     )
-    select idx,min(id::text) id from ranked where place=1 group by idx having count(*)=1
+    select r.idx,n.id from (select idx,min(id::text)::uuid id from ranked where place=1 group by idx having count(*)=1) r
+      join nomenclature n on n.id=r.id where n.stock_enabled for share of n
   `,[JSON.stringify(items.map(({article,name})=>({article,name})))]);
   for(const row of rows) result[row.idx]=row.id;
   return result;

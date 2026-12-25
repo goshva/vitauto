@@ -1,4 +1,6 @@
 import { matchCandidates, searchParts } from './catalog-search.ts';
+import { findParts } from './part-analogs.ts';
+import { uuid } from './domain/uuid.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
 import { roleOf } from './auth.ts';
@@ -46,10 +48,16 @@ export async function loadUnidentified(): Promise<UnidentifiedRow[]> {
 }
 
 unidentifiedUi.get('/ui/unidentified/parts', async c => {
+  const anchor = uuid.safeParse(c.req.query('part'));
+  if (anchor.success) return c.json(await findParts('',anchor.data));
   const query = (c.req.query('q') ?? '').trim();
-  if (query.length < 3 || query.length > 200) return c.json([]);
+  if (!query || query.length > 200) return c.json([]);
+  if (query.length < 3 && c.req.query('catalog')!=='1') return c.json([]);
+  const matches = await findParts(query);
+  if (matches.length || query.length<3) return c.json(matches);
   const direct = await searchParts(query);
-  return c.json(direct.length ? direct : await matchCandidates(query, null, []));
+  const parts = direct.length ? direct : await matchCandidates(query, null, []);
+  return c.json(parts.length ? await findParts('',undefined,parts.map(p=>p.id)) : []);
 });
 
 /** Зоны, куда можно положить опознанную позицию. */

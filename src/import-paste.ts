@@ -1,3 +1,5 @@
+import {applyPreview} from './import-preview.ts';
+import {lineTypes} from './line-service-type.ts';
 import type { PoolClient } from 'pg';
 import type { ParsedRow } from './import-template.ts';
 import { z } from 'zod';
@@ -8,6 +10,7 @@ import { problemResponse } from './problem.ts';
 import { excelTemplate, readOrder } from './import-excel.ts';
 import { matchImportedParts } from './import-matching.ts';
 import { COLUMNS, parseCells, templateText, todayOrderDate } from './import-template.ts';
+import { customerForm } from './customer-details';
 import { orderCustomers, selectedContract } from './import-customers.ts';
 import { importPanel, issues } from './views/import-paste.ts';
 import { layout } from './views/html.ts';
@@ -30,7 +33,7 @@ importPaste.get('/ui/lines/template', (c) => {
 
 // --- GET /ui/lines/paste-form — открыть форму загрузки --------------------------------
 importPaste.get('/ui/lines/paste-form', async (c) => {
-  const paste = importPanel(templateText(), await orderCustomers());
+  const paste = importPanel(templateText(), await orderCustomers(), [], undefined, await customerForm());
   if (c.req.header('HX-Request')) return c.html(paste);
   return c.html(layout({ active: 'client-import', title: 'Новый заказ',
     testId: 'page-client-import', body: clientSheetPage(paste) }));
@@ -41,7 +44,7 @@ importPaste.post('/ui/lines/inspect-order',async c=>{
   if (noRight) return problemResponse(c,noRight);
   const file=(await c.req.parseBody()).workbook;
   const {format,date,heading,rows,errors}=await readOrder(file);
-  return c.json({format:format || 'Табличная заявка',date,heading,count:rows.length,
+  return c.json({categories:await lineTypes(),format:format || 'Табличная заявка',date,heading,count:rows.length,rows:errors.length ? [] : rows,
     number:rows.find(r=>r.clientNumber)?.clientNumber,errors});
 });
 
@@ -62,7 +65,10 @@ importPaste.post('/ui/lines/paste', async (c) => {
 
   const orderDate = z.iso.date().safeParse(form.orderDate ?? todayOrderDate());
   if (!orderDate.success || orderDate.data.startsWith('0000-'))
-    return invalid(['Укажите корректную дату заказа на первом шаге.']);
+    return invalid(['Укажите корректную дату заказа.']);
+
+  const clientOrderNumber = z.string().trim().safeParse(form.clientOrderNumber ?? '');
+  if (!clientOrderNumber.success) return invalid(['Проверьте номер заказа клиента.']);
 
   const manual = form.manualRows;
   if (manual !== undefined && form.workbook) return invalid(['Выберите один способ ввода позиций.']);
@@ -81,9 +87,29 @@ importPaste.post('/ui/lines/paste', async (c) => {
     return invalid(errors.length ? errors : ['Ни одной строки с наименованием и количеством.']);
   }
 
+  if (form.previewEdits!==undefined && (manual!==undefined || !applyPreview(rows,form.previewEdits)))
+    return invalid(['Проверьте вид услуги, наименование и количество в предпросмотре.']);
+
+  if (clientOrderNumber.data) {
+    for (const row of rows) row.clientNumber=clientOrderNumber.data;
+  }
+
   const client = await pool.connect();
   try {
     await client.query('begin');
+    if (manual===undefined) {
+      const types=await client.query<{id:string;code:string}>(`select id,code from service_kind
+        where kind='line-type' and active and deleted_at is null order by code,name,id for share`);
+      const fallback=types.rows.find(t=>t.code==='2')?.id;
+      const active=new Set(types.rows.map(t=>t.id));
+      for (const row of rows) {
+        row.categoryId ??= fallback;
+        if (!row.categoryId || !active.has(row.categoryId)) {
+          await client.query('rollback');
+          return invalid(['Вид услуги недоступен. Проверьте справочник и загрузите файл заново.']);
+        }
+      }
+    }
     const contract = await selectedContract(client, customerId, contractId);
     if (!contract) {
       await client.query('rollback');
@@ -116,7 +142,7 @@ importPaste.post('/ui/lines/paste', async (c) => {
     }
     return c.html(importPanel(templateText(), await orderCustomers(client), errors, {
       number, lines: rows.length,
-    }));
+    },await customerForm(undefined,client)));
   } catch (e) {
     await client.query('rollback');
     throw e;
@@ -132,12 +158,12 @@ export async function insertImportedRows(client:PoolClient,rows:ParsedRow[],orde
     const id = await client.query<{ id: string }>(
       `insert into line (customer_order_id, operation, status, quantity, order_date,
                          nomenclature_id, comment, urgency, territory, internal_order_number,
-                         customer_id, author_id, process_id, process_step, contract_id)
+                         customer_id, author_id, process_id, process_step, contract_id, service_category_id)
        values ($1, 'sale', 'new', $2, (select date from customer_order where id=$1),
-               $3, $10, $4, $5, $6, $7, $8, 'happy', 3, $9)
+               $3, $10, $4, $5, $6, $7, $8, 'happy', 3, $9, $11)
        returning id`,
       [orderId, row.quantity, matches[index],
-        /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, internalNumber, customerId, actor, contractId,row.comment ?? null],
+        /^(нет|0|false|no|-)$/i.test(row.urgencyText ?? '') ? null : row.urgencyText, row.base, internalNumber, customerId, actor, contractId,row.comment ?? null,row.categoryId ?? null],
     );
     const lineId = id.rows[0]!.id;
 

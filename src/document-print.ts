@@ -57,7 +57,7 @@ export async function documentPrintPage(kind: string, id: string, role:string) {
     `select n.name as nomenclature,n.article as "nomenclatureArticle",f.fact_name as "factName",f.fact_article as "factArticle",
             coalesce(u.name,f.fact_unit) as unit, ${kind==='returns'?'coalesce(ri.quantity,l.quantity)':'l.quantity'} as quantity, l.sale_price, l.cost_price
        from line l left join nomenclature n on n.id=l.nomenclature_id
-       left join unit u on u.id=n.unit_id left join line_fact f on f.id=l.id
+       left join unit u on u.id=coalesce(n.package_unit_id,n.unit_id) left join line_fact f on f.id=l.id
       ${kind==='returns'?'left join return_item ri on ri.line_id=l.id and ri.return_id=$1':''}
       where (l.${form.link}=$1 ${kind==='returns'?'or ri.line_id is not null':''}) and not l.deleted
       ${kind === 'supplier-orders' ? `and not exists (select 1 from line child

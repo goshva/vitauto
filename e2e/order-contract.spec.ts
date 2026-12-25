@@ -49,8 +49,7 @@ test('Без договора — плюс собирает позиции до 
   if (!id) throw Error('В тестовой базе нужен заказчик без договора');
   await customer.selectOption(id);
   await page.getByTestId('order-date').fill('2026-03-12');
-  await page.locator('[data-next]').click();
-  await expect(page.locator('[data-selection]')).toContainText('Без договора');
+  await expect(page.getByTestId('paste-file')).toBeVisible();
   await page.locator('.sheet-manual summary').click();
   const posts:string[]=[];
   page.on('request',req=>{
@@ -71,8 +70,70 @@ test('Без договора — плюс собирает позиции до 
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('Новый фильтр');
   expect(posts).toHaveLength(0);
+  await expect(page.getByTestId('paste-file')).toBeDisabled();
+  await customer.selectOption('');
+  await expect(page.getByTestId('manual-create')).toBeDisabled();
+  await customer.selectOption(id);
+  await page.getByTestId('order-date').clear();
+  await expect(page.getByTestId('manual-create')).toBeDisabled();
+  await page.getByTestId('order-date').fill('2026-03-12');
   await page.getByTestId('manual-create').click();
   await page.waitForURL('**/lines?**');
   expect(posts).toHaveLength(1);
   await expect(page.locator('[data-testid^="row-"]')).toHaveCount(2);
+});
+
+test('При пустом результате поиска можно создать и сразу выбрать заказчика', async ({page})=>{
+  await page.goto('/ui/lines/paste-form');
+  const search=page.getByTestId('customer-search');
+  const add=page.getByRole('link',{name:'Добавить нового',exact:true});
+  const dialog=page.locator('#directory-add');
+  const name='Заказчик '+Date.now();
+  await expect(add).toBeHidden();
+  await search.fill('123456789011');
+  await add.click();
+  await expect(dialog.locator('[name=inn]')).toHaveValue('123456789011');
+  await page.keyboard.press('Escape');
+  await search.fill(name);
+  await add.click();
+  await expect(dialog.locator('[name=name]')).toHaveValue(name);
+  await dialog.getByRole('button',{name:'Сохранить'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('order-customer').locator('option:checked')).toContainText(name);
+  await expect(add).toBeHidden();
+  await expect(page.getByTestId('paste-file')).toBeVisible();
+});
+
+test('Предпросмотр файла требует нового подтверждения после изменения заявки',async({page})=>{
+  await page.goto('/ui/lines/paste-form');
+  const file=page.getByTestId('paste-file');
+  const confirm=page.locator('[data-confirm-file]');
+  const submit=page.getByTestId('paste-submit');
+  const preview=page.locator('[data-file-preview]');
+  const upload=(name:string)=>file.setInputFiles({name:'client.csv',mimeType:'text/csv',
+    buffer:Buffer.from('Наименование;Артикул;Кол-во;Ед. изм.\n'+name+';00123;2;шт')});
+  await upload('Фильтр');
+  await expect(preview.locator('[data-field=name]')).toHaveValue('Фильтр');
+  await expect(preview.locator('[data-field=article]')).toHaveValue('00123');
+  await expect(submit).toBeDisabled();
+  await confirm.check();
+  await expect(submit).toBeEnabled();
+  await expect(page.locator('[data-submit-hint]')).toContainText('Выберите заказчика');
+  await submit.click();
+  const customer=page.getByTestId('order-customer');
+  await expect(customer).toBeFocused();
+  await customer.selectOption({index:1});
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await expect(submit).toBeEnabled();
+  await page.getByTestId('order-date').fill('2025-01-03');
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await upload('Насос');
+  await expect(preview.locator('[data-field=name]')).toHaveValue('Насос');
+  await expect(confirm).not.toBeChecked();
+  await expect(submit).toBeDisabled();
+  await page.locator('[data-clear-file]').click();
+  await expect(preview).toBeHidden();
+  await expect(page.getByTestId('import-name')).toBeEnabled();
 });

@@ -23,7 +23,7 @@ document.addEventListener('input', event => {
       const parts = await response.json();
       if (controller.signal.aborted || !input.isConnected) return;
       select.replaceChildren(new Option(parts.length ? 'Выберите деталь' : 'Совпадений нет', ''),
-        ...parts.map(part => new Option([part.article, part.name].filter(Boolean).join(' — '), part.id)));
+        ...parts.map(part => Object.assign(new Option(catalogLabel(part)+' · '+catalogBalance(part), part.id),{disabled:!part.stockEnabled})));
     } catch {
       if (!controller.signal.aborted) select.replaceChildren(new Option('Ошибка поиска. Повторите ввод', ''));
     }

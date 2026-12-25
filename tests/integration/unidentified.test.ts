@@ -38,6 +38,7 @@ beforeEach(async () => {
   await seedRefs();
   await resetTo('happy');
   await seedProcess('stock');
+  await pool.query('update line set nomenclature_id=null where id=$1',[HAPPY]);
 });
 
 describe('GET /unidentified — список ждущих опознания', () => {

@@ -37,7 +37,7 @@ export async function supplierDetail(id:string) {
           when candidate.price>0 then 'Предложение поставщика'
           when prior.price>0 then 'По заказу '||prior.number||' от '||prior.date end price_source,
         offer.delivery_days days,rc.number receipt,case when rc.posted then to_char(rc.date,'DD.MM.YYYY') end received
-      from line l left join nomenclature n on n.id=l.nomenclature_id left join unit u on u.id=n.unit_id
+      from line l left join nomenclature n on n.id=l.nomenclature_id left join unit u on u.id=coalesce(n.package_unit_id,n.unit_id)
       join supplier_order so on so.id=l.supplier_order_id
       left join line_fact f on f.id=l.id left join supplier_offer offer on offer.id=l.supplier_offer_id
         and offer.supplier_id=so.counterparty_id and offer.nomenclature_id=l.nomenclature_id and offer.deleted_at is null

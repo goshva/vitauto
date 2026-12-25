@@ -12,12 +12,14 @@ import { assertNoTransfer, scheduleTransfer } from './zone-tasks.ts';
 import { notifyStatus } from './notices.ts';
 import {mixedLink,mixedSupply,supplyError,syncPurchase} from './mixed-receipt.ts';
 import {stepFacts} from './step-evidence.ts';
+import {stockQuantity} from './package-quantity';
 
 const input=z.object({
   zoneId:uuid.optional(),
   version:z.number().int().positive(), confirmed:z.literal(true),
   number:z.string().trim().min(1).max(100).refine(n=>!/[\r\n\0]/.test(n)), date:z.iso.date().refine(d=>d>'0000-12-31'),
-  quantity:z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/).refine(q=>Number(q)>0),
+  packages:z.boolean().optional(),
+  quantity:z.string().regex(/^\d{1,8}(?:\.\d{1,3})?$/).refine(q=>Number(q)>0),
   attachment:attachmentSchema.optional(),
 });
 
@@ -27,6 +29,7 @@ export async function receiptCard(id:string) {
     (select coalesce(sum(case kind when 'reserve' then quantity when 'unreserve' then -quantity else 0 end),0)
      from stock_move where line_id=l.id and nomenclature_id=l.nomenclature_id) held,
     l.process_id,l.process_step,n.name,n.article,r.number,r.posted,l.supplier_order_id,
+    n.package_quantity,(select name from unit where id=coalesce(n.package_unit_id,n.unit_id)) unit,
     to_char(r.date,'DD.MM.YYYY') as date,to_char(r.created_at at time zone 'Europe/Moscow','DD.MM.YYYY') as received,
     e.id as file from line l left join nomenclature n on n.id=l.nomenclature_id
     ${mixedSupply}
@@ -51,7 +54,7 @@ export async function receiveLine(c:Context) {
   const parsed=input.safeParse(await c.req.json().catch(()=>null));
   if (!id.success || !parsed.success)
     return problemResponse(c,new Problem(400,'bad_receipt','Укажите номер и дату УПД, фактическое количество и подтвердите приёмку.'));
-  const {number,date,quantity,attachment,version}=parsed.data;
+  const {number,date,attachment,version}=parsed.data;
   if (attachment && !documentType(Buffer.from(attachment.content,'base64')))
     return problemResponse(c,new Problem(400,'bad_file','Выберите PDF, JPEG, PNG или WebP до 5 МБ.'));
   const db=await pool.connect();
@@ -68,6 +71,7 @@ export async function receiveLine(c:Context) {
     if (!next?.nodes.includes('K2')) throw new Problem(409,'route','Нет перехода K1 → K2.');
     await assertNoTransfer(db,[l.id]);
     await lockNomenclatures(db,[l.nomenclature_id]);
+    const {quantity,note}=await stockQuantity(db,l.nomenclature_id,parsed.data.quantity,parsed.data.packages);
     const child=l.process_id==='mixed_order' ? (await db.query(`select b.id,b.quantity,b.cost_price
       from line l join line b on ${mixedLink} where l.id=$1 for update of b`,[l.id])).rows[0] : null;
     if(l.process_id==='mixed_order') {
@@ -90,7 +94,7 @@ export async function receiveLine(c:Context) {
       values ($1,$2,'purchase',$3,$4,$5,true,$6,$7::numeric*$8::numeric) returning id`,
       [number,date,l.supplier_id,cell.warehouse_id,cell.zone_id,actor,quantity,child?.cost_price??l.cost_price]);
     const move={lineId:child?.id??l.id,nomenclatureId:l.nomenclature_id,warehouseId:cell.warehouse_id,
-      cellId:cell.id,batchId:l.batch_id,quantity,authorId:actor,comment:'УПД '+number};
+      cellId:cell.id,batchId:l.batch_id,quantity,authorId:actor,comment:['УПД '+number,note].filter(Boolean).join(' · ')};
     await addMove(db,{...move,kind:'receipt'});
     await db.query(`update line set receipt_id=$2,warehouse_id=$3,cell_id=$4,zone_id=$5,
       status='to_stock',process_step=$6,version=version+1,updated_at=now() where id=$1`,

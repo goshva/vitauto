@@ -881,8 +881,8 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .car-editor option { padding:4px; }
 .car-preview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:10px; overflow-wrap:anywhere; }
 .car-preview small { display:block; color:var(--fg-2); }
-.client-sheet { display: grid; gap: 14px; max-width: 1050px; min-width: 0; }
-.sheet-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.client-sheet { display: grid; gap: 14px; width:100%; grid-template-columns:minmax(0,1fr); min-width: 0; }
+.sheet-card { width:100%; box-sizing:border-box; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
 .client-sheet #paste-panel { margin: 0; padding: 18px; gap: 14px; }
 .sheet-heading, .sheet-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .sheet-heading { justify-content: space-between; }

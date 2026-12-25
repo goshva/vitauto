@@ -5,7 +5,7 @@ export function clientSheetPage(paste: string): string {
   return `<div class="client-sheet"><section class="sheet-card" data-testid="import-panel">
       ${paste}
     </section>
-    <details class="import sheet-card sheet-manual" hidden>
+    <details class="import sheet-card sheet-manual">
       <summary>Добавить позиции вручную</summary>
 
       <form class="sheet-entry" data-testid="import-form">
@@ -21,7 +21,7 @@ export function clientSheetPage(paste: string): string {
       <section data-manual-preview hidden>
         <h3 aria-live="polite"></h3>
         <div class="sheet-scroll"><table><thead><tr>${COLUMNS.map(title=>`<th scope="col">${esc(title)}</th>`).join('')}<th>Действия</th></tr></thead><tbody></tbody></table></div>
-        <div class="sheet-buttons"><button type="button" class="sheet-primary" data-testid="manual-create">Создать заказ</button></div>
+        <div class="sheet-buttons"><button type="submit" form="new-order" disabled class="sheet-primary" data-testid="manual-create">Создать заказ</button></div>
       </section>
       <div data-manual-errors role="alert"></div>
     </details></div>`;

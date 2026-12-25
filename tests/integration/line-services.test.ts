@@ -75,7 +75,7 @@ test('Приёмка K1 открывает две задачи параллел�
 test('Вид услуги хранится отдельно от работ и проверяет права и версию',async()=>{
   const {version,category,services}=await card('admin');
   expect(category.options.slice(0,4).map((o:{name:string})=>o.name))
-    .toEqual(['Заказ-наряд','Товар','Ремонт','Инструмент']);
+    .toEqual(['Заказ-наряд','Запчасть','Ремонт','Инструмент']);
   const categoryId=category.options[1].id;
   const set=(value:string|null,v=version,role='admin')=>
     post(root+'/service-type',{version:v,categoryId:value},role);
@@ -84,7 +84,7 @@ test('Вид услуги хранится отдельно от работ и �
   expect((await set(categoryId)).status).toBe(200);
   expect((await set(null)).status).toBe(409);
   const updated=await card('admin');
-  expect(updated.category.name).toBe('Товар');
+  expect(updated.category.name).toBe('Запчасть');
   expect(updated.services).toEqual(services);
   expect((await set(null,updated.version,'admin')).status).toBe(200);
   expect((await card()).category.id).toBeNull();

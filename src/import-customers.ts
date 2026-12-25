@@ -19,7 +19,7 @@ export async function orderCustomers(db: PoolClient | typeof pool = pool) {
   const {rows} = await db.query<OrderCustomer>(`
     select c.id,c.name,c.full_name,c.inn,c.code,
       coalesce(json_agg(json_build_object('id',d.id,'title',
-        concat_ws(' · ',nullif(d.name,''),coalesce(nullif(d.contract_no,''),d.code,d.id::text),
+        concat_ws(' · ',nullif(d.name,''),
                   to_char(d.contract_date,'DD.MM.YYYY')))
         order by d.contract_date desc nulls last,d.name,d.id)
         filter (where d.id is not null),'[]') as contracts

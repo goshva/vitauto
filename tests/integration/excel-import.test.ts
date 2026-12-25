@@ -128,6 +128,15 @@ test('Один заказ, две отдельные строки M2, привя
   const bind = (role:string) => request('/ui/lines/'+rows[1].id+'/catalog',{method:'POST',
     headers:{'content-type':'application/json'},body:JSON.stringify({version:rows[1].version,nomenclatureId:part.id,confirmed:true})},role);
   expect((await bind('storekeeper')).status).toBe(403);
+  await pool.query('update nomenclature set stock_enabled=false where id=$1',[part.id]);
+  try {
+    expect((await lookup('FLT-OIL-001'))[0]).toMatchObject({stockEnabled:false});
+    expect((await bind('admin')).status).toBe(409);
+    const {matchImportedParts}=await import('../../src/import-matching');
+    expect(await matchImportedParts(pool,[{article:'FLT-OIL-001',name:'Фильтр масляный'}])).toEqual([null]);
+  } finally {
+    await pool.query('update nomenclature set stock_enabled=true where id=$1',[part.id]);
+  }
   expect((await bind('admin')).status).toBe(200);
   const after = await lines();
   expect(after[0]).toMatchObject({nomenclature_id:part.id,fact_name:'Фильтр от клиента',fact_article:'FLT-OIL-001'});
@@ -235,4 +244,51 @@ test('Три формы клиента распознаются по содер�
   expect(third.errors).toEqual([]);
   expect(third.date).toBe('2026-12-17');
   expect(third.rows[0]).toMatchObject({clientNumber:'7',unit:'шт',plate:'МТЗ',comment:'Срочно\nhttps://example.org'});
+});
+
+test('Ручной номер приоритетнее файла для заказа и всех строк, пустое поле сохраняет номер файла',async()=>{
+  await seedRefs();
+  await seedExtra.clear();
+  for (const [entered,expected] of [['  0007-А  ','0007-А'],['  ','XLS-TEST']] as const) {
+    const body=new FormData();
+    body.set('customerId','66666666-6666-6666-6666-666666666602');
+    body.set('workbook',workbook('xlsx'));
+    body.set('clientOrderNumber',entered);
+    const response=await request('/ui/lines/paste',{method:'POST',body,headers:{'HX-Request':'true'}},'manager');
+    expect(response.status).toBe(200);
+    const number=new URL(response.headers.get('HX-Redirect')!,'http://localhost').searchParams.get('number');
+    const {rows}=await pool.query(`select o.client_order_number as header,f.client_order_number as item
+      from customer_order o join line l on l.customer_order_id=o.id join line_fact f on f.id=l.id
+      where l.internal_order_number=$1`,[number]);
+    expect(rows).toEqual(Array(2).fill({header:expected,item:expected}));
+  }
+});
+
+test('Правки предпросмотра меняют строки файла, вид услуги проверяется по справочнику',async()=>{
+  await seedRefs();
+  await seedExtra.clear();
+  const file=workbook('xlsx');
+  const {rows}=await readOrder(file);
+  const line=rows[0]!.line;
+  const types=await pool.query("select id,code from service_kind where kind='line-type' and active");
+  const type=(code:string)=>types.rows.find(row=>row.code===code).id;
+  async function send(quantity:string,categoryId:string) {
+    const body=new FormData();
+    body.set('customerId','66666666-6666-6666-6666-666666666602');
+    body.set('workbook',file);
+    body.set('previewEdits',JSON.stringify({defaultId:type('2'),edits:[
+      {line,categoryId,quantity,article:'001234',name:'Исправленная позиция',comment:'Проверено'}
+    ]}));
+    return request('/ui/lines/paste',{method:'POST',body,headers:{'HX-Request':'true'}},'manager');
+  }
+  expect((await send('0',type('3'))).status).toBe(400);
+  expect((await send('1',crypto.randomUUID())).status).toBe(400);
+  const response=await send('3,5',type('3'));
+  expect(response.status).toBe(200);
+  const number=new URL(response.headers.get('HX-Redirect')!,'http://localhost').searchParams.get('number');
+  const saved=await pool.query(`select s.code,f.fact_name,f.fact_article,l.quantity::float qty,l.comment
+    from line l join line_fact f on f.id=l.id join service_kind s on s.id=l.service_category_id
+    where l.internal_order_number=$1 order by s.code`,[number]);
+  expect(saved.rows).toMatchObject([{code:'2'},{code:'3',fact_name:'Исправленная позиция',
+    fact_article:'001234',qty:3.5,comment:'Проверено'}]);
 });

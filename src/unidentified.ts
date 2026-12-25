@@ -146,7 +146,7 @@ unidentified.openapi(createRoute({
   const { nomenclatureId, zoneId } = c.req.valid('json');
 
   const nom = await pool.query<{ name: string }>(
-    `select name from nomenclature where id = $1 and deleted_at is null and not inactive`, [nomenclatureId],
+    `select name from nomenclature where id = $1 and deleted_at is null and not inactive and stock_enabled`, [nomenclatureId],
   );
   if (nom.rowCount === 0) {
     return problemResponse(c, new Problem(400, 'bad_request',
@@ -186,6 +186,8 @@ unidentified.openapi(createRoute({
     await db.query('select id from line where id=$1 for update',[id]);
     const deny=await checkLineOrderAuthor(db,actorOf(c),id);
     if(deny) throw deny;
+    if(!(await db.query('select 1 from nomenclature where id=$1 and stock_enabled and not inactive and deleted_at is null for share',[nomenclatureId])).rowCount)
+      throw new Problem(409,'part_missing','Выберите позицию со складским учётом.');
     await db.query(
     `update line set nomenclature_id = $2,
                       zone_id = coalesce($3, zone_id),

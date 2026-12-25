@@ -12,6 +12,7 @@ export interface ParsedRow {
   /** Номер строки в файле — для сообщения об ошибке. */
   line: number;
   comment?: string;
+  categoryId?: string;
   name: string;
   article: string | null;
   quantity: string;

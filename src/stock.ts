@@ -7,6 +7,7 @@ import { pool } from './db.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { createApi } from './api.ts';
 import { uuid } from './domain/uuid.ts';
+import { stockQuantity } from './package-quantity';
 
 // Склад: остатки и движения (2 операции).
 //
@@ -46,6 +47,7 @@ stock.openapi(createRoute({
         cell: z.string().nullable(),
         batch_id: z.string().nullable(),
         on_hand: z.string(),
+        unit: z.string().nullable(), package_quantity:z.string().nullable(),
         reserved: z.string(),
         available: z.string().describe('Свободный остаток: on_hand − reserved'),
       })),
@@ -68,10 +70,11 @@ stock.openapi(createRoute({
             sb.warehouse_id, w.name as warehouse,
             sb.cell_id, c.code as cell,
             sb.batch_id,
-            sb.on_hand::text, sb.reserved::text,
+            sb.on_hand::text, sb.reserved::text,n.package_quantity::text,u.name unit,
             (sb.on_hand - sb.reserved)::text as available
        from stock_balance sb
        left join nomenclature n on n.id = sb.nomenclature_id
+       left join unit u on u.id=coalesce(n.package_unit_id,n.unit_id)
        left join warehouse w on w.id = sb.warehouse_id
        left join storage_cell c on c.id = sb.cell_id
        ${where}
@@ -96,6 +99,7 @@ stock.openapi(createRoute({
     batchId: uuid.optional(),
     lineId: uuid.optional(),
     kind: z.enum(MOVE_KINDS),
+    packages:z.boolean().optional().describe('Количество указано в целых упаковках'),
     quantity: z.string().describe('Количество; для расхода укажите положительное число'),
     comment: z.string().optional(),
   }) } } } },
@@ -113,25 +117,25 @@ stock.openapi(createRoute({
   if (denial) return problemResponse(c, denial);
 
 
-  const qty = Number(body.quantity.replace(',', '.'));
-  if (!Number.isFinite(qty) || qty <= 0) {
-    return problemResponse(c, new Problem(400, 'bad_request',
-      `Количество «${body.quantity}» не является положительным числом`, 'quantity'));
-  }
-
-  const nom = await pool.query(`select 1 from nomenclature where id = $1 and deleted_at is null`,
-    [body.nomenclatureId]);
-  if (nom.rowCount === 0) {
-    return problemResponse(c, new Problem(400, 'bad_request',
-      `Номенклатура ${body.nomenclatureId} не найдена`, 'nomenclatureId'));
-  }
-
   const client = await pool.connect();
   try {
     await client.query('begin');
     if(body.lineId && body.kind==='unreserve')
       await client.query('select id from line where id=$1 for update',[body.lineId]);
     await lockNomenclatures(client,[body.nomenclatureId]);
+    const converted=await stockQuantity(client,body.nomenclatureId,body.quantity,body.packages,body.kind==='unreserve');
+    const qty=Number(converted.quantity);
+    if(converted.divisible && body.kind!=='unreserve' && body.cellId && !(await client.query(`select 1 from storage_cell where id=$1 and warehouse_id=$2
+      and not inactive and not blocked and deleted_at is null`,[body.cellId,body.warehouseId])).rowCount)
+      throw new Problem(400,'bad_cell','Проверьте ячейку выбранного склада.');
+    if (converted.divisible && ['expense','write_off','shipment','reserve'].includes(body.kind)) {
+      const {rows:[row]}=await client.query(`select sb.on_hand-sb.reserved >= $5::numeric enough
+        from stock_balance sb
+        where sb.nomenclature_id=$1 and warehouse_id=$2 and cell_id is not distinct from $3
+          and batch_id is not distinct from $4`,[body.nomenclatureId,body.warehouseId,body.cellId??null,body.batchId??null,converted.quantity]);
+      if (!row?.enough)
+        throw new Problem(409,'stock_shortage','Недостаточно свободного остатка в указанной ячейке и партии.');
+    }
 
     if(body.lineId && body.kind!=='unreserve')
       throw new Problem(400,'bad_request','Для резерва по строке используйте действие заказа.');
@@ -156,7 +160,7 @@ stock.openapi(createRoute({
       `insert into stock_move (nomenclature_id, warehouse_id, cell_id, batch_id, kind, quantity, comment, author_id,line_id)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
       [body.nomenclatureId,body.warehouseId,body.cellId??null,body.batchId??null,body.kind,
-       qty,body.comment??null,userIdOf(c),body.lineId??null],
+       converted.quantity,[body.comment,converted.note].filter(Boolean).join(' · ')||null,userIdOf(c),body.lineId??null],
     );
 
     if(body.lineId && body.kind==='unreserve'){

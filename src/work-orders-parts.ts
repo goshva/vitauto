@@ -67,6 +67,9 @@ workOrdersParts.openapi(createRoute({
   const client = await pool.connect();
   try {
     await client.query('begin');
+    if(body.nomenclatureId && !(await client.query(
+      'select 1 from nomenclature where id=$1 and stock_enabled and deleted_at is null and not inactive for share',[body.nomenclatureId])).rowCount)
+      throw new Problem(409,'part_missing','Выберите позицию со складским учётом.');
 
     // Нормо-часы НЕ заполняются: именно их отсутствие делает строку запчастью,
     // и именно по этому признаку автосписание при закрытии наряда отличит

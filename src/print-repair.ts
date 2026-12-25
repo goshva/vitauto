@@ -98,7 +98,7 @@ export async function loadRepairDoc(workOrderId: string): Promise<RepairDoc | nu
             n.ext_code
        from line l
        left join nomenclature n on n.id = l.nomenclature_id and n.deleted_at is null
-       left join unit u on u.id = n.unit_id and u.deleted_at is null
+       left join unit u on u.id = coalesce(n.package_unit_id,n.unit_id) and u.deleted_at is null
        left join line_fact f on f.id = l.id
        left join employee e on e.id = l.executor_id and e.deleted_at is null
       where l.work_order_id = $1 and not l.deleted

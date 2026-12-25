@@ -126,13 +126,30 @@ function renderReceipt(panel,card,send) {
     <small>После приёмки проверьте задание на размещение.</small>
     <button type="submit" data-goal form="card-receipt">Провести приёмку → K2</button>`;
   form.id='card-receipt';
+  if(item.package_quantity) {
+    const label=document.createElement('label');
+    const input=form.elements.quantity;
+    input.step=input.min='0.001';
+    const toggle=document.createElement('input');
+    toggle.type='checkbox';
+    toggle.name='packages';
+    const factor=Number(item.package_quantity);
+    label.append(toggle,' В упаковках по '+factor+' '+item.unit);
+    input.closest('label').after(label);
+    const output=document.createElement('output');
+    label.after(output);
+    form.addEventListener('input',()=>{
+      input.step=input.min=toggle.checked?'1':'0.001';
+      output.textContent='На склад · '+(Number(input.value)*(toggle.checked?factor:1)).toLocaleString('ru-RU')+' '+item.unit;
+    });
+  }
   const button=form.querySelector('button');
   const validate=()=>{button.disabled=!form.matches(':valid');};
   form.addEventListener('input',validate);
   form.addEventListener('change',validate);
   validate();
   form.querySelector('small').before(documentZone(card,'Зона приёмки','Зона приёмки по умолчанию'));
-  form.querySelector('span').textContent=[item.name,item.article,'Ожидается '+Number(item.quantity)].filter(Boolean).join(' · ');
+  form.querySelector('span').textContent=[item.name,item.article,'Ожидается '+Number(item.quantity)+' '+(item.unit||'')].filter(Boolean).join(' · ');
   form.onsubmit=async event=>{
     event.preventDefault();
     event.stopPropagation();
@@ -140,7 +157,7 @@ function renderReceipt(panel,card,send) {
     button.disabled=true;
     try {
       await send('/ui/lines/'+card.id+'/receive',{version:card.version,confirmed:true,
-        number:data.get('number'),date:data.get('date'),quantity:data.get('quantity'),zoneId:data.get('zoneId')||undefined},form.querySelector('[name=file]').files[0]);
+        number:data.get('number'),date:data.get('date'),quantity:data.get('quantity'),packages:data.has('packages'),zoneId:data.get('zoneId')||undefined},form.querySelector('[name=file]').files[0]);
     } finally {validate();}
   };
 }

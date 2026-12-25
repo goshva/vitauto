@@ -6,7 +6,7 @@
 .card-comparison strong { display:block; font-size:12px; color:var(--fg-2); margin-bottom:4px; }
 .catalog-dropdown {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box;
-  width: min(460px, 95vw); max-height: 85vh; overflow: auto;
+  width: min(506px, 95vw); box-sizing:border-box; max-height: 85vh; overflow: auto;
   background: var(--surface); color: var(--fg); padding: 14px;
   border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 38px #0002;
 }
@@ -18,6 +18,23 @@
   background:transparent; border:0; border-radius:6px; padding:8px;
 }
 .catalog-options button:is(:hover,:focus-visible) { background:var(--accent-2); }
+.catalog-options small,.m2-results small { display:block; margin-top:3px; color:var(--fg-2); font-size:12px; }
+.catalog-options button:disabled { background:var(--surface-2); cursor:default; }
+#line-card:has(.m2-catalog) { --card-base-width:min(979.44px,94vw); }
+.m2-results tr:has(:disabled), .catalog-options button:disabled { opacity:.65; cursor:not-allowed; }
+#line-card:has(.m2-only) :is(.card-comparison,.card-reserve,.card-returns,.card-fields,.m2-catalog-actions a) { display:none !important; }
+.m2-only .m2-catalog-actions { display:flex; flex-wrap:wrap; gap:8px; }
+#line-card .m2-results { max-height:44vh; overflow:auto; margin-top:10px; }
+.m2-results table { width:100%; min-width:750px; border-collapse:separate; border-spacing:0; font-size:13px; }
+.m2-results :is(th,td) { padding:9px 8px; text-align:left; border-bottom:1px solid var(--line); white-space:normal; }
+.m2-results th { position:sticky; top:0; background:var(--surface-2); z-index:1; }
+.m2-results :is(th,td):is(:nth-child(5),:nth-child(6)) { text-align:right; font-variant-numeric:tabular-nums; }
+.m2-results td:nth-child(2) { width:32%; font-weight:600; }
+.m2-results td:nth-child(4) { width:23%; color:var(--fg-2); }
+.m2-results tbody tr { background:var(--surface); }
+.m2-results tbody tr:has(:enabled) { cursor:pointer; }
+.m2-results tbody tr:has(:enabled):hover,.m2-results tbody tr:has(:checked) { background:var(--accent-2); }
+.m2-results input[type=radio] { accent-color:var(--accent); }
 .offer-add { margin-inline-start:5px; padding:3px 8px; color:var(--accent); font-size:12px; white-space:nowrap; }
 #offer-dialog { width:min(510px,94vw); max-height:90vh; overflow:auto; padding:22px; box-sizing:border-box; }
 #offer-dialog form,#offer-dialog label { display:grid; gap:12px; min-width:0; margin:0; }

@@ -37,10 +37,9 @@ const listSql = (task = 'null::text', extended = false) => `
     order by priority desc,first_row desc,v."order" desc
     limit %LIMIT%
   )
-  select base.*, l.service_category_id as "categoryId", category.name as "categoryName", l.shipment_doc_id as "shipmentDocId", l.planned_shipment_date::text as "plannedShipmentDate",
-       l.planned_shipment_number as "plannedShipmentNumber", a."customerPaid",a."supplierPaid", (select to_order from line where id=v.id) as "toOrder", v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
+  select base.*, v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
          ${lineStock('base')},
-         demo.examples as "demoExamples", part.analog_code as "analogCode",
+         demo.examples as "demoExamples", part.analog_code as "analogCode",part.full_name as "partFullName",part.id as "partId",part.kind as "partKind",
          (l.operation='sale' and l.status in ('new','in_work','ordered') and l.supplier_order_id is null
            and part.kind='good' and not part.inactive and part.deleted_at is null) as "canAddOffer",
          -- E2: отметка ВЫБРАНА ДЕЙСТВУЮЩИМ ЛИЦОМ (line_selection), а не глобальная
@@ -62,12 +61,11 @@ const listSql = (task = 'null::text', extended = false) => `
              from supplier_offer o
              join counterparty cp on cp.id = o.supplier_id and cp.is_supplier and not cp.inactive and cp.deleted_at is null
             where o.deleted_at is null
-              and o.nomenclature_id = (select nomenclature_id from line where id = v."id" and not deleted)) as offers,
+              and o.nomenclature_id = l.nomenclature_id) as offers,
           (select o.id from line l join supplier_offer o on o.id = l.supplier_offer_id
             where l.id = v."id" and not l.deleted) as "chosenOffer"
-     from page v join line_view base on base.id=v.id left join line_allocations a on a.line_id=v.id
+     from page v join line_list_view base on base.id=v.id
      join line l on l.id=v.id
-     left join service_kind category on category.id=l.service_category_id
      left join nomenclature part on part.id=l.nomenclature_id
      left join demo_line_examples demo on demo.line_id=v.id
      order by v.priority desc,v.first_row desc,base."order" desc`;

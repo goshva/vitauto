@@ -1,4 +1,5 @@
-import { boolean, index, integer, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, date, jsonb, index, integer, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { storageCell } from './ref-stock';
 
 // Основные справочники (решение заказчика Q3: переписываем 13 нужных).
 //
@@ -14,6 +15,11 @@ const stamp = () => ({
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+export const packageType = pgTable('package_type', {
+  id:uuid('id').primaryKey().defaultRandom(), name:text('name').notNull(),
+  inactive:boolean('inactive').notNull().default(false), ...stamp(),
 });
 
 // Номенклатура. В §4.3 задания заявлена как одна из 12 предметных таблиц:
@@ -49,6 +55,21 @@ export const nomenclature = pgTable(
      */
     extCode: text('ext_code'),
     analogCode: text('analog_code'),
+    additionalArticle: text('additional_article'),
+    manufacturerArticle: text('manufacturer_article'),
+    crossArticle: text('cross_article'),
+    sourceWeight: text('source_weight'),
+    sourceFullName: text('source_full_name'),
+    additionalName: text('additional_name'),
+    stockEnabled: boolean('stock_enabled').notNull().default(true),
+    divisible: boolean('divisible').notNull().default(false),
+    packageTypeId: uuid('package_type_id').references(()=>packageType.id),
+    packageQuantity: numeric('package_quantity',{precision:15,scale:3}),
+    packageUnitId: uuid('package_unit_id').references(()=>unit.id),
+    storageCellId: uuid('storage_cell_id').references(()=>storageCell.id),
+    originCountry: text('origin_country'),
+    affiliation: text('affiliation'),
+    applicabilityFact: text('applicability_fact'),
     /**
      * Аналог — связанная номенклатура (ФТ v2 п. 16, блок «Аналоги»).
      *
@@ -105,6 +126,9 @@ export const counterparty = pgTable(
     name: text('name').notNull(),
     fullName: text('full_name'),
     legalForm: text('legal_form'),
+    shortName:text('short_name'), ogrn:text('ogrn'), bik:text('bik'),
+    bankAccount:text('bank_account'), legalAddress:text('legal_address'),
+    contacts:jsonb('contacts').notNull().default([]),
     inn: text('inn'),
     kpp: text('kpp'),
     isCustomer: boolean('is_customer').notNull().default(false),
@@ -124,6 +148,7 @@ export const contract = pgTable(
     name: text('name'),
     contractNo: text('contract_no'),
     contractDate: timestamp('contract_date'),
+    validUntil:date('valid_until'), amount:numeric('amount',{precision:18,scale:2}), ikz:text('ikz'),
     counterpartyId: uuid('counterparty_id'),
     organizationId: uuid('organization_id'),
     priceTypeId: uuid('price_type_id'),

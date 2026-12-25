@@ -60,7 +60,8 @@ describe('№8 · шаблон, который можно заполнить', (
     expect(body).toContain('data-testid="paste-template-link"');
     expect(body).not.toContain('data-testid="paste-input"');
     expect(body).not.toContain('Проверить строки');
-    expect(body).toContain('data-step="2" hidden');
+    expect(body).not.toContain('data-step=');
+    expect(body).toContain('data-testid="paste-file"');
     expect(body).toContain('<summary>Правила загрузки</summary>');
     expect(body).toContain('data-testid="paste-example-text"');
   });

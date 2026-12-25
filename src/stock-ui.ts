@@ -2,7 +2,7 @@ import { folded } from './sql-search.ts';
 import { Hono } from 'hono';
 import { roleOf } from './auth.ts';
 import { pool } from './db.ts';
-import { layout } from './views/html.ts';
+import { layout,esc } from './views/html.ts';
 import { stockBody, stockParams, type StockParams, type StockResult } from './views/stock.ts';
 
 export const stockUi = new Hono();
@@ -16,6 +16,7 @@ async function loadStock(q: StockParams): Promise<StockResult> {
   const result = await pool.query<StockResult>(
     `with base as (
        select sb.*, n.name as nomenclature, n.article, w.name as warehouse, c.code as cell,
+              n.package_quantity,(select name from unit where id=coalesce(n.package_unit_id,n.unit_id)) unit,
               z.name as zone, z.sort as zone_sort, coalesce(z.id::text, 'none') as zid,
               coalesce(sb.warehouse_id::text, 'none') as wid,
               coalesce(sb.cell_id::text, 'none') as cid, sb.on_hand - sb.reserved as free
@@ -35,7 +36,7 @@ async function loadStock(q: StockParams): Promise<StockResult> {
               count(*) filter (where free < 0)::int as shortage from matched
      ), page as (
        select nomenclature_id as "nomenclatureId", nomenclature, article, warehouse, zone, cell,
-              on_hand::text as "onHand", reserved::text
+              on_hand::text as "onHand", reserved::text,unit,package_quantity
          from matched m
         order by ${order}, ${q.sort === 'zone' ? 'zid, cell, m.on_hand desc,' : ''} nomenclature, article, warehouse, cell, nomenclature_id, wid, cid, batch_id
         limit $5::int offset (select least($6::int - 1, (total - 1) / $5::int) * $5::int from totals)
@@ -59,6 +60,28 @@ async function loadStock(q: StockParams): Promise<StockResult> {
   return result.rows[0]!;
 }
 
+async function packageForm(){
+  const {rows}=await pool.query(`select n.id,n.name,n.article,n.code,n.package_quantity factor,
+    n.storage_cell_id,u.name unit from nomenclature n join unit u on u.id=n.package_unit_id
+    where n.deleted_at is null and not n.inactive and n.divisible and n.stock_enabled and n.kind='good'
+    order by n.name,n.article`);
+  if(!rows.length) return '';
+  const {rows:cells}=await pool.query(`select c.id,c.code,w.name,c.warehouse_id from storage_cell c
+    join warehouse w on w.id=c.warehouse_id where not c.blocked and not c.inactive and c.deleted_at is null
+    and not w.inactive and w.deleted_at is null order by w.name,c.code`);
+  return `<details><summary>Движение товара на развес</summary>
+    <form class="stock-filters" id="package-move">
+      <label>Товар<select name="product" required><option value="">Выберите товар</option>
+        ${rows.map(p=>`<option value="${p.id}" data-factor="${p.factor}" data-unit="${esc(p.unit)}" data-cell="${esc(p.storage_cell_id)}">${esc([p.article,p.name,p.code].join(' · '))}</option>`).join('')}</select></label>
+      <label>Операция<select name="kind"><option value="receipt">Приход</option><option value="expense">Выдача</option><option value="write_off">Списание</option></select></label>
+      <label>Склад и ячейка<select name="cell" required><option value="">Выберите ячейку</option>
+        ${cells.map(x=>`<option value="${x.id}" data-warehouse="${x.warehouse_id}">${esc(x.name)} · ${esc(x.code)}</option>`).join('')}</select></label>
+      <label>Единица<select name="mode"><option value="base">Базовая</option><option value="pack">Упаковка</option></select></label>
+      <label>Количество<input type="number" name="quantity" required min="0.001" step="0.001"></label>
+      <output role="status"></output><button type="submit" class="primary">Провести</button>
+    </form></details><script src="/static/package-move.js" defer></script>`;
+}
+
 stockUi.get('/stock', async (c) => {
   const params = stockParams(c.req.query());
   const result = await loadStock(params);
@@ -67,7 +90,7 @@ stockUi.get('/stock', async (c) => {
     role: roleOf(c),
     title: 'Склад',
     testId: 'page-stock',
-    body: `${stockBody(params, result)}
+    body: `${['admin','storekeeper'].includes(roleOf(c))?await packageForm():''}${stockBody(params, result)}
     <p class="hint">Приход, выдача и списание — движениями.
       Списание по заказ-наряду делается автоматически при его закрытии.
       <a href="/documents/returns">Возвраты</a> · <a href="/fleet">Автопарк</a></p>`,

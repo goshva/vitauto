@@ -17,9 +17,8 @@
   .order-parties { grid-template-columns: minmax(0,1fr); }
 }
 
-#paste-panel [data-step][hidden] { display: none; }
-#paste-panel [data-step] h3 { margin: 0 0 12px; font-size: 16px; }
-#paste-panel [data-selection] { color: var(--fg-2); overflow-wrap: anywhere; }
+#paste-panel .order-upload h3 { margin: 0 0 12px; font-size: 16px; }
+#paste-panel [data-file-result]:empty, #paste-panel [data-clear-file][hidden] { display:none; }
 #paste-panel .sheet-example { margin: 10px 0; }
 
 .order-parties [data-add-contract-link] {
@@ -74,3 +73,30 @@
   cursor:not-allowed;
   opacity:1;
 }
+
+.order-parties [data-new-customer]:not([hidden]) {
+  display:flex;
+  align-items:center;
+  min-height:36px;
+  color:var(--accent);
+  font-weight:600;
+}
+.order-parties #order-customer[hidden], .order-parties [data-new-customer][hidden] {display:none;}
+
+[data-file-preview] { min-width:0; margin:16px 0; }
+[data-file-preview] th { position:sticky; top:0; white-space:nowrap; z-index:1; }
+[data-file-preview] td { padding:4px; vertical-align:top; }
+[data-file-preview] td :is(input,textarea,select) { width:9rem; box-sizing:border-box; font:inherit; }
+[data-file-preview] td select { width:11rem; }
+[data-file-preview] td [data-field=name] { width:clamp(18rem,24vw,34rem); }
+[data-file-preview] td :is([data-field=quantity],[data-field=unit]) { width:6rem; }
+[data-file-preview] td textarea { width:18rem; resize:vertical; }
+[data-file-preview] td :invalid { border-color:var(--err); }
+[data-preview-error] { color:var(--err); }
+[data-preview-error]:empty { display:none; }
+[data-file-preview] label, [data-preview-pages]:not([hidden]) {
+  display:flex; align-items:center; gap:10px; margin-top:12px;
+}
+[data-file-preview] label { justify-content:flex-end; margin-left:auto; width:fit-content; max-width:100%; cursor:pointer; font-weight:600; }
+[data-file-preview] input[type=checkbox] { flex:none; width:18px; height:18px; accent-color:var(--accent); }
+[data-preview-pages] { justify-content:center; }

@@ -41,7 +41,7 @@ export async function matchesForUnidentified(
   const exact = new Map<string, Part[]>();
   if (names.length) {
     const { rows } = await pool.query<Part>(
-      'select id, name, article from nomenclature where deleted_at is null and not inactive and name = any($1::text[]) order by id',
+      'select id, name, article from nomenclature where deleted_at is null and not inactive and stock_enabled and name = any($1::text[]) order by id',
       [names]);
     for (const part of rows) {
       const group = exact.get(part.name) ?? [];

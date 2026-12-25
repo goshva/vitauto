@@ -86,7 +86,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   // Карточке не нужны группировка всего списка и предложения поставщиков.
   const sql = `select v.*, l.service_category_id as "categoryId",category.name as "categoryName", a."customerPaid",a."supplierPaid", l.to_order as "toOrder", (select count(*)::int ${orderItems}) as "itemCount", l.version,l.process_id as "processId",l.process_step as "processStep",
     ${lineStock('v')}, (select author_id from customer_order where id=l.customer_order_id) as "orderAuthor",
-    demo.examples as "demoExamples",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,
+    demo.examples as "demoExamples",n.full_name as "partFullName",n.id as "partId",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,
     l.planned_shipment_date::text as "plannedShipmentDate",l.planned_shipment_number as "plannedShipmentNumber",l.car_id as "carId",
     case when ${linkedPurchase} then l.parent_line_id end as "pairedSale",
     case when l.process_id='mixed_order' and l.process_step in (5,12) then
@@ -152,7 +152,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const catalog = row.itemKind!=='service' && step?.nodes.includes('M2') && row.operation==='sale' && row.status==='new'
     && (role==='manager' || role==='admin') ? {
       article:row.factArticle, name:row.factName, quantity:row.quantity,
-      linked:row.nomenclature, linkedArticle:row.nomenclatureArticle,
+      linked:row.partFullName || row.nomenclature, linkedArticle:row.nomenclatureArticle, previousId:row.partId,
     } : null;
   const virtualBuy = row.processId==='virtual_buy' && row.processStep>=4 ? await virtualCard(id.data,role) : null;
   const assembly = step?.nodes.includes('K3');
@@ -229,7 +229,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
     ? await cardReturns(id.data) : '';
   return c.json({id:id.data,workOrderLink,returnsHtml,reserveHint,reservation,zones,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
-  } : null,category,services,work,transfer,receipt:receipt?.posted ? receipt : null,
+  } : null,partId:row.itemKind==='good' && ['admin','manager'].includes(role) ? row.partId : null,
+    category,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:canReceiveLine(role)} : null,billing,catalog,task,route,intake,purchase,supplierOrder,
     timeline:row.previousStep ? {...processTimeline(row.processId),previous:row.previousStep} : processTimeline(row.processId),
     shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:row.toOrder && row.status==='new'?'К дозаказу':statusTitle(row.status),

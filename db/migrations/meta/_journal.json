@@ -421,6 +421,62 @@
       "when": 1798200000000,
       "tag": "0059_line_service_category",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798290000000,
+      "tag": "0060_line_list_view",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798376400000,
+      "tag": "0061_spare_part_label",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798462800000,
+      "tag": "0062_part_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798549200000,
+      "tag": "0063_catalog_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798635600000,
+      "tag": "0064_part_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798722000000,
+      "tag": "0065_product_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798808400000,
+      "tag": "0066_package_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798894800000,
+      "tag": "0067_customer_details",
+      "breakpoints": true
     }
   ]
 }

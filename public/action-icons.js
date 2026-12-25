@@ -68,7 +68,7 @@
   const selector='button,a.btn,a.sheet-download,.dir-controls > a';
   const ns='http://www.w3.org/2000/svg';
   function decorate(el) {
-    if (el.closest('.section-filters') || el.matches('[data-testid="manual-create"]')) return;
+    if (el.closest('.customer-sections,.section-filters,.product-import,#package-move') || el.matches('[data-testid="manual-create"],[data-testid="paste-submit"]')) return;
     const aria=el.getAttribute('aria-label');
     const text=el.textContent.replace(/\s+/g,' ').trim();
     if (el.matches('.password button')) { el.title=aria; return; }

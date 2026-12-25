@@ -156,7 +156,7 @@ matchingRoutes.post('/ui/unidentified/auto-match-apply', async (c) => {
     const done = await db.query(
       `update line set nomenclature_id = $2, version = version + 1, updated_at = now()
         where id = $1 and nomenclature_id is null and not deleted
-          and exists(select 1 from nomenclature where id=$2 and not inactive and deleted_at is null)`,
+          and exists(select 1 from nomenclature where id=$2 and stock_enabled and not inactive and deleted_at is null for share)`,
       [m.lineId, s.id],
     );
     if (done.rowCount === 0) continue;

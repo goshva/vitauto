@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { relatedLines } from './part-analogs.ts';
 
 // Отбор по КАЖДОМУ полю списка (ФТ v2 п. 14).
 //
@@ -79,6 +80,10 @@ export function buildFilter(f: LineFilters): { where: string; params: unknown[] 
   sub(['"order"::text', '"internalOrderNumber"', '"clientOrderNumber"'], f.number);
   sub(['"factName"', '"nomenclature"'], f.name);
   sub(['"factArticle"', '"nomenclatureArticle"', '"nomenclatureCode"'], f.article);
+  if (f.article && f.article.trim().length>=3) {
+    const slot = params.push(f.article.trim());
+    parts.push(`(${parts.pop()} or part_key("factArticle")=part_key($${slot}) or ${relatedLines(slot)})`);
+  }
   sub(['"clientOrderNumber"'], f.clientNumber);
   sub(['customer'], f.customer);
   sub(['supplier'], f.supplier);

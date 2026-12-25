@@ -7,10 +7,10 @@ import {Problem} from './problem.ts';
 import {uuid} from './domain/uuid.ts';
 import {finalLine} from './domain/final-line.ts';
 
-export interface LineType {id:string; name:string}
+export interface LineType {id:string; name:string; code:string|null}
 
 export async function lineTypes() {
-  const {rows}=await pool.query<LineType>(`select id,name from service_kind
+  const {rows}=await pool.query<LineType>(`select id,name,code from service_kind
     where kind='line-type' and active and deleted_at is null
     order by case when code ~ '^[0-9]+$' then code::numeric end,code,name,id`);
   return rows;

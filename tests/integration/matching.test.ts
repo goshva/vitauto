@@ -188,11 +188,13 @@ describe('п. 2 · пакетный разбор', () => {
 
   test('привязка идёт в ЖУРНАЛ: пакетную правку надо разбирать потом', async () => {
     const id = await unidentified('Фильтр масляный');
+    // У тестовых строк фиксированные UUID. Не учитываем привязки от других сценариев.
+    const {rows:[start]} = await pool.query('select clock_timestamp()::text as at');
     await uiPost('/ui/unidentified/auto-match-apply');
 
     const rows = await pool.query<{ comment: string | null; new_value: string | null }>(
       `select comment, new_value from audit_log
-        where entity = 'line' and entity_id = $1 and field = 'nomenclature_id'`, [id]);
+        where entity = 'line' and entity_id = $1 and field = 'nomenclature_id' and at >= $2`, [id,start.at]);
     expect(rows.rowCount, 'пакетная привязка не записана в журнал').toBeGreaterThan(0);
     expect(rows.rows[0]!.comment, 'не сказано, что это пакет').toContain('пакет');
     expect(rows.rows[0]!.comment, 'не сохранена оценка').toMatch(/оценка \d/);

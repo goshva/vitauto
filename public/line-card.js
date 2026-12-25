@@ -440,6 +440,14 @@
         row.append(title,document.createTextNode(values.filter(Boolean).join(' · ') || 'Не сопоставлена'));
         comparison.append(row);
       }
+      if (card.partId) {
+        const link = document.createElement('a');
+        link.href = '/directories/part/'+card.partId;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Карточка товара и аналоги ↗';
+        comparison.append(link);
+      }
     }
     const send = async (path, body, file) => {
       if (saving || card.id !== currentId || version !== card.version) return;
@@ -592,7 +600,13 @@
     goal.replaceChildren();
     const process = dialog.querySelector('[data-card-process]');
     dialog.querySelector(':scope > .route-map')?.remove();
-    renderLineProcess(process,card,send,refreshStock);
+    const pickingPart = card.catalog && !card.catalog.previousId;
+    if (pickingPart) {
+      process.replaceChildren();
+      process.hidden = false;
+      process.dataset.level = 'idle';
+      renderLineCatalog(process,card,send);
+    } else renderLineProcess(process,card,send,refreshStock);
     const route = process.querySelector(':scope > .route-map');
     if (route) header.after(route);
     // Переносим саму кнопку, сохраняя её обработчики и состояние проверки полей.
@@ -605,6 +619,10 @@
       goal.append(action);
     }
     title.textContent = 'Строка №'+card.position+(card.number ? ' · Заказ '+card.number : '');
+    if (pickingPart) {
+      fields.replaceChildren();
+      return;
+    }
     const keepOpen = fields.querySelector('.card-more[open]') && fields.dataset.step===String(card.step);
     fields.dataset.step=String(card.step);
     fields.replaceChildren();
