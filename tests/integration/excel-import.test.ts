@@ -70,28 +70,36 @@ test('Один заказ, две отдельные строки M2, привя
   const customer = '66666666-6666-6666-6666-666666666602';
   const {rows:[selected]} = await pool.query(`insert into contract(name,counterparty_id,kind)
     values ('Договор для импорта',$1,'customer') returning id`,[customer]);
-  const upload = (invalid: boolean, contract = selected.id) => {
+  const upload = (invalid: boolean, contract = selected.id, date = '2024-02-29') => {
     const body = new FormData();
     body.append('workbook', workbook('xlsx', invalid));
     body.append('customerId',customer);
+    body.append('orderDate',date);
     if (contract) body.append('contractId',contract);
     return request('/ui/lines/paste',{method:'POST',body,headers:{'HX-Request':'true'}},'manager');
   };
   const lines = async () => (await pool.query(`select l.*, f.fact_name, f.fact_article, f.vehicle_plate from line l
     join line_fact f on f.id=l.id where f.client_order_number='XLS-TEST' order by f.fact_article desc`)).rows;
+  expect((await upload(false,selected.id,'2025-02-29')).status).toBe(400);
+  expect((await upload(false,selected.id,'')).status).toBe(400);
   expect((await upload(true)).status).toBe(400);
-  expect((await upload(false,'')).status).toBe(400);
+
   expect((await upload(false,'ee000000-0000-0000-0000-000000000003')).status).toBe(400);
   await pool.query('update contract set inactive=true where id=$1',[selected.id]);
   expect((await upload(false)).status).toBe(400);
   await pool.query('update contract set inactive=false where id=$1',[selected.id]);
   expect(await lines()).toHaveLength(0);
+  const started = (await pool.query('select clock_timestamp() as at')).rows[0].at;
   const response = await upload(false);
   expect(response.status).toBe(200);
   const url = response.headers.get('HX-Redirect')!;
   expect(url).toContain('/lines?');
   const rows = await lines();
   expect(rows).toHaveLength(2);
+  const dates = await pool.query(`select o.date::date::text as day,l.order_date=o.date as matches,
+    o.created_at >= $2 and l.created_at >= $2 as fresh from customer_order o
+    join line l on l.customer_order_id=o.id where o.id=$1`,[rows[0].customer_order_id,started]);
+  expect(dates.rows).toEqual(Array(2).fill({day:'2024-02-29',matches:true,fresh:true}));
   expect(rows[1].nomenclature_id).toBeNull();
   expect(rows[0].customer_order_id).toBe(rows[1].customer_order_id);
   for (const row of rows) expect(row).toMatchObject({customer_id:customer, contract_id:selected.id});
@@ -99,8 +107,12 @@ test('Один заказ, две отдельные строки M2, привя
   expect(header.rows[0]).toEqual({counterparty_id:customer,contract_id:selected.id});
   expect(rows[0]).toMatchObject({process_id:'happy',process_step:3,nomenclature_id:expect.any(String),
     vehicle_plate:'А123ВС77',territory:'Москва',fact_article:'FLT-OIL-001'});
+  const imported = await (await request(url,{headers:{accept:'text/html'}},'manager')).text();
+  expect(imported).toContain('29.02.2024');
+  // Подбор находится в колонке задач, а после импорта открывается общий список.
+  const tasksUrl = url.replace('tasks=all','tasks=manager');
   for (const role of ['manager','admin','storekeeper','mechanic']) {
-    const html = await (await request(url,{headers:{accept:'text/html'}},role)).text();
+    const html = await (await request(tasksUrl,{headers:{accept:'text/html'}},role)).text();
     expect((html.match(/class="catalog-picker"/g) ?? []).length).toBe(['manager','admin'].includes(role) ? 1 : 0);
   }
   const card = async (role:string) => {
@@ -172,4 +184,55 @@ test('CSV · точный артикул или название, конфлик
     await seedExtra.clear();
     await pool.query("delete from nomenclature where article='DUP-CSV'");
   }
+});
+
+test('Без договора — ручной список и Excel создают по одному заказу без подстановки договора',async()=>{
+  await seedRefs();
+  await seedExtra.clear();
+  const customer='66666666-6666-6666-6666-666666666601';
+  const send=(data:FormData)=>{
+    data.set('customerId',customer);
+    data.set('orderDate','2026-03-12');
+    return request('/ui/lines/paste',{method:'POST',body:data},'manager');
+  };
+  const input=new FormData();
+  const rows=[['','','','Фильтр','00012','1,5','шт'],['','','','Масло','123','2','л']];
+  input.set('manualRows',JSON.stringify([...rows,['','','','Деталь','','0','шт']]));
+  expect((await send(input)).status).toBe(400);
+  expect((await pool.query('select id from customer_order')).rowCount).toBe(0);
+  input.set('manualRows',JSON.stringify(rows));
+  expect((await send(input)).status).toBe(200);
+  const excel=new FormData();
+  excel.set('contractId','');
+  excel.set('workbook',workbook('xlsx'));
+  expect((await send(excel)).status).toBe(200);
+  const result=await pool.query(`select o.id from customer_order o join line l on l.customer_order_id=o.id
+    where o.contract_id is null and l.contract_id is null and o.counterparty_id=$1 and l.customer_id=$1
+      and o.date='2026-03-12' and l.order_date=o.date group by o.id having count(*)=2`,[customer]);
+  expect(result.rowCount).toBe(2);
+  expect((await pool.query("select quantity::float as qty from line join line_fact using(id) where fact_article='00012'")).rows).toEqual([{qty:1.5}]);
+});
+
+test('Три формы клиента распознаются по содержимому Excel',async()=>{
+  async function parse(data:(string|number)[][]) {
+    const book=utils.book_new();
+    utils.book_append_sheet(book,utils.aoa_to_sheet(data),'Лист');
+    return readOrder(new File([write(book,{type:'array',bookType:'xlsx'})],'заявка.xlsx'));
+  }
+  const header=['Дата заказа','Номер заказа','Артикул','Наименование','Кол-во','Закрепление','Гос.номер','Код AvtoALL'];
+  const item=['24.12.2026','000000127','012','Бак',2,'База','А123','1234'];
+  const first=await parse([header,item]);
+  expect(first.errors).toEqual([]);
+  expect(first.date).toBe('2026-12-24');
+  expect(first.rows[0]).toMatchObject({article:'012',clientNumber:'000000127',base:'База',plate:'А123',comment:'Код AvtoALL 1234'});
+  expect((await parse([header,item,['24.12.2026','128','13','Бак',1]])).errors).toHaveLength(1);
+  const second=await parse([['№№','артикул ','Наименование','кол-во'],[28],[29,'','Масло','400 л','https://example.org']]);
+  expect(second.errors).toEqual([]);
+  expect(second.rows).toHaveLength(1);
+  expect(second.rows[0]).toMatchObject({line:3,quantity:'400',unit:'л',article:null,comment:'https://example.org'});
+  const third=await parse([['','Клиент № 7 от 17.12.2026'],['№ п/п','Наименование','Автомобиль','Кол-во','Артикул','Примечание','Ссылка на товар '],
+    [1,'Насос','МТЗ',2,'К-15','Срочно','https://example.org']]);
+  expect(third.errors).toEqual([]);
+  expect(third.date).toBe('2026-12-17');
+  expect(third.rows[0]).toMatchObject({clientNumber:'7',unit:'шт',plate:'МТЗ',comment:'Срочно\nhttps://example.org'});
 });

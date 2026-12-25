@@ -170,7 +170,7 @@ function renderVirtualBuy(panel, card, send) {
   add('strong',returned?'Возвращено менеджеру':'Виртуальная закупка · Ожидает подтверждения');
   if (v.comment) add('p',(returned?'Причина возврата — ':'Комментарий менеджера — ')+v.comment);
   add('p',[v.article,v.name,!v.suppliers && (v.supplier || 'Поставщик не указан')].filter(Boolean).join(' · '));
-  let supplier,price,priceError;
+  let supplier,price,priceError,priceField;
   if (v.suppliers || v.missingLinkedPrice) {
     const editor=add('div','');
     editor.className='virtual-purchase';
@@ -181,8 +181,11 @@ function renderVirtualBuy(panel, card, send) {
       for (const s of v.suppliers) supplier.add(new Option(s.name+(s.virtual?' · виртуальный':''),s.id));
       supplier.value=v.supplier_id || '';
     }
-    const priceField=add('div','',editor);
-    price=add('input','',add('label','Цена за единицу, ₽',priceField));
+    priceField=add('div','',editor);
+    priceField.className='virtual-price-row';
+    const priceLabel=add('label','Цена за единицу, ₽',priceField);
+    price=add('input','',priceField);
+    price.id=priceLabel.htmlFor='virtual-price';
     priceError=add('small','',priceField);
     priceError.id='virtual-price-error';
     priceError.setAttribute('aria-live','polite');
@@ -193,7 +196,7 @@ function renderVirtualBuy(panel, card, send) {
     price.maxLength=16;
     price.value=v.cost_price ?? '';
   }
-  const summary=add('strong','');
+  const summary=add('strong','',priceField || panel);
   summary.setAttribute('aria-live','polite');
   summary.textContent=Number(v.quantity)+' × '+money(v.cost_price)+' = '+money(v.total);
   if (v.status!=='ordered') return void add('p','Сверьте статус строки перед подтверждением.');
@@ -201,13 +204,38 @@ function renderVirtualBuy(panel, card, send) {
   if (!v.admin && waiting) return void add('p','Передано администратору. Ожидайте подтверждения закупки.');
   let file;
   if (v.admin) {
-    file=add('input','',add('label','Прикрепить чек (необязательно) · PDF, JPEG, PNG или WebP до 5 МБ'));
+    const receipt=add('label','');
+    receipt.className='virtual-receipt';
+    const hint='Необязательно · PDF, JPEG, PNG или WebP до 5 МБ';
+    const info=add('span',hint,receipt);
+    info.setAttribute('aria-live','polite');
+    const trigger=add('span','Прикрепить чек',receipt);
+    file=add('input','',trigger);
+    file.setAttribute('aria-label','Прикрепить чек');
+    file.title=hint;
+    file.onchange=()=>{
+      const name=file.files[0]?.name;
+      info.textContent=name || hint;
+      file.title=name ? name+' · '+hint : hint;
+    };
     file.type='file';
     file.accept='application/pdf,image/jpeg,image/png,image/webp';
   }
   const actions=add('div','');
   actions.className='virtual-actions';
-  const comment=add('input','',add('label',v.admin?'Комментарий · обязателен для возврата':'Комментарий администратору',actions));
+  const commentLabel=add('label',v.admin?'Комментарий':'Комментарий администратору',actions);
+  const comment=add('input','',commentLabel);
+  const commentHint=v.admin ? add('small','Обязателен для возврата',actions) : null;
+  if (commentHint) {
+    actions.classList.add('virtual-return');
+    commentHint.id='virtual-comment-hint';
+    commentHint.setAttribute('aria-live','polite');
+    comment.setAttribute('aria-describedby',commentHint.id);
+    comment.addEventListener('input',()=>{
+      commentHint.textContent=comment.value.trim() ? '' : 'Обязателен для возврата';
+      comment.removeAttribute('aria-invalid');
+    });
+  }
   comment.maxLength=500;
   const error=add('p','',actions);
   error.setAttribute('role','alert');
@@ -261,7 +289,8 @@ function renderVirtualBuy(panel, card, send) {
       const attachment=decision==='approve'?file.files[0]:null;
       const note=comment.value.trim();
       if (decision==='return' && !note) {
-        error.textContent='Укажите причину возврата.';
+        commentHint.textContent='Укажите причину возврата.';
+        comment.setAttribute('aria-invalid','true');
         return comment.focus();
       }
       const approve=decision==='approve';

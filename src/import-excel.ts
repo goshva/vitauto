@@ -1,3 +1,5 @@
+import {clientBook} from './import-client-books.ts';
+import type {ParseResult} from './import-template.ts';
 import { read, utils, write } from '@e965/xlsx';
 import { COLUMNS, parseCells, parsePasted, templateText } from './import-template.ts';
 
@@ -13,7 +15,7 @@ export function excelTemplate() {
 
 const fail = (message: string) => ({rows: [], errors: [message]});
 
-export async function readOrder(file: File | string | undefined) {
+export async function readOrder(file: File | string | undefined):Promise<ParseResult> {
   if (!(file instanceof File) || !file.name) return fail('Прикрепите файл Excel или CSV.');
   if (file.size > 5 * 1024 * 1024) return fail('Размер файла превышает 5 МБ.');
   if (!file.size) return fail('Файл пуст.');
@@ -23,7 +25,7 @@ export async function readOrder(file: File | string | undefined) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!(bytes[0] === 0x50 && bytes[1] === 0x4b || bytes[0] === 0xd0 && bytes[1] === 0xcf))
       return fail('Файл не является книгой Excel.');
-    const book = read(bytes, {type:'array', sheets:0, cellFormula:false, cellHTML:false});
+    const book = read(bytes, {type:'array', sheets:0, dateNF:'dd.mm.yyyy', cellFormula:false, cellHTML:false});
     const sheet = book.Sheets[book.SheetNames[0]!];
     if (!sheet?.['!ref']) return fail('Первый лист книги пуст.');
     const range = utils.decode_range(sheet['!fullref'] || sheet['!ref']);
@@ -38,6 +40,11 @@ export async function readOrder(file: File | string | undefined) {
       }
       rows.push(row);
     }
+    const detected=clientBook(rows,(r,c)=>{
+      const cell=sheet[utils.encode_cell({r,c})];
+      return cell?.t==='n' ? cell.v : undefined;
+    });
+    if (detected) return detected;
     const start = rows.findIndex(row => row.some(Boolean));
     return start < 0 ? fail('Первый лист книги пуст.') : parseCells(rows.slice(start), (r,c) => {
       const cell = sheet[utils.encode_cell({r:r + start,c})];

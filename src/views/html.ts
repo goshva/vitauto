@@ -95,7 +95,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <script>${UI_SCRIPT}</script>
-  <link rel="stylesheet" href="/static/app.css?v=work-32">
+  <link rel="stylesheet" href="/static/app.css?v=work-37">
   ${active === 'tasks' ? '<link rel="stylesheet" href="/static/manager.css">' : ''}
   ${active === 'processes' ? '<link rel="stylesheet" href="/static/processes.css">' : ''}
   <script src="/static/login-return.js" defer></script>
@@ -103,14 +103,14 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/ui-feedback.js?v=progress-10" defer></script>
   ${active === 'directories' ? '<link rel="stylesheet" href="/static/directories.css">' : ''}
-  ${active === 'client-import' ? '<link rel="stylesheet" href="/static/order-parties.css"><script defer src="/static/order-parties.js"></script>' : ''}
+  ${active === 'client-import' ? '<link rel="stylesheet" href="/static/order-parties.css"><script defer src="/static/order-parties.js?v=preview-3"></script><script defer src="/static/manual-order.js"></script>' : ''}
   ${(active === 'unidentified'||active==='supply') ? '<script src="/static/part-search.js" defer></script>' : ''}
   ${active === 'supply' ? '<script src="/static/supply.js?v=compact-5" defer></script>' : ''}
-  ${(active === 'lines' || (active === 'unidentified' && who === 'admin')) ? '<script src="/static/line-confirm.js?v=route-11" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js?v=card-14" defer></script><script src="/static/line-catalog.js?v=goal-1" defer></script><link rel="stylesheet" href="/static/inline-catalog.css?v=neutral-1"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js?v=work-25" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=work-28" defer></script>' : ''}
+  ${(active === 'lines' || (active === 'unidentified' && who === 'admin')) ? '<script src="/static/line-confirm.js?v=route-11" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js?v=card-15" defer></script><script src="/static/line-catalog.js?v=goal-1" defer></script><link rel="stylesheet" href="/static/inline-catalog.css?v=neutral-1"><script src="/static/inline-catalog.js" defer></script><script src="/static/line-process.js?v=work-27" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=work-29" defer></script>' : ''}
   <link rel="stylesheet" href="/static/action-icons.css">
   <link rel="stylesheet" href="/static/section-filters.css">
   <script defer src="/static/section-filters.js?v=invoices-2"></script>
-  <script defer src="/static/action-icons.js?v=goal-8"></script>
+  <script defer src="/static/action-icons.js?v=goal-9"></script>
 </head>
 <body data-testid="${esc(testId)}">
 <template id="section-filter-toggle"><button type="button" class="section-filter-toggle" title="Фильтры">${icon('filter')} Фильтры <span></span></button></template>

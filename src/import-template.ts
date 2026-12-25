@@ -11,6 +11,7 @@ import { parseQuantity, parseUrgent } from './import-numbers.ts';
 export interface ParsedRow {
   /** Номер строки в файле — для сообщения об ошибке. */
   line: number;
+  comment?: string;
   name: string;
   article: string | null;
   quantity: string;
@@ -22,7 +23,10 @@ export interface ParsedRow {
   base: string | null;
 }
 
-interface ParseResult {
+export interface ParseResult {
+  format?: string;
+  date?: string;
+  heading?: string;
   rows: ParsedRow[];
   errors: string[];
 }
@@ -169,4 +173,8 @@ export function templateText(): string {
   return '\uFEFF' + [head, ...TEMPLATE_ROWS]
     .map((row) => row.map(escape).join(';'))
     .join('\r\n') + '\r\n';
+}
+
+export function todayOrderDate() {
+  return new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'});
 }

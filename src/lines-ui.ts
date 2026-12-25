@@ -1,3 +1,4 @@
+import {lineTypes} from './line-service-type.ts';
 import {newPurchaseButton} from './views/purchase.ts';
 import { checkSelected } from './batch-review.ts';
 import { orderIndex, orderBar } from './views/order-index.ts';
@@ -81,9 +82,10 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   const scoped=baseQueue ? queue?.filter(l=>!filters.status || l.status===filters.status) : undefined;
   const queueCounts=scoped && {sale:scoped.filter(l=>l.operation==='sale').length,
     purchase:scoped.filter(l=>l.operation==='purchase').length};
-  const [rows, saved, counts] = await Promise.all([
+  const [rows, saved, counts, categories] = await Promise.all([
     canonLoadRows(operation, filters, limit, actorId, taskRole,queueIds),
     selectedLinesOf(actorId,filters.orderKey), queueCounts ?? (taskRole && !queue ? taskCounts(taskRole) : null),
+    ['admin','manager'].includes(role) ? lineTypes() : [],
   ]);
   const visibleIds = new Set(rows.map(r=>String(r.id)));
   // При частичном пересечении сохраняем предупреждение о скрытых строках.
@@ -136,7 +138,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
          <a href="/lines?view=${operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${filters.tasks}">Сбросить отбор</a>.
        </p>`
     : ''}
-  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { hasSelection:marked.length>0, view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, tasks:mine, statuses: [...STATUSES], signedOriginal: false })}
+  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { categories, hasSelection:marked.length>0, view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, tasks:mine, statuses: [...STATUSES], signedOriginal: false })}
 </div>`;
 }
 

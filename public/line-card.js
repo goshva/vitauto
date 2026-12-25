@@ -356,7 +356,7 @@
     if (has('K1 K2 M16 K6 P3')) add('supplier receipt_date upd_date upd_number stock_cell batch_fifo');
     if (has('M11 M12 K5 M15 K7 M19 N2a N3 N4')) add('customer shipment_date shipment_number');
     if (has('M15 K7')) add('doc_signed_original');
-    if (card.nodes.some(n=>n.startsWith('G')) || has('M2 M3 M4 K1')) add('service_type');
+    add('service_type');
     if (card.nodes.some(n=>n.startsWith('G'))) add('vehicle_plate_fact vin_fact qty_norm_hours_client');
     return ids;
   }
@@ -510,6 +510,7 @@
             'Строки заказа переданы на контроль оплаты (M7).';
           return;
         }
+        if (path.endsWith('/service-type')) { message.textContent='Вид услуги сохранён.'; return; }
         if (path.endsWith('/ship')) { message.textContent='Отгрузка подтверждена. Товар списан, резерв снят.'; return; }
         if (body.customerReceipt) { message.textContent='Получение клиентом отмечено. Строка передана на контроль документов.'; return; }
         if (card.dispatch?.prepare && path==='/lines/step') { message.textContent='Ведомость передана кладовщику. Товар не списан.'; return; }
@@ -652,8 +653,34 @@
       const label = document.createElement(cell.field ? 'label' : 'span');
       label.textContent = cell.title;
       row.append(label);
-      if (cell.id==='service_type' && card.services) {
-        row.append(renderLineServices(card,send));
+      if (cell.id==='service_type' && card.category) {
+        const {id,name,options}=card.category;
+        if (options) {
+          const select=document.createElement('select');
+          select.setAttribute('aria-label',cell.title);
+          select.add(new Option('Не выбрано',''));
+          if (id && !options.some(o=>o.id===id)) {
+            const old=new Option(name+' (отключён)',id);
+            old.disabled=true;
+            select.add(old);
+          }
+          for (const option of options) select.add(new Option(option.name,option.id));
+          select.value=id || '';
+          select.oninput=e=>e.stopPropagation();
+          select.onchange=async()=>{
+            select.disabled=true;
+            try {
+              await send('/ui/lines/'+card.id+'/service-type',{categoryId:select.value||null,version:card.version});
+            } finally {
+              if (select.isConnected) {select.value=id||''; select.disabled=false;}
+            }
+          };
+          row.append(select);
+        } else {
+          const value=document.createElement('span');
+          value.textContent=name || 'Не выбрано';
+          row.append(value);
+        }
       } else if (cell.field) {
         const form = document.createElement('form');
         form.dataset.field = cell.field;
@@ -685,6 +712,14 @@
         row.append(value);
       }
       (visible.has(cell.id)?fields:more).append(row);
+      if (cell.id==='service_type' && card.services && (card.services.editable || card.services.items.length)) {
+        const jobs=document.createElement('div');
+        jobs.className='card-line';
+        const title=document.createElement('span');
+        title.textContent='Работы механика';
+        jobs.append(title,renderLineServices(card,send));
+        fields.append(jobs);
+      }
     }
     fields.append(more);
     if (!watchSignal && !keepParts) {

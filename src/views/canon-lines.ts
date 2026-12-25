@@ -1,3 +1,4 @@
+import {canEditLineType,type LineType} from '../line-service-type.ts';
 import { canPlanShipment } from '../domain/shipment-plan.ts';
 import { routePercent } from '../domain/route-progress.ts';
 import { processById } from '../domain/process-map.ts';
@@ -18,6 +19,7 @@ import { manualLineField } from '../domain/manual-line-fields.ts';
 
 export interface CanonRowInput { id: string; [k: string]: unknown; }
 export interface CanonViewOptions {
+  categories?: LineType[];
   hasSelection?: boolean; tasks?: boolean; view: 'sales' | 'purchases'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
 
 const esc = (v: unknown): string => v == null ? '' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -194,6 +196,17 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
     const tds = pricingCells(line.cells,opts.role,line.row).map((cell) => {
       if (cell.id === 'cell_select') return markCellHtml(line.id, isMarked, r.checks, routeProgress(r.processId,r.processStep),finished,r.result==='purchase'?'Готова к закупке':undefined) +
         (opts.tasks ? taskCell(r, opts.role) : "") + `<td>${quickCard(r)}</td>`;
+      if (cell.id==='service_type' && opts.categories) {
+        const name=esc(r.categoryName || 'Не выбрано');
+        const attrs=`data-column-id="service_type" data-row-id="${esc(line.id)}"`;
+        if (!canEditLineType(opts.role,opts.actorId,r)) return `<td ${attrs}>${name}</td>`;
+        const missing=r.categoryId && !opts.categories.some(o=>o.id===r.categoryId);
+        return `<td ${attrs}><select aria-label="Вид услуги" data-line-type="${esc(line.id)}" data-version="${esc(r.version)}">
+          <option value="">Не выбрано</option>
+          ${missing?`<option value="${esc(r.categoryId)}" disabled selected>${name} (отключён)</option>`:''}
+          ${opts.categories.map(o=>`<option value="${esc(o.id)}"${r.categoryId===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}
+        </select></td>`;
+      }
       if ((cell.id === 'shipment_date' || cell.id === 'shipment_number') && !r.shipmentDocId && cell.state === 'NULL_VALUE') {
         const date = cell.id === 'shipment_date';
         const value = date ? r.plannedShipmentDate : r.plannedShipmentNumber;

@@ -1,3 +1,4 @@
+import {canEditLineType,lineTypes,setLineType} from './line-service-type.ts';
 import { bindWorkOrder, needsWorkOrder, workOrderChoices } from './line-work-order.ts';
 import { canPlanShipment } from './domain/shipment-plan.ts';
 import { canConfirmCustomerReceipt, canConfirmPicking, customerReceiptStep } from './domain/step-move.ts';
@@ -37,6 +38,7 @@ import { bindLineCarAttrs } from './line-car-attrs.ts';
 export const lineCard = new Hono();
 lineCard.post('/ui/lines/:id/work-order',bindWorkOrder);
 lineCard.post('/ui/lines/:id/virtual-buy',virtualDecision);
+lineCard.post('/ui/lines/:id/service-type',setLineType);
 lineCard.post('/ui/lines/:id/services',setLineServices);
 lineCard.post('/ui/lines/:id/receive',receiveLine);
 lineCard.post('/ui/lines/:id/transfer',transferAction);
@@ -82,7 +84,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   if (!id.success) return c.notFound();
   const actor = userIdOf(c), role = roleOf(c);
   // Карточке не нужны группировка всего списка и предложения поставщиков.
-  const sql = `select v.*, a."customerPaid",a."supplierPaid", l.to_order as "toOrder", (select count(*)::int ${orderItems}) as "itemCount", l.version,l.process_id as "processId",l.process_step as "processStep",
+  const sql = `select v.*, l.service_category_id as "categoryId",category.name as "categoryName", a."customerPaid",a."supplierPaid", l.to_order as "toOrder", (select count(*)::int ${orderItems}) as "itemCount", l.version,l.process_id as "processId",l.process_step as "processStep",
     ${lineStock('v')}, (select author_id from customer_order where id=l.customer_order_id) as "orderAuthor",
     demo.examples as "demoExamples",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,
     l.planned_shipment_date::text as "plannedShipmentDate",l.planned_shipment_number as "plannedShipmentNumber",l.car_id as "carId",
@@ -96,6 +98,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     exists(select 1 from line_selection where line_id=l.id and actor_id=$2) as "actorMarked"
     from line l join line_view v on v.id=l.id left join line_allocations a on a.line_id=l.id
     left join nomenclature n on n.id=l.nomenclature_id
+    left join service_kind category on category.id=l.service_category_id
     left join demo_line_examples demo on demo.line_id=l.id
     where l.id=$1 and not l.deleted`;
   const { rows } = await pool.query(sql,[id.data,actorOfId(actor)]);
@@ -112,7 +115,10 @@ lineCard.get('/ui/lines/:id/card', async c => {
     left join receipt r on r.id=l.receipt_id and r.deleted_at is null and r.posted
     where l.id=$1`,[id.data]);
   const dateRow=dates.rows[0] ?? {};
+  const editableType=canEditLineType(role,actor,{...row,authorId:row.orderAuthor});
+  const category={id:row.categoryId,name:row.categoryName,options:editableType ? await lineTypes() : null};
   const cells = pricingCells(projectCanonLine(row,role).cells,role,row).map(cell => {
+    if (cell.id==='service_type') return {id:cell.id,title:'Вид услуги',value:category.name,state:category.id?'VALUE':'NULL_VALUE'};
     if (!row.shipment_doc_id && (cell.id === 'shipment_date' || cell.id === 'shipment_number')) {
       const date = cell.id === 'shipment_date';
       const value = date ? row.plannedShipmentDate : row.plannedShipmentNumber;
@@ -223,7 +229,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     ? await cardReturns(id.data) : '';
   return c.json({id:id.data,workOrderLink,returnsHtml,reserveHint,reservation,zones,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
-  } : null,services,work,transfer,receipt:receipt?.posted ? receipt : null,
+  } : null,category,services,work,transfer,receipt:receipt?.posted ? receipt : null,
     receiving:receiving && receipt && receipt.posted==null ? {...receipt,canAct:canReceiveLine(role)} : null,billing,catalog,task,route,intake,purchase,supplierOrder,
     timeline:row.previousStep ? {...processTimeline(row.processId),previous:row.previousStep} : processTimeline(row.processId),
     shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:row.toOrder && row.status==='new'?'К дозаказу':statusTitle(row.status),

@@ -105,20 +105,16 @@ linesUiActions.post('/ui/lines/import', async (c) => {
   const customer = await pool.query<{ id: string }>(
     `select id from counterparty where is_customer and not inactive and deleted_at is null order by code limit 1`,
   );
-  const contract = await pool.query<{ id: string }>(
-    `select id from contract where not inactive and deleted_at is null order by code limit 1`,
-  );
-
   const order = await pool.query<{ id: string }>(
     `insert into customer_order (number, operation, client_order_number, counterparty_id, contract_id, total, author_id)
      values ('ЗК-' || to_char(now(), 'MMDD-HH24MISS'), 'sale', $1, $2, $3, 0, $4) returning id`,
-    [String(form.clientNumber ?? ''), customer.rows[0]!.id, contract.rows[0]!.id, userIdOf(c)],
+    [String(form.clientNumber ?? ''), customer.rows[0]!.id, null, userIdOf(c)],
   );
 
   const line = await pool.query<{ id: string }>(
     `insert into line (customer_order_id, operation, status, customer_id, contract_id, order_date, urgency, territory, author_id, quantity)
      values ($1, 'sale', 'new', $2, $3, current_date, nullif($4,''), nullif($5,''), $6, $7) returning id`,
-    [order.rows[0]!.id, customer.rows[0]!.id, contract.rows[0]!.id,String(form.urgency??''),String(form.territory??''),userIdOf(c),/^\d+(?:[.,]\d{1,2})?$/.test(String(form.qty))?String(form.qty).replace(',','.'):null],
+    [order.rows[0]!.id, customer.rows[0]!.id, null,String(form.urgency??''),String(form.territory??''),userIdOf(c),/^\d+(?:[.,]\d{1,2})?$/.test(String(form.qty))?String(form.qty).replace(',','.'):null],
   );
 
   await pool.query(

@@ -453,3 +453,23 @@ document.addEventListener('click', async event => {
     busy(false);
   }
 });
+
+document.addEventListener('change',async event=>{
+  const select=event.target;
+  if (!select.matches('select[data-line-type]')) return;
+  select.disabled=true;
+  try {
+    const response=await fetch('/ui/lines/'+select.dataset.lineType+'/service-type',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({categoryId:select.value||null,version:Number(select.dataset.version)})
+    });
+    if (!response.ok) throw new Error((await response.json()).message || 'Вид услуги не сохранён');
+    const filter=document.querySelector('#lines-filter');
+    if (filter) filter.requestSubmit();
+    else location.reload();
+  } catch(error) {
+    select.value=Array.from(select.options).find(o=>o.defaultSelected)?.value || '';
+    select.disabled=false;
+    window.alert(error.message);
+  }
+});

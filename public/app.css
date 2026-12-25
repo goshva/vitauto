@@ -811,7 +811,7 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .step-evidence { display: grid; gap: 5px; max-width: 100%; }
 .step-evidence input { max-width: 100%; }
 .demo-label { color: var(--fg-2); font-weight: 650; }
-#line-card { --card-base-width: min(890.4px, 94vw); width: var(--card-base-width); max-height: 84vh; padding: 0 18px 18px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+#line-card { --card-base-width: min(890.4px, 94vw); width: var(--card-base-width); margin-block: 8vh auto; max-height: 84vh; padding: 0 18px 18px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 #line-card::backdrop { background: rgb(8 20 32 / .55); }
 #line-card header { display: flex; flex-wrap:wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; background: var(--surface); z-index: 1; padding: 12px 0; }
 #line-card h2 { font-size: 18px; margin: 0; }
@@ -947,6 +947,20 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 [data-card-process] .step-error { padding:8px 12px; color:var(--err); background:var(--err-2); border-radius:6px; }
 [data-card-process] select, [data-card-process] input:not([type=checkbox],[type=radio],[type=hidden]) { display: block; max-width: 100%; margin-top: 6px; }
 [data-card-process] button { margin-top: 8px; white-space: normal; }
+[data-card-process] > label.virtual-receipt {
+  display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px 12px;
+  font-size:13px; color:var(--fg-2); text-align:right; overflow-wrap:anywhere;
+}
+.virtual-receipt > span:last-child {
+  position:relative; overflow:hidden; padding:9px 14px; border-radius:8px;
+  color:var(--accent-fg); background:var(--accent); font-weight:600; cursor:pointer;
+}
+.virtual-receipt > span:last-child:hover { filter:brightness(.94); }
+.virtual-receipt > span:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+[data-card-process] .virtual-receipt input[type=file] {
+  position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer;
+}
+.virtual-receipt input::file-selector-button { cursor:pointer; }
 [data-card-process] .virtual-actions {
   display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-block:14px; font-size:13px;
 }
@@ -963,11 +977,41 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 }
 .virtual-purchase { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:12px; margin:10px 0; }
 .virtual-purchase select { width:100%; }
+.virtual-price-row {
+  grid-column:1 / -1; display:grid; align-items:center; gap:0 12px;
+  grid-template-columns:max-content auto minmax(0,1fr);
+}
+[data-card-process] .virtual-price-row #virtual-price { margin:0; }
+.virtual-price-row strong { grid-area:1 / 3; font-variant-numeric:tabular-nums; }
+.virtual-price-row #virtual-price-error { grid-column:2 / -1; }
+@media(max-width:640px) {
+  .virtual-price-row { grid-template-columns:auto minmax(0,1fr); gap:4px 8px; }
+  .virtual-price-row strong { grid-area:auto / 1 / auto / -1; }
+  .virtual-price-row #virtual-price-error { grid-column:1 / -1; }
+}
 .virtual-purchase input[name=virtualPrice] {
   width:14ch; min-height:34px; padding-inline:8px; font-variant-numeric:tabular-nums;
 }
-#virtual-price-error { color:var(--err); margin:4px 0 0; }
-#virtual-price-error:empty { display:none; }
+#virtual-price-error, #virtual-comment-hint { color:var(--err); margin:4px 0 0; }
+#virtual-price-error:empty, #virtual-comment-hint:empty { display:none; }
+[data-card-process] .virtual-return {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 12px;
+}
+.virtual-return label { display:contents; }
+.virtual-return label input { width:100%; }
+.virtual-return #virtual-comment-hint { grid-area:2 / 2 / auto / -1; }
+.virtual-return [role=alert] { grid-column:1 / -1; }
+.virtual-return .reverse-action { grid-area:1 / 3; display:inline-flex; align-items:center; gap:6px; }
+.virtual-return .reverse-action::before {
+  content:""; width:18px; height:18px; flex:none; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 3 10l6 6M3 10h12a6 6 0 0 1 6 6v4'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+@media(max-width:600px) {
+  [data-card-process] .virtual-return { grid-template-columns:minmax(0,1fr); }
+  .virtual-return label { display:flex; }
+  .virtual-return #virtual-comment-hint { grid-area:auto; }
+  .virtual-return .reverse-action { grid-area:auto; justify-self:end; margin-top:8px; }
+}
 [data-card-process] .virtual-actions button:disabled { opacity:.55; cursor:not-allowed; }
 #line-card button.reverse-action, #line-card .card-returns button, #line-warning button.reverse-action {
   background:var(--warn-2); color:var(--warn); border:1px solid var(--warn);
@@ -1724,3 +1768,5 @@ tr[id^="invoice-"]:target, tr[id^="supply-"]:target { scroll-margin-top:100px; o
 .work-order-link strong { flex-basis:100%; }
 .work-order-link label { min-width:0; }
 .work-order-link select { min-height:34px; }
+
+select[data-line-type], .card-line[data-column-id="service_type"] select { width: 14rem; max-width: 100%; }

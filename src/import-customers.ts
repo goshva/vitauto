@@ -30,7 +30,12 @@ export async function orderCustomers(db: PoolClient | typeof pool = pool) {
 }
 
 export async function selectedContract(db: PoolClient, customer: string, contract: string) {
-  if (!uuid.safeParse(customer).success || !uuid.safeParse(contract).success) return null;
+  if (!uuid.safeParse(customer).success) return null;
+  if (!contract) {
+    const {rowCount}=await db.query(`select 1 from counterparty c where ${active} and c.id=$1 for share`,[customer]);
+    return rowCount ? {organization_id:null} : null;
+  }
+  if (!uuid.safeParse(contract).success) return null;
   const {rows} = await db.query<{organization_id:string|null}>(`
     select d.organization_id from counterparty c join contract d on ${belongs}
     where ${active} and c.id=$1 and d.id=$2 for share of c,d`,[customer,contract]);

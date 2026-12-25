@@ -12,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { car } from './ref-auto.ts';
+import { car, serviceKind } from './ref-auto.ts';
 import { supplierOrder } from './doc.ts';
 import { appUser } from './user.ts';
 
@@ -119,6 +119,7 @@ export const line = pgTable(
     processId: text('process_id'),
     processStep: integer('process_step'),
     serviceTypeId: uuid('service_type_id'),
+    serviceCategoryId: uuid('service_category_id').references(()=>serviceKind.id),
     urgency: text('urgency'),
     territory: text('territory'),
     costPrice: numeric('cost_price', { precision: 15, scale: 2 }),

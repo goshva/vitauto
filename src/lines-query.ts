@@ -37,7 +37,7 @@ const listSql = (task = 'null::text', extended = false) => `
     order by priority desc,first_row desc,v."order" desc
     limit %LIMIT%
   )
-  select base.*, l.shipment_doc_id as "shipmentDocId", l.planned_shipment_date::text as "plannedShipmentDate",
+  select base.*, l.service_category_id as "categoryId", category.name as "categoryName", l.shipment_doc_id as "shipmentDocId", l.planned_shipment_date::text as "plannedShipmentDate",
        l.planned_shipment_number as "plannedShipmentNumber", a."customerPaid",a."supplierPaid", (select to_order from line where id=v.id) as "toOrder", v."orderGroup",v."orderSize",v.version,v."authorId",v."processId",v."processStep",v."taskLabel",
          ${lineStock('base')},
          demo.examples as "demoExamples", part.analog_code as "analogCode",
@@ -67,6 +67,7 @@ const listSql = (task = 'null::text', extended = false) => `
             where l.id = v."id" and not l.deleted) as "chosenOffer"
      from page v join line_view base on base.id=v.id left join line_allocations a on a.line_id=v.id
      join line l on l.id=v.id
+     left join service_kind category on category.id=l.service_category_id
      left join nomenclature part on part.id=l.nomenclature_id
      left join demo_line_examples demo on demo.line_id=v.id
      order by v.priority desc,v.first_row desc,base."order" desc`;

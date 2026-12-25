@@ -18,6 +18,8 @@
     "generate": "bun run scripts/map.ts",
     "db:migrate": "bun run db/migrate.ts",
     "db:verify": "bun run scripts/db-verify.ts",
+    "db:seed:demo": "bun run db/seed-demo.ts",
+    "demo": "bun run db/seed-demo.ts --start",
     "db:seed": "bun run db/seed.ts",
     "db:seed:full-grid": "bun run db/seed-full-grid.ts",
     "db:seed:waves": "bun run db/seed-waves.ts",

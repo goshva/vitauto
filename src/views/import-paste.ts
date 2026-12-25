@@ -1,7 +1,7 @@
 import type { OrderCustomer } from '../import-customers.ts';
 import { icon } from './icons.ts';
 import { esc } from './html.ts';
-import { COLUMNS, parsePasted } from '../import-template.ts';
+import { COLUMNS, parsePasted, todayOrderDate } from '../import-template.ts';
 
 export interface PasteDone {
   number: string;
@@ -42,7 +42,7 @@ export function importPanel(
   return `<div id="paste-panel" data-testid="paste-panel"
     hx-on::before-swap="if (event.detail.xhr.status === 400 &amp;&amp; event.detail.xhr.getResponseHeader('Content-Type')?.includes('text/html')) event.detail.shouldSwap = true">
   ${doneBlock}
-  <div class="sheet-heading"><h2>Заявка из Excel</h2></div>
+  <div class="sheet-heading"><h2>Заявка клиента</h2></div>
   <form hx-post="/ui/lines/paste" hx-target="#paste-panel" hx-swap="outerHTML"
         data-testid="paste-form" hx-encoding="multipart/form-data" hx-sync="this:drop" hx-disabled-elt="find [type=submit]">
     <section data-step="1">
@@ -59,18 +59,21 @@ export function importPanel(
               data-add-contract="${esc(addContractUrl(c.id))}" data-search="${esc(c.full_name)}">${esc(c.name)}${c.inn ? ' · ИНН ' + esc(c.inn) : c.code ? ' · ' + esc(c.code) : ''}</option>`).join('')}
           </select>
         </label>
-        <label class="paste-field">Договор заказчика
-          <select required name="contractId" data-testid="order-contract" disabled>
+        <label class="paste-field">Договор заказчика (необязательно)
+          <select name="contractId" data-testid="order-contract" disabled>
             <option value="">Сначала выберите заказчика</option>
           </select>
         </label>
+        <label class="paste-field">Дата заказа
+          <input type="date" name="orderDate" data-testid="order-date" required min="0001-01-01" max="9999-12-31" value="${todayOrderDate()}">
+        </label>
         <a data-add-contract-link hidden target="_blank" rel="noopener">Добавить договор</a>
-        <small role="status" aria-live="polite">Заказчик и договор будут указаны в заказе и каждой детали.</small>
+        <small role="status" aria-live="polite">Заказчик, дата и выбранный договор применяются ко всем позициям.</small>
       </fieldset>
       <div class="sheet-buttons"><button type="button" class="sheet-primary" data-next>Далее</button></div>
     </section>
     <section data-step="2" hidden>
-      <h3 tabindex="-1">Шаг 2 из 2 · Загрузка файла</h3>
+      <h3 tabindex="-1">Шаг 2 из 2 · Загрузите файл или добавьте позиции вручную</h3>
       <p data-selection></p>
       <details class="sheet-example" data-testid="paste-example">
         <summary>Образец заполнения</summary>

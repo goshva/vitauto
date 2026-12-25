@@ -414,6 +414,13 @@
       "when": 1798102800000,
       "tag": "0058_line_shipment_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0059_line_service_category",
+      "breakpoints": true
     }
   ]
 }
