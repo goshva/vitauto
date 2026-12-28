@@ -20,7 +20,7 @@ import { manualLineField } from '../domain/manual-line-fields.ts';
 export interface CanonRowInput { id: string; [k: string]: unknown; }
 export interface CanonViewOptions {
   categories?: LineType[];
-  hasSelection?: boolean; tasks?: boolean; view: 'sales' | 'purchases'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
+  hasSelection?: boolean; tasks?: boolean; view: 'sales' | 'purchases' | 'all'; role: string; actorId?: string | null; statuses: string[]; signedOriginal?: boolean; }
 
 const esc = (v: unknown): string => v == null ? '' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const stateClass: Record<string, string> = { VALUE: 'ec-editable', NULL_VALUE: 'ec-null', ZERO_VALUE: 'ec-zero', RESTRICTED_VALUE: 'ec-restricted', SOURCE_NOT_IMPLEMENTED: 'ec-unavailable', SOURCE_UNAVAILABLE: 'ec-unavailable' };
@@ -159,14 +159,14 @@ export const canonTableHtml = (rows: any[], opts: CanonViewOptions): string => {
   const readyGroups = new Map<string,typeof rows>();
   for (const r of active) {
     if (r.checks?.length!==0 || !r.orderGroup || !r.processId || !r.processStep) continue;
-    const key=JSON.stringify([r.orderGroup,r.processId,r.processStep,r.result,!!r.intake]);
+    const key=JSON.stringify([r.orderGroup,r.processId,r.processStep,r.result,!!r.intake,r.nextStep,r.receiptShipment]);
     if (!readyGroups.has(key)) readyGroups.set(key,[]);
     readyGroups.get(key)!.push(r);
   }
   const quickPick = [...readyGroups.values()].map(group=>{
     const r=group[0];
     const label=[r.internalOrderNumber || r.clientOrderNumber || r.id.slice(0,8),
-      'Шаг '+r.processStep,r.factArticle || r.nomenclatureArticle].filter(Boolean).join(' · ');
+      'Шаг '+r.processStep,r.receiptNumber?'Ведомость № '+r.receiptNumber:r.factArticle || r.nomenclatureArticle].filter(Boolean).join(' · ');
     const params={ids:group.map(row=>row.id).join(','),selected:'true'};
     return `<button type="button" class="pick-ready" data-testid="select-visible-ready"
       hx-post="/ui/lines/select-page" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML"

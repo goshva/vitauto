@@ -3,12 +3,18 @@ import { icon } from './icons.ts';
 export interface MarkedLine extends ShipmentPlan {
   id: string;
   status: string;
+  operation?:string;
   version?: number;
   orderKey?: string;
   activeCount?: number;
   label?: string;
   pending?: boolean;
+  reserveNeeded?:boolean;
+  receiptShipment?:string;
+  receiptNumber?:string;
+  nextStep?:number;
   purchaseReady?:boolean;
+  organizations?:import('./purchase.ts').PurchaseOrganization[];
   vendors?:{id:string;name:string}[];
   vendorId?:string|null;
   vendorName?:string|null;

@@ -55,6 +55,7 @@ const FIELDS: { name: keyof FilterValues; label: string; wide?: boolean }[] = [
   { name: 'comment', label: 'Комментарий', wide: true },
 ];
 
+import {viewOf} from '../lines-view.ts';
 export function filterChips(v: FilterValues, view: string): string {
   const fields: { name: keyof FilterValues; label: string }[] = [
     { name: 'queue', label: 'Процесс' }, { name: 'status', label: 'Состояние' }, { name: 'marked', label: 'Отметка' }, ...FIELDS,
@@ -110,7 +111,7 @@ export function filtersPanel(v: FilterValues, options: {
       hx-trigger="submit, change from:#task-role">
     ${v.orderKey ? `<input type="hidden" name="orderKey" value="${esc(v.orderKey)}">` : ''}
     ${v.queue ? `<input type="hidden" name="queue" value="${esc(v.queue)}">` : ''}
-    <input type="hidden" name="view" value="${options.operation === 'purchase' ? 'purchases' : 'sales'}">
+    <input type="hidden" name="view" value="${viewOf(options.operation)}">
 
     <details class="order-filters">
     <summary title="Фильтры">${icon('filter')} <span class="order-long">Фильтры</span>${options.active ? ` · ${options.active}` : ''}</summary>
@@ -136,7 +137,7 @@ export function filtersPanel(v: FilterValues, options: {
 
     <div class="filters-actions">
       <button type="submit" data-testid="filters-apply">Применить</button>
-      <a href="/lines?view=${options.operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${v.tasks ?? 'all'}${v.orderKey?'&amp;orderKey='+esc(v.orderKey):''}" data-testid="filters-reset">Сбросить все</a>
+      <a href="/lines?view=${viewOf(options.operation)}&amp;tasks=${v.tasks ?? 'all'}${v.orderKey?'&amp;orderKey='+esc(v.orderKey):''}" data-testid="filters-reset">Сбросить все</a>
       <span class="hint" data-testid="filters-active">${
         options.active === 0 ? 'Отбор не задан' : `Условий: ${options.active}`}</span>
     </div>

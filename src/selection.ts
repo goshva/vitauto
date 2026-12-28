@@ -11,7 +11,8 @@ import { finalSql } from './domain/final-line.ts';
 // Служебный актор для пути без сессии (демо X-Role): пустые сеансы не смешиваются с вошедшими.
 const PROTO_ACTOR = '00000000-0000-0000-0000-000000000001';
 
-export interface MarkedLine { id: string; status: string; processId: string | null; processStep: number | null; vendorId?:string|null; vendorName?:string|null; }
+import type {MarkedLine as RowSelection} from './views/chain.ts';
+export interface MarkedLine extends RowSelection { processId: string | null; processStep: number | null; }
 
 /** Кто действует: идентификатор пользователя; без сессии — служебный актор. */
 export const actorOfId = (userId: string | null): string => userId ?? PROTO_ACTOR;
@@ -31,7 +32,7 @@ export async function toggleSelection(actorId: string, lineId: string): Promise<
 export async function selectedLinesOf(actorId: string,orderKey?:string): Promise<MarkedLine[]> {
   const params:unknown[] = [actorId];
   const r = await pool.query<MarkedLine>(
-    `select l.id, l.status, l.version, o.order_key as "orderKey",
+    `select l.id, l.operation, l.status, l.version, o.order_key as "orderKey",
        l.planned_shipment_date::text as "plannedShipmentDate",l.planned_shipment_number as "plannedShipmentNumber",
        concat_ws(' · ',coalesce(f.fact_article,n.article),coalesce(f.fact_name,n.name)) as label,
        t.id is not null as pending, o."activeCount",o.position,

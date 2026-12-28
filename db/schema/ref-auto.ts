@@ -25,6 +25,8 @@ export const car = pgTable(
     code: text('code'),
     name: text('name').notNull(),
     vin: text('vin'),
+    employeeId: uuid('employee_id'),
+    customerId: uuid('customer_id'),
     year: integer('year'),
     modelId: uuid('model_id'),
     engineNo: text('engine_no'),

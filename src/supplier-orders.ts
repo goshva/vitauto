@@ -53,7 +53,7 @@ supplierOrders.openapi(createRoute({
   params.push(limit);
 
   const r = await pool.query(
-    `select s.id, s.number, s.date, s.status, s.counterparty_id, s.customer_order_id,
+    `select s.id, s.number, s.date, s.status, s.organization_id, s.counterparty_id, s.customer_order_id,
             s.receipt_date, s.total, s.version, cp.name as supplier,
             (select count(*) from line l where l.supplier_order_id = s.id and not l.deleted) as lines
        from supplier_order s
@@ -80,6 +80,7 @@ supplierOrders.openapi(createRoute({
   tags: ['purchase'],
   summary: 'Создать заказ поставщику по отмеченным строкам',
   request: { body: { content: { 'application/json': { schema: z.object({
+    organizationId: uuid.optional(),
     supplierId: uuid.optional().describe('Если не указан — берётся из строки'),
     receiptDate: z.string().optional().describe('Ожидаемая дата поступления'),
     lineId: uuid.optional(),
@@ -162,7 +163,7 @@ supplierOrders.openapi(createRoute({
       }
     }
 
-    const {number,orderId}=await createSupplierDraft(client,ready[0]!.id,supplierId??ready[0]!.supplier_id,userIdOf(c),receiptDate);
+    const {number,orderId,organizationId}=await createSupplierDraft(client,ready[0]!.id,supplierId??ready[0]!.supplier_id,userIdOf(c),receiptDate,c.req.valid('json').organizationId);
 
     for (const line of ready) {
       // Статус не меняем: задание (M4) уже перевело строки в «Заказан».
@@ -183,7 +184,7 @@ supplierOrders.openapi(createRoute({
     // Журнал: без этой записи история документа начиналась бы с удаления.
     await record(c, {
       entity: 'supplier_order', entityId: orderId, action: 'create',
-      newValue: number, details:{lineId,supplierId,cardVersion,confirmed},
+      newValue: number, details:{lineId,supplierId,organizationId,cardVersion,confirmed},
     }, client, {strict:true});
     await client.query('commit');
     return c.json({ id: orderId, number, lines: ready.length, skipped }, 201);

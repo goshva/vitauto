@@ -33,7 +33,7 @@ export async function selectInOrder(actor:string,ids:string[],operation:string,o
     await db.query('begin');
     await db.query('select pg_advisory_xact_lock(hashtextextended($1,1))',[actor]);
     const valid=await db.query(`select id,${finalSql()} as finished from line l
-      where id=any($1::uuid[]) and operation=$2 and not deleted order by id for update`,[ids,operation]);
+      where id=any($1::uuid[]) and (operation=$2 or ($2='all' and operation in ('sale','purchase'))) and not deleted order by id for update`,[ids,operation]);
     if (valid.rowCount!==new Set(ids).size) throw mixed();
     if (valid.rows.some(r=>r.finished))
       throw new Problem(409,'line_finished','Процесс завершён. Строка доступна для просмотра.');

@@ -116,11 +116,11 @@ workOrdersFlow.openapi(createRoute({
     // Работа — это строка с нормо-часами. `service_type_id` отличает её от запчасти,
     // ровно как это делал legacy, разделяя работы и запчасти в печатной форме.
     const line = await client.query<{ id: string }>(
-      `insert into line (work_order_id, operation, status, quantity, nomenclature_id,
+      `insert into line (work_order_id, car_id, customer_id, operation, status, quantity, nomenclature_id,
                          service_type_id, norm_hours, sale_price, executor_id,
                          order_date, comment, process_id, process_step, author_id)
-       values ($1, 'sale', 'new', 1, $2, $3, $4, $5, $6, current_date, $7,
-               'car_repair_in', 1, $8)
+       select w.id, w.car_id, w.counterparty_id, 'sale', 'new', 1, $2, $3, $4, $5, $6, current_date, $7,
+               'car_repair_in', 1, $8 from work_order w where w.id=$1
        returning id`,
       [id, body.nomenclatureId ?? null, body.serviceTypeId ?? null,
         body.normHours, body.salePrice ?? null, body.executorId ?? null, body.name, userIdOf(c)],

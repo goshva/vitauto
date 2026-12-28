@@ -1,3 +1,4 @@
+import {finishDocument} from './finish-document.ts';
 import {zoneCells} from './document-zone.ts';
 import { customerReceiptStep } from './domain/step-move.ts';
 import { createRoute, z } from '@hono/zod-openapi';
@@ -129,6 +130,7 @@ function addTransition(path: string, to: 'shipped' | 'closed', title: string): v
             [id, lineStatus],
           )
         : { rowCount: 0 };
+      if(to==='closed') await finishDocument(c,client,'shipment_doc_id',id);
       await client.query('commit');
       return c.json({ id, status: to, lines: lines.rowCount ?? 0 }, 200);
     } catch (e) {

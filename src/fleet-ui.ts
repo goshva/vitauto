@@ -1,55 +1,56 @@
 import { Hono } from 'hono';
 import { pool } from './db.ts';
-import { layout } from './views/html.ts';
+import { record } from './audit';
+import { roleOf } from './auth';
+import { uuid } from './domain/uuid';
+import { esc, layout } from './views/html.ts';
 import { fleetCard, fleetTable, type FleetRow } from './views/fleet.ts';
-import { LIST_SQL, toItem, whereOf, type CarRow } from './fleet-query.ts';
-
-// Экраны автопарка (4 маршрута): список, список ТО, карточка, отметка о ТО.
-//
-// Порядок регистрации важен: `/fleet/maintenance` стоит ДО `/fleet/:id`, иначе
-// «maintenance» попадёт в параметр идентификатора, и список ТО отдаст 404.
-// Та же ловушка, что у `/lines/summary` и `/lines/{id}`.
+import { whereOf } from './fleet-query.ts';
+import { vehicleStatusTitle } from './domain/fleet-state.ts';
 
 export const fleetUi = new Hono();
+fleetUi.get('/fleet/maintenance',c=>c.redirect('/fleet'));
 
-/**
- * Строка запроса → строка экрана.
- *
- * Не экспортируется: HTML теперь отдаёт middleware в `server.ts`, и наружу нужен
- * только готовый список (`loadFleet`). Отдельный адрес для экрана не заводится —
- * он разошёлся бы с API.
- */
-const toFleetRow = (x: CarRow, now: Date): FleetRow => {
-  const item = toItem(x, now);
-  return {
-    id: item.id, code: item.code, name: item.name, department: item.department,
-    plate: item.plate, mileage: item.mileage, status: item.status,
-    statusTitle: item.statusTitle, due: item.due,
-  };
-};
+fleetUi.post('/ui/fleet/assign',async c=>{
+  if(!['manager','admin'].includes(roleOf(c))) return c.text('Нет доступа',403);
+  const form=await c.req.parseBody();
+  const id=String(form.id), employee=form.employee==='release'?null:String(form.employee);
+  if(!uuid.safeParse(id).success || (employee!==null && !uuid.safeParse(employee).success) ||
+    !/^\d{1,9}$/.test(String(form.version))) return c.text('Проверьте автомобиль и сотрудника.',400);
+  const db=await pool.connect();
+  try {
+    await db.query('begin');
+    const before=(await db.query(`select employee_id from car where id=$1 and version=$2
+      and deleted_at is null and customer_id is null and not inactive for update`,[id,form.version])).rows[0];
+    if(!before || (employee && !(await db.query('select 1 from employee where id=$1 and not inactive and deleted_at is null for share',[employee])).rowCount)) {
+      await db.query('rollback');
+      return c.text('Машина или сотрудник изменились. Обновите карточку.',409);
+    }
+    await db.query('update car set employee_id=$2,version=version+1,updated_at=now() where id=$1',[id,employee]);
+    await record(c,{entity:'car',entityId:id,action:'update',field:'employee_id',
+      oldValue:before.employee_id,newValue:employee},db,{strict:true});
+    await db.query('commit');
+    return c.redirect('/fleet/'+id,303);
+  } catch(error) {
+    await db.query('rollback');
+    if((error as {constraint?:string}).constraint==='car_employee_unique')
+      return c.text('Сотруднику уже назначен автомобиль. Выберите другого сотрудника.',409);
+    throw error;
+  } finally {db.release();}
+});
+
+const carList = `select c.id,c.employee_id,c.version,c.name,c.code,c.status,c.year,c.mileage,d.name department,e.full_name employee,
+  coalesce((select value_value from car_attribute where car_id=c.id and attr_kind='vin' and deleted_at is null limit 1),c.vin) vin,
+  (select value_value from car_attribute where car_id=c.id and attr_kind='plate' and deleted_at is null limit 1) plate
+  from car c left join department d on d.id=c.department_id and d.deleted_at is null
+  left join employee e on e.id=c.employee_id where c.deleted_at is null and c.customer_id is null`;
+const toFleetRow=(row:FleetRow)=>({...row,statusTitle:vehicleStatusTitle(row.status)});
 
 export async function loadFleet(query: { status?: string; departmentId?: string } = {}): Promise<FleetRow[]> {
-  const { sql, params } = whereOf(query);
-  const r = await pool.query<CarRow>(`${LIST_SQL}${sql} order by c.code`, params);
-
-  const now = new Date();
-  return r.rows.map((x) => toFleetRow(x, now));
+  const {sql,params}=whereOf(query);
+  return (await pool.query<FleetRow>(carList+sql+' order by c.code,c.name',params)).rows.map(toFleetRow);
 }
 
-/** Список ТО: только те, кому пора, и только не списанные. */
-async function loadDue(): Promise<FleetRow[]> {
-  const all = await loadFleet();
-  return all.filter((c) => c.due.due && c.status !== 'written_off');
-}
-
-/**
- * Страница автопарка целиком.
- *
- * Экспортируется, потому что её отдаёт МАРШРУТ API (`fleet.ts`) при запросе HTML —
- * тот же приём, что у `/lines`: адрес `/fleet` один и для браузера, и для агента,
- * а формат выбирается по `Accept`. Второй адрес для того же ресурса разошёлся бы
- * с первым.
- */
 export function fleetPage(rows: FleetRow[], query: { status?: string }): string {
   const filter = query.status
     ? `<p class="hint" data-testid="fleet-filter">Показано: ${rows.length}. <a href="/fleet">Показать все</a></p>`
@@ -61,40 +62,21 @@ export function fleetPage(rows: FleetRow[], query: { status?: string }): string 
     testId: 'page-fleet',
     body: `<p class="hint" data-testid="fleet-summary">
     <a href="/directories?kind=fleet">← Справочники</a> · Машин: <strong>${rows.length}</strong> ·
-    требуют ТО: <strong>${rows.filter((c) => c.due.due && c.status !== 'written_off').length}</strong> ·
-    <a href="/fleet/maintenance" data-testid="link-maintenance">Список ТО</a>
+    <a href="/directories?kind=client-cars">Клиентские авто</a>
   </p>
   ${filter}
   ${fleetTable(rows)}`,
   });
 }
 
-// --- GET /fleet/maintenance — ДО /fleet/:id ------------------------------------------
-
-fleetUi.get('/fleet/maintenance', async (c) => {
-  const rows = await loadDue();
-  return c.html(layout({
-    active: 'directories',
-    title: 'Регламентное ТО',
-    testId: 'page-maintenance',
-    body: `<p class="hint">Машины, которым пора на ТО, с причиной:
-      сработал интервал пробега, истёк календарный срок или ТО не делали ни разу.</p>
-      ${fleetTable(rows)}
-      <p><a href="/fleet">← Весь автопарк</a></p>`,
-  }));
-});
-
-/**
- * Карточка ТС или `null`, если машины нет.
- *
- * Отдаётся маршрутом API `/fleet/{id}` при запросе HTML — формат выбирается
- * по `Accept`, как у `/lines` и `/fleet`.
- */
-export async function fleetCardPage(id: string): Promise<string | null> {
-  const r = await pool.query<CarRow>(`${LIST_SQL} and c.id = $1`, [id]);
-  if (r.rowCount === 0) return null;
-
-  const item = toItem(r.rows[0]!, new Date());
+export async function fleetCardPage(id: string,canAssign=false): Promise<string | null> {
+  const r = await pool.query<FleetRow>(carList+' and c.id=$1',[id]);
+  if(!r.rows[0]) return null;
+  const item=toFleetRow(r.rows[0]);
+  const free=canAssign?(await pool.query(`select id,full_name from employee e
+    where not inactive and deleted_at is null and not exists(
+      select 1 from car where employee_id=e.id and deleted_at is null)
+    order by full_name,id`)).rows:[];
   const wo = await pool.query<{ id: string; number: string | null; date: Date; status: string; total: string | null }>(
     `select id, number, date, status, total::text from work_order
       where car_id = $1 and deleted_at is null order by date desc limit 50`,
@@ -106,9 +88,19 @@ export async function fleetCardPage(id: string): Promise<string | null> {
     title: `${item.code ?? 'ТС'} — ${item.name}`,
     testId: 'page-fleet-card',
     body: `<div id="fleet-panel">
-      ${fleetCard(item as never, wo.rows.map((x) => ({ ...x, date: x.date.toISOString().slice(0, 10) })))}
+      ${canAssign?`<form method="post" action="/ui/fleet/assign" class="dir-tools">
+        <input type="hidden" name="id" value="${id}">
+        <input type="hidden" name="version" value="${item.version}">
+        <label>Сотрудник <select required name="employee">
+          <option value="">Выберите свободного сотрудника</option>
+          ${free.map(e=>`<option value="${e.id}">${esc(e.full_name)}</option>`).join('')}
+          ${item.employee_id?'<option value="release">Снять закрепление</option>':''}
+        </select></label>
+        <button class="primary">${item.employee_id?'Передать автомобиль':'Закрепить автомобиль'}</button>
+      </form>`:''}
+      ${fleetCard(item, wo.rows.map((x) => ({ ...x, date: x.date.toISOString().slice(0, 10) })))}
     </div>
-    <p><a href="/fleet">← Весь автопарк</a> · <a href="/fleet/maintenance">Список ТО</a></p>`,
+    <p><a href="/fleet">← Весь автопарк</a></p>`,
   });
 }
 
@@ -119,33 +111,4 @@ export const fleetMissingPage = (id: string): string => layout({
   testId: 'page-fleet-missing',
   body: `<p data-testid="fleet-error">Машины с идентификатором «${id}» нет.</p>
     <p><a href="/fleet">← Весь автопарк</a></p>`,
-});
-
-// --- POST /ui/fleet/service — отметить ТО выполненным --------------------------------
-
-fleetUi.post('/ui/fleet/service', async (c) => {
-  const form = await c.req.parseBody();
-  const carId = String(form.carId ?? '');
-
-  const found = await pool.query<{ mileage: number | null }>(
-    `select mileage from car where id = $1 and deleted_at is null`, [carId],
-  );
-  if (found.rowCount === 0) {
-    return c.html('<div id="fleet-panel"><p data-testid="fleet-error">Машина не найдена.</p></div>', 404);
-  }
-
-  // Точка отсчёта сдвигается на ТЕКУЩИЙ пробег и текущую дату. Считается сервером,
-  // а не клиентом: иначе экран и отчёт показывали бы разные сроки.
-  await pool.query(
-    `update car set mileage_at_service = coalesce(mileage, 0), last_service_at = now(),
-                     version = version + 1, updated_at = now()
-      where id = $1`,
-    [carId],
-  );
-
-  const rows = await loadFleet();
-  return c.html(`<div id="fleet-panel" data-testid="fleet-panel">
-    <p class="hint-partial" data-testid="service-done-ok">ТО отмечено: срок отсчитывается от текущего пробега.</p>
-    ${fleetPage(rows, {})}
-  </div>`);
 });

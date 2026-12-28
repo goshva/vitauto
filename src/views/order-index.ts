@@ -75,8 +75,9 @@ function sendDialog(o:Order, groups:ReadyGroup[],op:string,page:number,params:UR
       <input type="hidden" name="page" value="${page}">
       <input type="hidden" name="confirmed" value="true">
       <p>Неготовые строки останутся на текущем шаге. Группы обрабатываются независимо.</p>
-      ${groups.length>1?'<button type="button" data-all-ready>Выбрать все готовые</button>':''}
-      ${groups.map(g=>`<label><input type="checkbox" name="group" value="${g.token}" data-count="${g.lines.length}">
+      ${groups.length>1 && groups.some(g=>!g.lines[0]?.receiptShipment)?'<button type="button" data-all-ready>Выбрать все готовые</button>':''}
+      ${groups.some(g=>g.lines[0]?.receiptShipment)?'<p>Получение клиентом подтвердите отдельно по каждой ведомости.</p>':''}
+      ${groups.map(g=>`<label><input type="checkbox" name="group" ${g.lines[0]?.receiptShipment?'data-receipt':''} value="${g.token}" data-count="${g.lines.length}">
         <span>Строк · ${g.lines.length}<small>${esc(g.label)}</small></span></label>`).join('')}
       <p role="alert"></p>
       <footer><button type="button" data-cancel-send>Отмена</button><button type="submit">Отправить</button></footer>

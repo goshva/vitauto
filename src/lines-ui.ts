@@ -1,4 +1,5 @@
 import {lineTypes} from './line-service-type.ts';
+import {requestedOperation,viewOf} from './lines-view.ts';
 import {newPurchaseButton} from './views/purchase.ts';
 import { checkSelected } from './batch-review.ts';
 import { orderIndex, orderBar } from './views/order-index.ts';
@@ -92,14 +93,14 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   const marked = queue && !saved.some(l=>visibleIds.has(l.id)) ? [] : saved;
   await Promise.all([checkSelected(marked,role),checkSelected(rows as unknown as MarkedLine[],role,true)]);
   const other = operation === 'sale' ? 'purchase' : 'sale';
-  const foundElsewhere = !rows.length && (filters.clientNumber || filters.number)
+  const foundElsewhere = operation!=='all' && !rows.length && (filters.clientNumber || filters.number)
     && (await canonLoadRows(other,filters,1,actorId,taskRole,queueIds)).length > 0;
   const otherView = other === 'sale' ? 'sales' : 'purchases';
   const otherLink = new URLSearchParams({view:otherView});
   for (const [k,v] of Object.entries(filters)) if (v != null) otherLink.set(k,String(v));
   const markedIds = new Set(marked.map((m) => m.id));
   const hiddenMarkedIds = marked.filter((m) => !visibleIds.has(m.id)).map((m) => m.id);
-  const active = filterCount({ ...filters, view: operation === 'purchase' ? 'purchases' : 'sales' } as Record<string, unknown> as LineFilters);
+  const active = filterCount({ ...filters, view: viewOf(operation) } as Record<string, unknown> as LineFilters);
 
   return `<div id="lines-panel" data-testid="lines-panel" data-rows="${rows.length}"
       data-marked-count="${marked.length}" data-hidden-marked="${hiddenMarkedIds.length}"
@@ -109,12 +110,15 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
   ${filters.orderKey && ['manager','admin','storekeeper'].includes(role)?`<a class="order-operations" href="/order-actions?key=${filters.orderKey}" title="Операции по заказу · склад, оплаты и возвраты" aria-label="Операции по заказу · склад, оплаты и возвраты">${icon('orders')}</a>`:''}
     <div class="sheet-view-filters">
     <form class="filter" data-testid="view-filter"${filters.orderKey?' hidden style="display:none"':''}>
+    <label><input type="radio" name="view" value="all" data-testid="view-all"
+      ${operation === 'all' ? 'checked' : ''}
+      hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"rememberView":"1","view":"all"}' hx-target="#lines-panel" hx-swap="outerHTML"> Все${counts ? ' · '+(counts.sale+counts.purchase) : ''}</label>
     <label><input type="radio" name="view" value="sales" data-testid="view-sales"
       ${operation === 'sale' ? 'checked' : ''}
-      hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи${counts ? ' · '+counts.sale : ''}</label>
+      hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"rememberView":"1","view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи${counts ? ' · '+counts.sale : ''}</label>
     <label><input type="radio" name="view" value="purchases" data-testid="view-purchases"
       ${operation === 'purchase' ? 'checked' : ''}
-      hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки${counts ? ' · '+counts.purchase : ''}</label>
+      hx-get="/ui/lines/panel" hx-include="#lines-filter" hx-vals='{"rememberView":"1","view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки${counts ? ' · '+counts.purchase : ''}</label>
     </form>
     ${filtersPanel(filters, { operation, active, currentRole: role, taskRole, showTaskRoles: supportsTasks })}
     </div>
@@ -122,7 +126,7 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
     ${['manager','admin'].includes(role) ? newPurchaseButton(marked.length!==1)+'<div id="purchase-panel"></div>' : ''}
   </div>
   ${note ? `<p class="hint-partial transition-notice" role="status" title="${escAttr(note)}">${escAttr(note)}</p>` : ''}
-  ${filterChips(filters, operation === 'purchase' ? 'purchases' : 'sales')}
+  ${filterChips(filters, viewOf(operation))}
   ${mine && !rows.length && !active ? '<p class="hint" role="status">Для вашей роли в этом разделе нет открытых задач.</p>' : ''}
   ${rows.length === 0 && active > 0
     ? `<p class="hint" data-testid="lines-filtered-empty">
@@ -135,10 +139,10 @@ export async function linesPanel(operation: string, filters: FilterValues, /**
                : ''}.
            `
            : 'Под заданный отбор не подходит ни одна строка.'}
-         <a href="/lines?view=${operation === 'purchase' ? 'purchases' : 'sales'}&amp;tasks=${filters.tasks}">Сбросить отбор</a>.
+         <a href="/lines?view=${viewOf(operation)}&amp;tasks=${filters.tasks}">Сбросить отбор</a>.
        </p>`
     : ''}
-  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { categories, hasSelection:marked.length>0, view: operation === 'purchase' ? 'purchases' : 'sales', role, actorId, tasks:mine, statuses: [...STATUSES], signedOriginal: false })}
+  ${canonTableHtml(rows.map((r) => r as unknown as Record<string, unknown>), { categories, hasSelection:marked.length>0, view: viewOf(operation), role, actorId, tasks:mine, statuses: [...STATUSES], signedOriginal: false })}
 </div>`;
 }
 
@@ -170,7 +174,8 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
   if (!filters.orderKey && !filters.queue) await clearSelection(actorId);
   return layout({
     active: filters.mode==='orders'?'orders':'lines',
-    title: filters.mode==='orders'?'Заказы':'Строки заказов',
+    title: filters.mode==='orders'?'Заказы':'АРМ',
+    documentTitle: filters.mode==='orders'?'Заказы':'Автоматическое рабочее место',
     testId: 'page-lines',
     body: await linesPanel(operation, filters, role, actorId) + `
       ${['admin','manager'].includes(role) ? `<dialog id="offer-dialog" class="modal" aria-labelledby="offer-title">
@@ -205,6 +210,7 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
           <button type="button" class="modal-primary" data-choice="apply">Подтвердить</button></footer>
       </dialog>
       <dialog id="line-card" closedby="any" aria-labelledby="line-card-title"><header>
+      <template id="car-bind-icon">${icon('fleet')}</template>
       <div class="card-heading"><h2 id="line-card-title">Карточка строки</h2><div class="card-item"></div></div>
       <div class="card-actions" role="group" aria-label="Действия со строкой">
         <button type="button" class="card-parts-toggle" aria-expanded="false" aria-controls="card-parts" hidden></button>
@@ -224,7 +230,7 @@ async function linesPage(operation: string, filters: FilterValues, role: string,
   });
 }
 
-const operation = (view: string | undefined): string => (view === 'purchases' ? 'purchase' : 'sale');
+
 
 // --- GET /lines/panel — фрагмент (обновление списка и фильтра) -------------------------
 //
@@ -234,7 +240,7 @@ const operation = (view: string | undefined): string => (view === 'purchases' ? 
 // Разбор строки запроса живёт в `lines-filters.ts` — рядом с правилами отбора, а не
 // в этом файле: он тоже часть контракта фильтра.
 linesUi.get('/ui/lines/panel', async (c) => {
-  const op = operation(c.req.query('view'));
+  const op = requestedOperation(c);
   const actor=userIdOf(c) ?? '00000000-0000-0000-0000-000000000001';
   const filters=filtersOf(c.req.query()) as FilterValues;
   if (!filters.orderKey && !filters.queue) await clearSelection(actor);

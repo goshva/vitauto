@@ -4,7 +4,6 @@ import { layout } from './views/html.ts';
 import { wantsHtml } from './negotiate.ts';
 import { guard,roleOf } from './auth.ts';
 import { Problem,problemResponse } from './problem.ts';
-import { LIST_SQL, toItem, type CarRow } from './fleet-query.ts';
 import { dashboardPeriod, periodSummary, type Period } from './dashboard-period.ts';
 import { taskDashboard,taskRoles } from './manager-dashboard.ts';
 import { roleTitle } from './domain/roles.ts';
@@ -36,7 +35,6 @@ interface Counters {
   lines: number;
   linesNew: number;
   fleetTotal: number;
-  fleetDue: number;
   invoices: number;
   unpaid: string;
   workOrdersOpen: number;
@@ -46,17 +44,10 @@ async function counters(): Promise<Counters> {
   const q = async (sql: string): Promise<string> =>
     (await pool.query<{ v: string }>(sql)).rows[0]!.v;
 
-  const cars = await pool.query<CarRow>(`${LIST_SQL}`, []);
-  const now = new Date();
-  const due = cars.rows
-    .map((x) => toItem(x, now))
-    .filter((x) => x.due.due && x.status !== 'written_off').length;
-
   return {
     lines: Number(await q(`select count(*)::text v from line where not deleted`)),
     linesNew: Number(await q(`select count(*)::text v from line where not deleted and status = 'new'`)),
-    fleetTotal: cars.rowCount ?? 0,
-    fleetDue: due,
+    fleetTotal: Number(await q("select count(*)::text v from car where deleted_at is null and customer_id is null and not inactive")),
     invoices: Number(await q(`select count(*)::text v from invoice where deleted_at is null`)),
     unpaid: await q(`select coalesce(sum(amount), 0)::text v from invoice
                       where deleted_at is null and status <> 'paid'`),
@@ -80,7 +71,7 @@ async function dashboardBody(period: Period): Promise<string> {
   return `${summary}<h2>Состояние на сегодня</h2>
   <div class="dash">
     ${card('dash-lines', 'строк в работе', String(k.lines), `из них новых: ${k.linesNew}`, '/lines')}
-    ${card('dash-fleet-due', 'машин требуют ТО', String(k.fleetDue), `всего в автопарке: ${k.fleetTotal}`, '/fleet/maintenance')}
+    ${card('dash-fleet', 'Служебные автомобили', String(k.fleetTotal), 'Автопарк и сотрудники', '/fleet')}
     ${card('dash-invoices', 'счетов выставлено', String(k.invoices), `не оплачено на ${k.unpaid} ₽`, '/invoices')}
     ${card('dash-work-orders', 'нарядов открыто', String(k.workOrdersOpen), 'в работе или ждут закрытия')}
   </div>

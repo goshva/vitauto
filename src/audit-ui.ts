@@ -65,6 +65,8 @@ async function search(q: AuditQuery, limit = 200,offset=0): Promise<AuditView[]>
         when 'shipment' then (select number from shipment where id=e."entityId")
         when 'receipt' then (select number from receipt where id=e."entityId")
         when 'return_order' then (select number from return_order where id=e."entityId")
+        when 'employee' then (select concat_ws(' · ',staff.full_name,u.login) from employee staff left join app_user u on u.employee_id=staff.id where staff.id=e."entityId")
+        when 'app_user' then (select login from app_user where id=e."entityId")
         when 'counterparty' then (select name from counterparty where id=e."entityId")
       end as reference from entries e order by e.at desc,e.id desc`,
     params,

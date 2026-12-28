@@ -18,7 +18,7 @@ import { sessionHeaders } from './internal-call.ts';
 
 export const linesUiActions = new Hono();
 
-const opOf = (v: unknown): string => (v === 'purchases' ? 'purchase' : 'sale');
+import {operationOf as opOf} from './lines-view.ts';
 
 linesUiActions.post('/ui/lines/job', async (c) => {
   const form = await c.req.parseBody();

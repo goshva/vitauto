@@ -46,7 +46,8 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
   const choices = id ? [] : PROCESSES.filter(x => x.steps[0]?.status === status)
     .filter(x => !f.return_kind || status !== 'return' || x.id === returnRoute(f.return_kind))
     .map(x => ({ id:x.id, title:x.title, total:x.steps.length, first:point(x,1), timeline:processTimeline(x.id) }));
-  const docs = stepDocuments(current?.nodes ?? []).map(d => ({
+  const cancellation=id==='cancel_supplier' && !f.return;
+  const docs = stepDocuments(current?.nodes ?? [],cancellation).map(d => ({
     title:d.title, linked:!!(d.link && f[d.link]),
   }));
   const blocks: string[] = [], warnings: string[] = [];
@@ -146,8 +147,13 @@ export function reviewProcess(id: string | null, n: number | null, status: strin
         warnings.push('До завершения K6 нужны документ возврата и фактическое списание по отгрузке.');
       if (from('K6') && !to('P3') && (f.return_state !== 'accepted' || f.expense !== 'true'))
         blocks.push('Проверьте расход по отгрузке и выполните «Принять на склад» в документе возврата.');
-      if (from('M16') && !f.return) blocks.push('Оформите и привяжите заявку на возврат.');
-      if (to('P3') && f.return_state !== 'to_supplier') blocks.push('В документе возврата оформите передачу поставщику.');
+      if (from('M16') && cancellation) {
+        if(!f.supplier || f.supplier_state!=='cancelled' || f.receipt)
+          blocks.push('До поступления отмените заказ поставщику в его карточке.');
+        if(!f.paid) blocks.push('Проверьте оплату заказа поставщику.');
+        else warnings.push('Отмена закупки не возвращает оплату. Проверьте расчёты с поставщиком.');
+      } else if (from('M16') && !f.return) blocks.push('Оформите и привяжите заявку на возврат.');
+      if (to('P3') && !cancellation && f.return_state !== 'to_supplier') blocks.push('В документе возврата оформите передачу поставщику.');
     }
     if ((from('G1') || to('G3') || from('G3')) && !f.work) blocks.push('Свяжите строку с заказом-нарядом.');
     if (customerReceiptStep(id,n)) {

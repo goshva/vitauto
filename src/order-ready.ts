@@ -19,17 +19,18 @@ export async function readyOrders(keys:string[],operation:string,role:string) {
   await checkSelected(rows,role,true);
   const buckets=new Map<string,Item[]>();
   for (const l of rows) {
-    if (l.checks?.length || l.attachmentNeeded) continue;
-    const id=JSON.stringify([l.orderKey,l.processId,l.processStep,l.result,l.intake]);
+    if (l.checks?.length || l.attachmentNeeded || l.purchaseReady || l.issueId || l.draftReady) continue;
+    const id=JSON.stringify([l.orderKey,l.processId,l.processStep,l.result,l.intake,l.nextStep,l.receiptShipment]);
     if (!buckets.has(id)) buckets.set(id,[]);
     buckets.get(id)!.push(l);
   }
   for(const lines of buckets.values()){
     const l=lines[0]!;
     const current=stepAt(l.processId,l.processStep)!;
-    const next=stepAt(l.processId,l.processStep+1)!;
+    const next=stepAt(l.processId,l.nextStep??l.processStep+1)!;
     const dest=l.intake && next.nodes.includes('M1') ? stepAt(l.processId,l.processStep+2)! : next;
-    const label=current.nodes.join('+')+' → '+dest.nodes.join('+')+' · '+dest.titles.join(' / ');
+    const label=l.receiptShipment ? 'Подтверждаю получение клиентом по ведомости № '+l.receiptNumber :
+      lines.some(row=>row.reserveNeeded) ? 'Зарезервировать товар → M3' : current.nodes.join('+')+' → '+dest.nodes.join('+')+' · '+dest.titles.join(' / ');
     const token=createHash('sha256').update(JSON.stringify(lines)).digest('hex');
     if (!groups.has(l.orderKey)) groups.set(l.orderKey,[]);
     groups.get(l.orderKey)!.push({token,lines,label});

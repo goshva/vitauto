@@ -1,3 +1,4 @@
+import {finishDocument} from './finish-document.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import type { PoolClient } from 'pg';
 import { addMove,lockNomenclatures,reservedOf } from './stock-moves.ts';
@@ -95,6 +96,7 @@ workOrdersStatus.openapi(createRoute({
     }
     const written = to === 'closed' ? await writeOffParts(client, id, actorOf(c)) : 0;
 
+    if(to==='closed') await finishDocument(c,client,'work_order_id',id);
     await client.query('commit');
 
     // Журнал: переход наряда — отдельный вид действия, как `transition` у строки.

@@ -210,17 +210,19 @@
     box.innerHTML = '<summary></summary><form class="shipment-editor car-editor">' +
       '<small class="shipment-options car-match"></small>' +
       '<label class="shipment-options">Поиск автомобиля<input type="search" autocomplete="off" placeholder="Марка, модель, госномер, VIN или другой реквизит"></label>' +
-      '<label class="shipment-options">Автомобиль из автопарка<select name="carId" size="4"></select></label>' +
+      '<label class="shipment-options">Автомобиль<select name="carId" size="4"></select></label>' +
       '<div class="shipment-options car-preview" aria-live="polite"></div>' +
-      '<a href="/directories?kind=fleet#add" target="_blank" rel="noopener">Добавить в автопарк ↗</a>' +
+      '<a href="/directories?kind=client-cars#add" target="_blank" rel="noopener">Добавить автомобиль клиента ↗</a>' +
       '<button type="submit">Привязать и заполнить поля</button></form>';
     const form = box.querySelector('form');
     const search = form.querySelector('input');
     const select = form.elements.carId;
     const submit = form.querySelector('button');
+    submit.append(dialog.querySelector('#car-bind-icon').content.cloneNode(true));
     const preview = form.querySelector('.car-preview');
     const labels = {brand:'Марка',model:'Модель',aggregate:'Агрегат',plate:'Госномер',
       chassis:'№ Шасси',vin:'VIN (ХТС)',engine:'Двигатель'};
+    if(card.carCustomerId) form.querySelector('a').href='/directories?kind=client-cars&customer='+encodeURIComponent(card.carCustomerId)+'#add';
     let cars = card.cars;
     const current = cars.find(c=>c.id === card.carId);
     const normalize = value => String(value || '').toLowerCase().replace(/[\s-]+/g,'');
@@ -232,7 +234,13 @@
     box.querySelector('summary').textContent = 'Выбрать или добавить автомобиль' +
       (current ? ' · ' + (current.name || current.plate || current.code) :
         suggested.length === 1 ? ' · Найден по ГРЗ ' + plate : '');
-    box.open = !current && !!plate && suggested.length !== 1;
+    box.open = !card.catalog && !current && !!plate && suggested.length !== 1;
+    if(current) {
+      const details=document.createElement('small');
+      details.className='shipment-options';
+      details.textContent=['Марка · '+(current.brand||'—'),'Модель · '+(current.model||'—'),'VIN (ХТС) · '+(current.vin||'—')].join('   /   ');
+      box.querySelector('summary').append(details);
+    }
     function showCar() {
       const car = cars.find(c=>c.id === select.value);
       submit.disabled = !car || car.id === card.directCarId;
@@ -264,8 +272,14 @@
         const values = [car.code,car.name,...Object.keys(labels).map(k=>car[k])].map(normalize);
         return terms.every(t=>values.some(v=>v.includes(t)) || plateKey(car.plate).includes(plateKey(t)));
       });
-      select.replaceChildren(...matches.map(car=>new Option(
-        [car.code,car.name,car.plate,car.vin].filter(Boolean).join(' · '),car.id)));
+      select.replaceChildren();
+      for(const client of [true,false]) {
+        const group=document.createElement('optgroup');
+        group.label=client?'Автомобили заказчика':'Служебные автомобили';
+        for(const car of matches.filter(car=>!!car.customerId===client))
+          group.append(new Option([car.name,car.plate,car.vin].filter(Boolean).join(' · '),car.id));
+        if(group.children.length) select.append(group);
+      }
       select.value = matches.length === 1 && search.value.trim() ? matches[0].id :
         preferredId || card.carId || (exact.length === 1 ? exact[0].id : '');
       showCar();
@@ -621,6 +635,7 @@
     title.textContent = 'Строка №'+card.position+(card.number ? ' · Заказ '+card.number : '');
     if (pickingPart) {
       fields.replaceChildren();
+      if(card.canBindCar) fields.append(carPicker(card));
       return;
     }
     const keepOpen = fields.querySelector('.card-more[open]') && fields.dataset.step===String(card.step);

@@ -40,6 +40,28 @@ test('Постоянная ссылка открывает карточку в �
   expect((await card()).step).toBe(4);
 });
 
+test('Закупка детали для служебной машины сохраняет привязку машины и сотрудника',async()=>{
+  const carId=crypto.randomUUID(), employee=crypto.randomUUID();
+  await pool.query("insert into employee(id,full_name,role) values($1,'Ответственный','manager')",[employee]);
+  try {
+    await pool.query("insert into car(id,name,employee_id) values($1,'Служебное авто',$2)",[carId,employee]);
+    const before=await card();
+    expect(before.cars.some((v:{id:string})=>v.id===carId)).toBe(true);
+    expect((await post('/ui/lines/'+id+'/car',{carId,version:before.version,confirmed:true})).status).toBe(200);
+    expect((await move(await card())).status).toBe(200);
+    const b=await card();
+    const result=await post('/supplier-orders',{lineId:id,supplierId:b.purchase.selected,cardVersion:b.version,confirmed:true});
+    expect(result.status).toBe(201);
+    expect((await card()).purchase.number).toMatch(/^ЗП-/);
+    expect((await pool.query('select c.id,c.employee_id from line l join car c on c.id=l.car_id where l.id=$1',[id])).rows[0])
+      .toEqual({id:carId,employee_id:employee});
+  } finally {
+    await pool.query('update line set car_id=null where car_id=$1',[carId]);
+    await pool.query('delete from car where id=$1',[carId]);
+    await pool.query('delete from employee where id=$1',[employee]);
+  }
+});
+
 for (const role of ['manager','admin']) test('Закупка из карточки без отметок — '+role,async()=>{
   const a=await card(role);
   expect(a.route.next.nodes).toEqual(['M4']);

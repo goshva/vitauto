@@ -49,7 +49,7 @@ const like = (v: string): string => `%${v.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
  * поэтому нумерация `$n` ведётся по длине массива, а не вписана руками: вписать
  * руками и ошибиться на единицу — классика, и ошибка тут молчаливая.
  */
-export function buildFilter(f: LineFilters): { where: string; params: unknown[] } {
+export function buildFilter(f: Omit<LineFilters,'view'> & {view:LineFilters['view']|'all'}): { where: string; params: unknown[] } {
   const params: unknown[] = [];
   const parts: string[] = [];
 
@@ -74,7 +74,8 @@ export function buildFilter(f: LineFilters): { where: string; params: unknown[] 
     parts.push(`${column} ${op} $${params.length}`);
   };
 
-  eq('operation', f.view === 'sales' ? 'sale' : 'purchase');
+  if (f.view==='all') parts.push("operation in ('sale','purchase')");
+  else eq('operation', f.view === 'sales' ? 'sale' : 'purchase');
   eq('status', f.status);
   // «№» ищет по ВСЕМ номерам сразу: оператор не помнит, какой из трёх у него на бумаге.
   sub(['"order"::text', '"internalOrderNumber"', '"clientOrderNumber"'], f.number);

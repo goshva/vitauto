@@ -116,6 +116,13 @@
 .dir-tools h2 { font-size:19px; margin:0 10px 0 0; }
 .dir-tools form { margin:0 0 0 auto; }
 .dir-tools input { width:min(240px,65vw); }
+.dir-tools .vehicle-search { margin:0; flex:1 1 660px; }
+.vehicle-search .sheet-view-filters { width:auto; padding:0; border:0; }
+.vehicle-search .sheet-view-filters > .filter { display:flex; flex-wrap:wrap; align-items:center; }
+.dir-tools .vehicle-search input[type=radio] { width:15px; margin:0; vertical-align:middle; accent-color:var(--accent); }
+.dir-tools .vehicle-search input[type=search] { width:min(340px,100%); flex:1 1 230px; }
+.dir-scroll .vehicle-flag { text-align:center; }
+.vehicle-flag input:disabled { opacity:1; accent-color:var(--accent); }
 .dir-tools button, #directory-add button { white-space:nowrap; }
 .dir-scroll { overflow:auto; max-height:65vh; border:1px solid var(--line); border-radius:10px; }
 .dir-controls,.dir-controls footer { display:flex; align-items:center; gap:12px; }
@@ -152,6 +159,9 @@
 #directory-add footer { justify-content:flex-end; }
 #directory-add [role=alert] { color:var(--warn); margin:0; }
 .dir-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#directory-add .dir-fields label[hidden] { display:none; }
+#directory-add .vehicle-type { display:flex; flex-wrap:wrap; gap:4px; }
+#directory-add .vehicle-type input { accent-color:var(--accent); vertical-align:middle; }
 .dir-fields label { display:grid; gap:6px; font-size:13px; min-width:0; }
 .dir-fields label:first-child,.dir-fields label:has(select) { grid-column:1/-1; }
 .dir-fields :is(input,select) { width:100%; min-width:0; }

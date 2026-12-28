@@ -82,7 +82,7 @@ describe('№14 · панель отбора по каждому полю', () =
 
   test('обновление панели сохраняет введённые условия и режим задач', async () => {
     const { body } = await html('/ui/lines/panel?tasks=mine&comment=под&qtyFrom=2&status=new');
-    expect(body).toContain('name="tasks" value="mine"');
+    expect(body).toMatch(/<select id="task-role" name="tasks"[^>]*>\s*<option value="admin" selected>Мои задачи/);
     expect(body).toMatch(/name="comment"[^>]*value="под"/);
     expect(body).toMatch(/name="qtyFrom"[^>]*value="2"/);
     expect(body).toContain('<option value="new" selected>');

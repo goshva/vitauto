@@ -35,7 +35,7 @@ export async function cloneSelection(c:Context, form:unknown, operation:string) 
       from line l join line_selection s on s.line_id=l.id and s.actor_id=$1
       where not l.deleted order by l.order_date,l.id for update of l,s`,[actor]);
     if (expected.size!==ids.length || versions.length!==ids.length || rows.length!==ids.length ||
-        rows.some(l=>l.operation!==operation || expected.get(l.id)!==l.version ||
+        rows.some(l=>l.operation!==(operation==='all'?rows[0].operation:operation) || expected.get(l.id)!==l.version ||
           l.process_id!==process || l.process_step!==step || ['closed','cancelled','refused'].includes(l.status)))
       throw new Problem(409,'selection_changed','Состав выбора, данные или шаг изменились. Обновите список.');
     await assertNoTransfer(db,ids);

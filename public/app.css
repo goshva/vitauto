@@ -876,7 +876,10 @@ dialog button.dialog-close:focus-visible { outline: 2px solid var(--accent); }
 .shipment-editor button { justify-self: end; }
 .card-car-picker { margin-block:8px; }
 .card-car-picker summary { cursor:pointer; overflow-wrap:anywhere; }
-.card-car-picker .car-editor { margin-top:8px; }
+.card-car-picker .car-editor { margin-top:8px; grid-template-columns:minmax(0,1fr) auto; }
+.car-editor button[data-icon]:not([hidden]),
+.line-services > button[data-icon]:not([hidden]) { width:58px; gap:5px !important; }
+.car-editor button .action-glyph { order:-1; }
 .car-editor select[name=carId] { height:7rem; padding:4px; }
 .car-editor option { padding:4px; }
 .car-preview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:10px; overflow-wrap:anywhere; }
@@ -1337,7 +1340,7 @@ tr[id^="invoice-"]:target, tr[id^="supply-"]:target { scroll-margin-top:100px; o
 .line-services small:not([hidden]) { display:block; color:var(--fg-2); }
 .line-services summary { color:var(--accent); cursor:pointer; font-weight:600; }
 .line-services input[type=search] { width:100%; margin-top:8px; }
-.line-services button { justify-self:start; }
+.line-services > button { place-self:end; }
 .service-options { max-height:190px; overflow:auto; margin:6px 0; }
 .service-options label:not([hidden]) { display:flex; align-items:center; gap:9px; cursor:pointer; padding:7px; border-radius:6px; }
 .service-options label:hover, .service-options label:has(:checked) { background:var(--accent-2); }

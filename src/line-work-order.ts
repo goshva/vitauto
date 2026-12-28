@@ -43,9 +43,9 @@ async function context(db:PoolClient | typeof pool, id:string, lock=false) {
       || stepAt(line.process_id,line.process_step)?.status!==line.status) return null;
   const {rows:cars}=await db.query(`select c.id,c.name,max(a.value_value) plate from car c
     left join car_attribute a on a.car_id=c.id and a.attr_kind='plate' and a.deleted_at is null
-    where not c.inactive and c.deleted_at is null and
+    where not c.inactive and c.deleted_at is null and (c.customer_id is null or c.customer_id=$3) and
       (c.id=$1 or ($1::uuid is null and ${plateKey('$2::text')}<>'' and ${plateKey('a.value_value')}=${plateKey('$2::text')}))
-    group by c.id limit 2`,[line.car,line.plate]);
+    group by c.id limit 2`,[line.car,line.plate,line.customer]);
   return {...line,vehicle:cars.length===1 ? cars[0] : null};
 }
 

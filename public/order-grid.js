@@ -40,8 +40,10 @@ document.addEventListener('click', event=>{
   if (button.hasAttribute('data-cancel-send')) return button.closest('dialog').close();
   if (!button.matches('[data-send-order],[data-all-ready]')) return;
   const dialog=button.closest('tr').querySelector('.send-dialog');
-  for (const box of dialog.querySelectorAll('input[name=group]'))
-    box.checked=true;
+  for (const box of dialog.querySelectorAll('input[name=group]')) {
+    if (!box.hasAttribute('data-receipt')) box.checked=true;
+    else if (!dialog.open) box.checked=false;
+  }
   countOrderSend(dialog);
   if (!dialog.open) dialog.showModal();
 });

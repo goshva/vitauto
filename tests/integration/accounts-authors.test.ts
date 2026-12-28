@@ -60,6 +60,9 @@ const post = (url: string, body: unknown, cookie = asManagerSession) =>
 
 beforeEach(async () => {
   await seedRefs();
+  await pool.query(`insert into app_user(login,password_hash,full_name,role) values
+    ('staff-store-2','disabled','Кладовщик 2','storekeeper'),('staff-manager-2','disabled','Менеджер 2','manager')
+    on conflict do nothing`);
   await seedExtra.clear();
   await seedProcess('happy');
   // СЧЁТЧИК ПОПЫТОК ВХОДА ОБНУЛЯЕМ. Он живёт в памяти процесса и считается по адресу:
@@ -72,14 +75,14 @@ beforeEach(async () => {
 describe('учётные записи', () => {
   test('четыре учётки заведены с теми логинами и ролями', async () => {
     const r = await pool.query<{ login: string; role: string }>(
-      `select login, role from app_user where active and deleted_at is null order by login`);
+      `select login, role from app_user where active and deleted_at is null and login=any($1) order by login`,[Object.keys(USERS)]);
     expect(r.rows.map((x) => `${x.login}:${x.role}`).sort()).toEqual([
       'admin:admin', 'manager:manager', 'mechanic:mechanic', 'store:storekeeper',
     ]);
   });
 
   test('пароли ХЕШИРОВАНЫ, а не лежат как есть', async () => {
-    const r = await pool.query<{ password_hash: string }>(`select password_hash from app_user`);
+    const r = await pool.query<{ password_hash: string }>(`select password_hash from app_user where login=any($1)`,[Object.keys(USERS)]);
     for (const row of r.rows) {
       expect(row.password_hash, 'пароль хранится открытым текстом').not.toContain('123');
       expect(row.password_hash.startsWith('$2'), 'хеш не bcrypt').toBe(true);
@@ -160,7 +163,7 @@ describe('ФТ п. 10 · снять резерв может только авт�
   /** Зарезервировать от имени вошедшего. */
   async function reserve(cookie: string): Promise<void> {
     await post('/stock/moves', {
-      nomenclatureId: NOM, warehouseId: WH, kind: 'reserve', quantity: '2',
+      nomenclatureId: NOM, warehouseId: WH, cellId:'88888888-8888-8888-8888-888888888802', kind: 'reserve', quantity: '2',
     }, cookie);
   }
 
@@ -178,13 +181,13 @@ describe('ФТ п. 10 · снять резерв может только авт�
     await reserve(store.cookie);
 
     // Второй пользователь с ТОЙ ЖЕ ролью — «система сверяет автора», а не роль.
-    const other = encodeSession({ userId: await userId('manager'), role: 'storekeeper' });
+    const other = encodeSession({ userId: await userId('staff-store-2'), role: 'storekeeper' });
     const r = await post('/stock/moves', {
-      nomenclatureId: NOM, warehouseId: WH, kind: 'unreserve', quantity: '1',
+      nomenclatureId: NOM, warehouseId: WH, cellId:'88888888-8888-8888-8888-888888888802', kind: 'unreserve', quantity: '1',
     }, `arm_session=${other}`);
 
     expect(r.status, 'чужой резерв снят').toBe(403);
-    expect(r.body.code).toBe('not_author');
+    expect(r.body.code).toBe('reserve_owner');
   });
 
   test('автор снимает свой резерв', async () => {
@@ -192,20 +195,21 @@ describe('ФТ п. 10 · снять резерв может только авт�
     await reserve(store.cookie);
 
     const r = await post('/stock/moves', {
-      nomenclatureId: NOM, warehouseId: WH, kind: 'unreserve', quantity: '1',
+      nomenclatureId: NOM, warehouseId: WH, cellId:'88888888-8888-8888-8888-888888888802', kind: 'unreserve', quantity: '1',
     }, store.cookie);
     expect(r.status, 'автор не смог снять свой резерв').toBe(201);
   });
 
-  test('администратор снимает любой резерв — у него полный доступ', async () => {
+  test('чужой резерв защищён и от снятия администратором', async () => {
     const store = await login('store', 'store123');
     await reserve(store.cookie);
 
     const admin = await login('admin', 'admin123');
     const r = await post('/stock/moves', {
-      nomenclatureId: NOM, warehouseId: WH, kind: 'unreserve', quantity: '1',
+      nomenclatureId: NOM, warehouseId: WH, cellId:'88888888-8888-8888-8888-888888888802', kind: 'unreserve', quantity: '1',
     }, admin.cookie);
-    expect(r.status).toBe(201);
+    expect(r.status).toBe(403);
+    expect(r.body.code).toBe('reserve_owner');
   });
 
   test('отказ не оставляет следа в движениях', async () => {
@@ -214,9 +218,9 @@ describe('ФТ п. 10 · снять резерв может только авт�
     const before = Number((await pool.query<{ n: string }>(
       `select count(*)::text n from stock_move`)).rows[0]!.n);
 
-    const other = encodeSession({ userId: await userId('manager'), role: 'storekeeper' });
+    const other = encodeSession({ userId: await userId('staff-store-2'), role: 'storekeeper' });
     await post('/stock/moves', {
-      nomenclatureId: NOM, warehouseId: WH, kind: 'unreserve', quantity: '1',
+      nomenclatureId: NOM, warehouseId: WH, cellId:'88888888-8888-8888-8888-888888888802', kind: 'unreserve', quantity: '1',
     }, `arm_session=${other}`);
 
     const after = Number((await pool.query<{ n: string }>(
@@ -249,7 +253,7 @@ describe('ФТ п. 20 · изменять документ может тольк
     const id = await order(manager.cookie);
 
     // Другой пользователь с ТОЙ ЖЕ ролью: менеджер менеджеру не указ.
-    const other = encodeSession({ userId: await userId('store'), role: 'manager' });
+    const other = encodeSession({ userId: await userId('staff-manager-2'), role: 'manager' });
     const r = await json(`/orders/${id}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ field: 'client_order_number', value: 'З-ЧУЖОЙ' }),
@@ -295,16 +299,20 @@ describe('ФТ п. 20 · изменять документ может тольк
     expect(view.status).toBe(200);
   });
 
-  test('документ БЕЗ автора правит любой с правом — он его заполняет', async () => {
+  test('заказ без автора доступен для изменения только администратору', async () => {
     const manager = await login('manager', 'manager123');
     const id = await order(manager.cookie);
     await pool.query(`update customer_order set author_id = null where id = $1`, [id]);
 
-    const store = encodeSession({ userId: await userId('store'), role: 'manager' });
+    const store = encodeSession({ userId: await userId('staff-manager-2'), role: 'manager' });
     const r = await json(`/orders/${id}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ field: 'client_order_number', value: 'З-НИЧЕЙ' }),
     }, `arm_session=${store}`);
-    expect(r.status, 'ничей документ оказался недоступен навсегда').toBe(200);
+    expect(r.status).toBe(403);
+    expect(r.body.code).toBe('not_author');
+    const admin=await login('admin','admin123');
+    expect((await json('/orders/'+id,{method:'PATCH',headers:{'content-type':'application/json'},
+      body:JSON.stringify({field:'client_order_number',value:'З-НИЧЕЙ'})},admin.cookie)).status).toBe(200);
   });
 });

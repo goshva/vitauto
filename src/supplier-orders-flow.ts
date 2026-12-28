@@ -71,12 +71,22 @@ function addTransition(
         return problemResponse(c,new Problem(409,'version_conflict','Заказ изменился. Обновите карточку.'));
       }
 
+      if(to==='cancelled'){
+        const {rows}=await client.query(`select l.receipt_id,exists(select 1 from stock_move m
+          where m.line_id=l.id and m.kind='receipt') as received from line l
+          where l.supplier_order_id=$1 and not l.deleted order by l.id for update`,[id]);
+        if(rows.some(r=>r.receipt_id || r.received)){
+          await client.query('rollback');
+          return problemResponse(c,new Problem(409,'receipt_exists','По заказу есть поступление. Проверьте приёмку и оформите возврат.'));
+        }
+      }
       const lineStatus = SUPPLIER_ORDER_STATES[to].lineStatus;
       const lines = lineStatus
         ? await client.query(
-            `update line set status = $2, version = version + 1, updated_at = now()
+            `update line set status = case when $3='cancelled' and process_id='cancel_supplier'
+              and process_step=8 and status='return' and return_id is null then status else $2 end, version = version + 1, updated_at = now()
               where supplier_order_id = $1 and not deleted`,
-            [id, lineStatus],
+            [id, lineStatus,to],
           )
         : { rowCount: 0 };
 

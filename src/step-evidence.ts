@@ -1,4 +1,4 @@
-import { incomingRequest } from './line-tasks.ts';
+import { incomingRequest,latestReview } from './line-tasks.ts';
 import {mixedSupply,linkedPurchase} from './mixed-receipt.ts';
 import { savePicking } from './picking.ts';
 import type { PoolClient } from 'pg';
@@ -13,10 +13,10 @@ export const attachmentSchema = z.object({
 });
 
 export async function saveStepEvidence(client: PoolClient, lineId: string, process: string, step: number,
-  nodes: string[], actor: string, facts: Record<string,string|null>, file?: z.infer<typeof attachmentSchema>) {
+  nodes: string[], actor: string, facts: Record<string,string|null>, file?: z.infer<typeof attachmentSchema>, sharedId?:string) {
   if (nodes.includes('M9') || nodes.includes('K3'))
     return savePicking(client,lineId,process,step,actor,nodes.includes('K3'),file);
-  const required = stepDocuments(nodes);
+  const required = stepDocuments(nodes,process==='cancel_supplier' && !facts.return);
   if (process === 'virtual_buy' && nodes.includes('A3') && file)
     required.push({ title:'Подтверждённый чек', link:undefined });
   if (!required.length) return [];
@@ -25,12 +25,12 @@ export async function saveStepEvidence(client: PoolClient, lineId: string, proce
     const reference = link && facts[link];
     if (!reference && !file) throw new Problem(409, 'document_required',
       `Для завершения шага ${step} требуется документ «${title}». Приложите файл или свяжите документ со строкой.`);
-    const bytes = file && Buffer.from(file.content, 'base64');
+    const bytes = file && !sharedId ? Buffer.from(file.content, 'base64') : null;
     if (bytes && bytes.length > MAX_FILE_BYTES) throw new Problem(413, 'file_size', 'Размер файла превышает 5 МБ.');
     const saved = await client.query<{ id: string }>(
       `insert into step_evidence(line_id,process_id,process_step,document_title,actor_id,reference,filename,contents)
        values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
-      [lineId,process,step,title,actor,file ? null : reference,file?.filename,bytes]);
+      [lineId,process,step,title,actor,sharedId ? 'evidence:'+sharedId : file ? null : reference,sharedId ? null : file?.filename,bytes]);
     ids.push(saved.rows[0]!.id);
   }
   return ids;
@@ -47,8 +47,12 @@ export async function batchFacts(client: Pick<PoolClient, "query">, ids:string[]
             case when ${linkedPurchase} then l.parent_line_id end as paired_sale,
             supply.parts::text parts,supply.synced::text synced,coalesce(supply.qty,l.quantity)::text buy,
             exists(select 1 from zone_task t where t.line_id=l.id and t.done_at is null)::text as pending,
+            case when l.process_id='virtual_buy' then (select decision from (${latestReview}) v) end virtual_review,
             so.status supplier_state, sh.status shipment_state, sh.number shipment_number, ret.status return_state,
-            ret.kind return_kind, wo.status work_state, rc.posted::text posted,
+            case when l.process_id='return_mgr' and exists(
+              select 1 from return_order peer join return_item ri on ri.return_id=peer.id and ri.line_id=l.id
+              where peer.source_return_id=ret.id and peer.kind='supplier' and peer.deleted_at is null)
+              then 'supplier' else ret.kind end return_kind, wo.status work_state, rc.posted::text posted,
             l.operation, l.quantity::text qty, l.nomenclature_id part, n.kind item_kind, l.supplier_id vendor,
             l.supplier_order_id order_id, so.number order_number, n.name item, n.article,
             case when l.process_id='mixed_order' and l.operation='sale' and l.process_step=3 then

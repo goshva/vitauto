@@ -1,6 +1,8 @@
 import {reserveZones} from './line-reservation.ts';
 import {purchaseFacts,availableAnalogs} from './purchase-facts.ts';
 import {historyBlock,analogsBlock} from './views/purchase.ts';
+import {organizationField} from './views/purchase.ts';
+import {purchaseOrganizations} from './supplier-draft.ts';
 import { physicalSupplier } from './supplier-draft.ts';
 import { Hono, type Context } from 'hono';
 import { pool } from './db.ts';
@@ -64,15 +66,16 @@ supplyUi.get('/ui/supply/:id/:detail', async c => {
   }
   const canOrder = !guard(c,'purchase.create') && !!r.part && !r.deliveries.length &&
     ['new','in_work','ordered'].includes(r.status) && r.buy>0 && r.buy===r.quantity;
+  const organization=canOrder ? organizationField(await purchaseOrganizations(r.id)) : '';
   const choices = offers.map(o=>`${esc(o.supplier)} · ${o.price==null?'Цена не указана':esc(o.price)+' ₽'} ·
     ${o.deliveryDays==null?'Срок не указан':o.deliveryDays+' дн.'}
-    ${canOrder?`<details><summary>Новая закупка</summary>
+    ${canOrder?`<details><summary>Новая закупка</summary>${organization}
       <p>${esc(r.name)} · ${r.buy} · ${esc(o.supplier)}</p>
       <button type="button" class="supply-action" data-action="buy" data-id="${r.id}" data-supplier="${o.supplierId}" data-offer="${o.id}" data-price="${esc(o.price)}" data-days="${o.deliveryDays??''}">Создать закупку</button>
     </details>`:''}`);
   if (canOrder && !offers.length) {
     const suppliers = await pool.query(`select id,name from counterparty cp where ${physicalSupplier} order by name`);
-    return c.html(hints+`<details><summary>Новая закупка</summary><p>${esc(r.name)} · ${r.buy}</p>
+    return c.html(hints+`<details><summary>Новая закупка</summary>${organization}<p>${esc(r.name)} · ${r.buy}</p>
       <label>Поставщик <select class="supply-vendor"><option value="">Выберите</option>${suppliers.rows.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
       <button type="button" class="supply-action" data-action="buy" data-id="${r.id}">Создать закупку</button></details>`);
   }

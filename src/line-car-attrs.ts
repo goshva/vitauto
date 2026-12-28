@@ -46,6 +46,7 @@ export async function bindLineCarAttrs(c: Context) {
       throw new Problem(409, 'car_missing', 'У строки нет автомобиля. Сначала выберите ТС (кнопка «Автомобиль»), затем заполняйте реквизиты.');
     }
 
+    if(attrs.vin) await db.query('update car set vin=$2,version=version+1,updated_at=now() where id=$1',[effectiveCarId,attrs.vin]);
     const newAttrs = { ...oldAttrs };
     for (const kind of ATTR_KINDS) {
       const cleaned = attrs[kind];

@@ -10,6 +10,7 @@ import { linesPage, wantsHtml } from './lines-ui.ts';
 import { filtersOf } from './lines-filters.ts';
 import { roleOf, userIdOf } from './auth.ts';
 import { actorOfId } from './selection.ts';
+import {requestedOperation} from './lines-view.ts';
 import type { FilterValues } from './views/filters.ts';
 import { startScheduler, stopScheduler } from './scheduler.ts';
 import { pool } from './db.ts';
@@ -17,7 +18,7 @@ import { uuid } from './domain/uuid.ts';
 import { Problem, problemResponse } from './problem.ts';
 import { requestId } from './request-id.ts';
 import { idempotency } from './idempotency.ts';
-import { requireSession } from './session-guard.ts';
+import { requireSession, activeSession } from './session-guard.ts';
 import { csrfGuard } from './csrf-guard.ts';
 import { loginRateLimit } from './rate-limit.ts';
 import type { AppEnv } from './env.ts';
@@ -49,6 +50,7 @@ app.use('*', async (c, next) => {
 app.use('*', csrfGuard);
 // Ограничение частоты входа — только на отправку формы входа.
 app.use('/login', loginRateLimit);
+app.use('/account/password',loginRateLimit);
 app.use('*', idempotency);
 
 // Статика: HTMX и таблица стилей лежат локально. Прототип обязан работать без сети — иначе «1С вне контура» превращается в «CDN вне контура». rewriteRequestPath обязателен: без него `/static/app.css` ищется как `public/static/app.css` и отдаётся 404 (проверено).
@@ -102,12 +104,12 @@ app.get('/line', async c => {
 });
 app.get('/lines', async (c, next) => {
   if (!wantsHtml(c)) return next();
-  const view = c.req.query('view');
+  const view = requestedOperation(c);
   // Отбор передаётся и на СТРАНИЦУ: панель отбора живёт внутри области списка и
   // перерисовывается вместе с ней, поэтому её значения приходят с сервера, а не хранятся
   // в полях браузера. Ссылку с отбором можно переслать — она откроется тем же списком.
   return c.html(await linesPage(
-    view === 'purchases' ? 'purchase' : 'sale',
+    view,
     filtersOf(c.req.query()) as FilterValues,
     // Роль передаётся на страницу: по ней таблица решает, какие колонки показывать.
     // Без неё страница показала бы всё, а фрагмент после отметки — скрыл: таблица
@@ -159,7 +161,7 @@ if (import.meta.main) {
   const server = Bun.serve({
     port,
     hostname: '127.0.0.1',
-    fetch(req, server) {
+    async fetch(req, server) {
       const url = new URL(req.url);
       // Дать поиску вернуть ошибку БД (statement_timeout 30 с) до закрытия сокета.
       if (url.pathname === '/lines' || url.pathname.startsWith('/ui/lines/') ||
@@ -167,8 +169,8 @@ if (import.meta.main) {
         server.timeout(req, 35);
       }
       if (url.pathname === '/ws') {
-      const wsRole = wsRoleFromCookie(req.headers.get('cookie'));
-      if (!wsRole) return new Response('ws: вход обязателен', { status: 401 });
+      const raw=req.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`))?.[1];
+      if (!await activeSession(raw)) return new Response('ws: вход обязателен', { status: 401 });
       server.upgrade(req);
       return undefined; // upgrade → websocket с известной ролью (проверена выше; Gate G4)
     }

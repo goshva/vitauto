@@ -7,7 +7,7 @@
   const forms = [
     '#stock-filters', '#invoice-filters', '[data-testid="audit-filters"]',
     '[data-testid="report-period"]', '[data-testid="find-form"]',
-    '.order-controls form', '.oa-orders form', 'form[action="/directories"][method="get"]', '.ms-search',
+    '.order-controls form', '.oa-orders form', 'form[action="/directories"][method="get"]:not(.vehicle-search)', '.ms-search',
   ];
   const node = (tag, text, cls) => {
     const el = document.createElement(tag);

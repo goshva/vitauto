@@ -5,7 +5,7 @@ import { seedExtra, seedRefs } from '../../db/seed.ts';
 
 // Экраны автопарка, счетов и склада (Q2, Q6). Тесты до реализации.
 //
-// Проверяется не «страница открылась», а что оператор ВИДИТ нужное: причину ТО
+// Проверяется не «страница открылась», а что оператор ВИДИТ нужное: закрепление
 // словами, состояние счёта, остаток с местом хранения. Экран, где всё это надо
 // додумывать, бесполезен.
 
@@ -59,10 +59,10 @@ describe('экран автопарка /fleet', () => {
     expect(body).toContain('А123ВС777');
   });
 
-  test('машина, которой пора на ТО, помечена причиной', async () => {
-    const { body } = await html('/fleet');
-    expect(body).toContain('data-testid="due-АВТ-003"');
-    expect(body).toContain('по пробегу');
+  test('список показывает закрепление вместо нормативов',async()=>{
+    const {body}=await html('/fleet');
+    expect(body).toContain('Сотрудник');
+    expect(body).not.toContain('До ТО');
   });
 
   test('каждая строка ведёт в карточку', async () => {
@@ -78,32 +78,15 @@ describe('экран автопарка /fleet', () => {
     expect(all.body).toContain('АВТ-002');
   });
 
-  test('есть ссылка на список ТО', async () => {
-    const { body } = await html('/fleet');
-    expect(body).toContain('href="/fleet/maintenance"');
-  });
-});
-
-describe('список ТО /fleet/maintenance', () => {
-  test('показывает три машины с причинами', async () => {
-    const { status, body } = await html('/fleet/maintenance');
-    expect(status).toBe(200);
-    expect(body).toContain('data-testid="page-maintenance"');
-
-    // Причины на языке оператора.
-    expect(body).toContain('по пробегу');
-    expect(body).toContain('по сроку');
-    expect(body).toContain('ТО не делали');
-  });
-
-  test('машина без необходимости ТО в список не попадает', async () => {
-    const { body } = await html('/fleet/maintenance');
-    expect(body).not.toContain('АВТ-002, ГАЗель');
+  test('клиентские машины доступны отдельно',async()=>{
+    const {body}=await html('/fleet');
+    expect(body).toContain('href="/directories?kind=client-cars"');
+    expect(body).not.toContain('/fleet/maintenance');
   });
 });
 
 describe('карточка ТС /fleet/:id', () => {
-  test('открывается и показывает пробег и срок ТО', async () => {
+  test('открывается и показывает пробег', async () => {
     const { status, body } = await html(`/fleet/${CAR_DUE_KM}`);
     expect(status).toBe(200);
     expect(body).toContain('data-testid="page-fleet-card"');
@@ -117,10 +100,11 @@ describe('карточка ТС /fleet/:id', () => {
     expect(body).toContain('Нарядов по этой машине ещё не было');
   });
 
-  test('есть форма отметки о выполненном ТО', async () => {
-    const { body } = await html(`/fleet/${CAR_DUE_KM}`);
-    expect(body).toContain('data-testid="service-done"');
-    expect(body).toContain('hx-post="/ui/fleet/service"');
+  test('карточка показывает закрепление и форму передачи',async()=>{
+    const {body}=await html('/fleet/'+CAR_DUE_KM);
+    expect(body).toContain('Сотрудник');
+    expect(body).toContain('/ui/fleet/assign');
+    expect(body).not.toContain('service-done');
   });
 
   test('несуществующая машина → 404 со ссылкой назад', async () => {
@@ -129,20 +113,6 @@ describe('карточка ТС /fleet/:id', () => {
     expect(body).toContain('href="/fleet"');
   });
 
-  test('отметка о ТО через экран снимает машину со списка', async () => {
-    const before = await html('/fleet/maintenance');
-    expect(before.body).toContain('АВТ-003');
-
-    const done = await request('/ui/fleet/service', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ carId: CAR_DUE_KM, view: 'fleet' }).toString(),
-    });
-    expect(done.status).toBe(200);
-
-    const after = await html('/fleet/maintenance');
-    expect(after.body, 'машина осталась в списке ТО').not.toContain('АВТ-003');
-  });
 });
 
 describe('экран счетов /invoices', () => {

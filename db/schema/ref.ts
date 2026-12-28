@@ -161,6 +161,7 @@ export const contract = pgTable(
 );
 
 export const organization = pgTable('organization', {
+  counterpartyId: uuid('counterparty_id').unique().references(()=>counterparty.id),
   inactive: boolean('inactive').notNull().default(false),
   id: uuid('id').primaryKey().defaultRandom(),
   code: text('code'),

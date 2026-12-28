@@ -477,6 +477,27 @@
       "when": 1798894800000,
       "tag": "0067_customer_details",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798981200000,
+      "tag": "0068_car_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1799067600000,
+      "tag": "0069_employee_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1799154000000,
+      "tag": "0070_organization_counterparty",
+      "breakpoints": true
     }
   ]
 }

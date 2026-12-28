@@ -44,9 +44,13 @@ export const catalogs: Directory[] = [
   {key:'supplier-contracts',title:'Договоры поставщиков',singular:'договор',table:'contract',
     filter:"kind='supplier'",fixed:{kind:'supplier'},
     fields:[name,ref('counterparty_id','Поставщик','suppliers',true),text('contract_no','Номер договора'),date('contract_date','Дата договора'),org,code]},
-  {key:'fleet',title:'Автопарк',singular:'автомобиль',table:'car',
+  {key:'client-cars',title:'Клиентские авто',singular:'автомобиль клиента',table:'car',filter:'customer_id is not null',
+    fields:[name,ref('customer_id','Заказчик','customers',true),{key:'plate',label:'Госномер',type:'plate'},
+      text('brand','Марка'),text('model','Модель'),text('vin','VIN (ХТС)'),integer('year','Год выпуска'),
+      text('aggregate','Агрегат'),text('chassis','№ Шасси'),text('engine','Двигатель'),code]},
+  {key:'fleet',title:'Автопарк',singular:'автомобиль',table:'car',filter:'customer_id is null',
     fields:[name,{key:'plate',label:'Госномер',type:'plate'},text('vin','VIN'),integer('year','Год выпуска'),
-      integer('mileage','Пробег, км'),dept,
+      integer('mileage','Пробег, км'),dept,ref('employee_id','Закреплён за сотрудником','employees'),
       text('brand','Марка'),text('model','Модель'),text('aggregate','Агрегат'),
       text('chassis','№ Шасси'),text('engine','Двигатель'),code]},
   {key:'nomenclature',title:'Номенклатура',singular:'позицию',table:'nomenclature',
@@ -84,13 +88,16 @@ export const catalogs: Directory[] = [
   {key:'departments',title:'Подразделения',singular:'подразделение',table:'department',admin:true,fields:[name,code]},
   {key:'employees',title:'Сотрудники',singular:'сотрудника',table:'employee',admin:true,
     fields:[text('full_name','ФИО',true),dept,text('position','Должность'),
-      {key:'role',label:'Роль',required:true,options:{manager:'Менеджер',mechanic:'Механик',storekeeper:'Кладовщик',admin:'Администратор',municipality:'Муниципалитет'}},
+      {key:'role',label:'Роль',required:true,options:{manager:'Менеджер',mechanic:'Механик',storekeeper:'Кладовщик',admin:'Администратор'}},
       text('phone','Телефон'),{key:'email',label:'Электронная почта',type:'email'}]},
-  {key:'maintenance',title:'Нормы ТО',singular:'норму ТО',table:'maintenance_rule',admin:true,
-    fields:[name,code,integer('mileage_interval','Интервал, км'),integer('day_interval','Интервал, дней'),decimal('norm_hours','Нормо-часы')]},
+
 ];
 
 export const byKey = (key: string) => catalogs.find(d => d.key === key);
+// Обе формы сохраняют свои поля и правила доступа, список у них общий.
+export const vehicleColumns = ['name','plate','brand','model','vin','customer_id','employee_id','department_id',
+  'year','mileage','aggregate','chassis','engine','code'].map(key=>
+    [...byKey('client-cars')!.fields,...byKey('fleet')!.fields].find(f=>f.key===key)!);
 export const activity = (d:Directory) => d.table==='service_kind' ? 'active' : 'not inactive';
 export const condition = (d:Directory,all=false) => 'deleted_at is null' + (d.filter ? ' and '+d.filter : '')
   + (all ? '' : ' and '+activity(d));

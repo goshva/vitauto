@@ -40,6 +40,7 @@ import { zones } from './zones.ts';
 import { unidentified } from './unidentified.ts';
 import { processesUi } from './processes-ui.ts';
 import { fleet } from './fleet.ts';
+import { roleOf } from './auth';
 import { fleetUi, fleetCardPage, fleetMissingPage } from './fleet-ui.ts';
 import { invoicesUi } from './invoices-ui.ts';
 import { stockUi } from './stock-ui.ts';
@@ -158,7 +159,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>): void {
   app.get('/fleet/:id', async (c, next) => {
     if (!wantsHtml(c)) return next();
     const id = c.req.param('id');
-    const page = await fleetCardPage(id);
+    const page = await fleetCardPage(id,['manager','admin'].includes(roleOf(c)));
     return page ? c.html(page) : c.html(fleetMissingPage(id), 404);
   });
 

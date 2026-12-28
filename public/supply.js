@@ -29,7 +29,9 @@ document.addEventListener('click', async event => {
     if (action === 'buy') {
       const vendor = supplier || btn.parentElement.querySelector('.supply-vendor')?.value;
       if (!vendor) throw Error('Выберите поставщика.');
-      const order = {lineId:id,supplierId:vendor,offerId:offer};
+      const organizationId=btn.parentElement.querySelector('[name="organizationId"]')?.value;
+      if (!organizationId) throw Error('Выберите организацию.');
+      const order = {lineId:id,supplierId:vendor,offerId:offer,organizationId};
       if (offer) order.offerTerms={price:btn.dataset.price,days:btn.dataset.days===''?null:Number(btn.dataset.days)};
       if (btn.dataset.days) {
         const date = new Date();

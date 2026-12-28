@@ -1,8 +1,15 @@
-import { expect,test } from 'bun:test';
+import { beforeAll,expect,test } from 'bun:test';
 import { request } from '../helpers/request.ts';
 import { pool } from '../../src/db.ts';
 import { catalogs } from '../../src/directory-spec.ts';
 import { seedRefs } from '../../db/seed.ts';
+
+beforeAll(async()=>{
+  await seedRefs();
+  await pool.query(`insert into app_user(id,login,password_hash,full_name,role)
+    values ('11111111-aaaa-1111-1111-111111111105','test-municipality','disabled','Тестовый клиент','municipality')
+    on conflict(id) do nothing`);
+});
 
 const get = (kind:string,role='admin') => request('/directories?kind='+kind,{},role);
 const add = (kind:string,values:Record<string,string>,role='admin') =>
@@ -50,9 +57,9 @@ test('Записи всех справочников, привязка дого�
   try {
     const name = 'Заказчик '+crypto.randomUUID().slice(0,8);
     const fields: Record<string,Record<string,string>> = {
-      employees:{full_name:'Иван Иванов',role:'manager'},
+      employees:{full_name:'Иван Иванов',role:'manager',login:'test-'+crypto.randomUUID(),initialPassword:crypto.randomUUID()},
       fleet:{plate:'А001АА77',mileage:'44',year:'2021'},nomenclature:{kind:'good',article:'TEST'},
-      contracts:{contract_date:'2026-12-01'},maintenance:{day_interval:'100'},
+      contracts:{contract_date:'2026-12-01'},
     };
     for (const d of [...catalogs].sort((a,b)=>Number(a.fields.some(f=>f.ref&&f.required))-Number(b.fields.some(f=>f.ref&&f.required)))) {
       const role=d.admin?'admin':'manager';
@@ -94,7 +101,8 @@ test('Записи всех справочников, привязка дого�
     // Отдельные тесты рассчитывают число машин и выбирают первую норму ТО.
     for (const key of Object.keys(ids).reverse()) {
       const table=catalogs.find(d=>d.key===key)!.table;
-      if (key==='fleet') await pool.query('delete from car_attribute where car_id=$1',[ids[key]]);
+      if(key==='employees') await pool.query('delete from app_user where employee_id=$1',[ids[key]]);
+      if (key==='fleet' || key==='client-cars') await pool.query('delete from car_attribute where car_id=$1',[ids[key]]);
       await pool.query('delete from '+table+' where id=$1',[ids[key]]);
     }
   }

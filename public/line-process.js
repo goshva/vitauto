@@ -1,3 +1,13 @@
+function purchaseOrganization(card,label) {
+  const select=document.createElement('select');
+  select.name='organizationId';
+  select.required=true;
+  label.append(select);
+  select.add(new Option('Выберите организацию',''));
+  for (const o of card.organizations || []) select.add(new Option(o.name,o.id,false,o.preferred || card.organizations.length===1));
+  return select;
+}
+
 function documentZone(card,label,defaultName) {
   const field=document.createElement('label');
   field.textContent=label+' ';
@@ -562,6 +572,7 @@ function renderMixedPurchase(panel,card,send,refreshStock) {
   if (vendors.length) {
     const row=add('div','');
     row.className='virtual-purchase';
+    const organization=purchaseOrganization(card,add('label','Организация',row));
     const select=add('select','',add('label','Поставщик и срок поставки',row));
     for (const [i,v] of vendors.entries()) select.add(new Option(v.name+(v.offerId?' · '+money(Number(v.price))+
       (v.days==null?'':' · '+v.days+' дн.'):' · указать цену'),String(i)));
@@ -591,7 +602,8 @@ function renderMixedPurchase(panel,card,send,refreshStock) {
     select.onchange();
     button.onclick=async()=>{
       const v=vendors[select.selectedIndex];
-      const mixedBuy={stock,buy,supplierId:v.id,offerId:v.offerId,days:v.days,price:amount()};
+      if (!organization.reportValidity()) return;
+      const mixedBuy={organizationId:organization.value,stock,buy,supplierId:v.id,offerId:v.offerId,days:v.days,price:amount()};
       if (!await lineWarnings.ask(button,'Создать закупку?', 'M2',stock?'M3 и новая строка M4':'M4',
         'Будет создан черновик заказа поставщику. Переход на P1 выполняется отдельно.',card.number,{
           item:[card.item.article,card.item.name,summary.textContent].filter(Boolean).join(' · '),
@@ -930,6 +942,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
       add('strong','Новая закупка');
       add('p',part);
       if (!p.suppliers.length) { add('p','Нет действующих поставщиков.'); return; }
+      const organization=purchaseOrganization(card,add('label','Организация'));
       const label = add('label','Поставщик');
       const select = document.createElement('select');
       select.name = 'supplierId';
@@ -945,7 +958,7 @@ function renderLineProcess(panel, card, send, refreshStock) {
       refresh();
       button.onclick = async () => {
         const supplierId = select.value;
-        if (!supplierId) return;
+        if (!supplierId || !organization.reportValidity()) return;
         const quantity = [Number(p.quantity).toLocaleString('ru-RU'),card.item.unit].filter(Boolean).join(' ');
         const money = value => Number(value).toLocaleString('ru-RU',{style:'currency',currency:'RUB'});
         const price = p.costPrice == null ? 'Не указана' : money(p.costPrice);
@@ -955,12 +968,12 @@ function renderLineProcess(panel, card, send, refreshStock) {
           'Заказ будет создан только для этой строки. Цена берётся из строки. Переход на P1 выполняется отдельно.',
           card.number || 'Строка заказа',{
             field:'Поставщик',item:[p.article,p.name].filter(Boolean).join(' · '),action:'Создать закупку',
-            extra:[['Заказ поставщику','Не создан','Будет создан'],['Количество',quantity,quantity],
+            extra:[['Организация','—',organization.selectedOptions[0].text],['Заказ поставщику','Не создан','Будет создан'],['Количество',quantity,quantity],
               ['Цена за единицу',price,price],['Сумма закупки',total,total],
               ['Статус',card.statusTitle,card.statusTitle],['Этап',stage,stage]]
           })) return;
         button.disabled = true;
-        try { await send('/supplier-orders',{lineId:card.id,supplierId,cardVersion:card.version,confirmed:true}); }
+        try { await send('/supplier-orders',{lineId:card.id,supplierId,organizationId:organization.value,cardVersion:card.version,confirmed:true}); }
         finally { refresh(); }
       };
       return;

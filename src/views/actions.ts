@@ -20,9 +20,9 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
   const transfers=warehouse ? lines.filter(l=>!excluded.has(l.id) && l.unseenTask) : [];
   const review=transfers.length && new Set(transfers.map(l=>l.orderKey)).size===1
     ? `<button type="button" class="open-line-card" data-testid="review-transfers" data-line="${esc(transfers[0]!.id)}">Открыть задание № ${esc(transfers[0]!.position ?? '')} · Осталось просмотреть ${transfers.length}</button>` : '';
-  const canReserve=ctx.view==='sale' && ['admin','manager'].includes(ctx.role??'') && count>0;
+  const canReserve=(ctx.view==='sale' || (ctx.view==='all' && lines.every(l=>l.operation==='sale'))) && ['admin','manager'].includes(ctx.role??'') && count>0;
   const reserve=canReserve ? `<span class="reserve-selection" data-reserve-lines="${esc(JSON.stringify(lines.map(({id,version})=>({id,version}))))}">
-    <button type="button" data-bulk-reserve="full"${hidden?' disabled':''} title="Зарезервировать"><span class="order-mini">${icon('reserve')}</span><span class="order-long">Зарезервировать</span></button>
+    ${lines.some(l=>l.reserveNeeded)?'':'<button type="button" data-bulk-reserve="full"' + (hidden?' disabled':'')+' title="Зарезервировать"><span class="order-mini">'+icon('reserve')+'</span><span class="order-long">Зарезервировать</span></button>'}
     <button type="button" data-bulk-reserve="partial"${hidden?' disabled':''} title="Резерв с дозаказом"><span class="order-mini">${icon('reorder')}</span><span class="order-long">Резерв с дозаказом</span></button>
     <output role="status"></output></span>` : '';
   const clearHidden=(warehouse || canReserve) && hidden ? `<button type="button" hx-post="/ui/lines/select-page"
@@ -58,14 +58,14 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
   const groups = new Map<string,MarkedLine[]>();
   if (!hidden && new Set(lines.map(l=>l.orderKey)).size===1) {
     for (const l of eligible) {
-      const key=JSON.stringify([l.processId,l.processStep,l.result,!!l.intake]);
+      const key=JSON.stringify([l.processId,l.processStep,l.result,!!l.intake,l.nextStep,l.receiptShipment]);
       if (!groups.has(key)) groups.set(key,[]);
       groups.get(key)!.push(l);
     }
   }
   const pick = [...groups.values()].filter(g=>g.length<count).map(g=>{
     const first=g[0]!;
-    const label=first.issueId?'ведомость № '+first.issueNumber:first.purchaseReady?'строки для закупки':first.draftReady?'строки к ведомости':first.draftId?'передачу на K5':
+    const label=first.receiptShipment?'ведомость № '+first.receiptNumber:first.issueId?'ведомость № '+first.issueNumber:first.purchaseReady?'строки для закупки':first.draftReady?'строки к ведомости':first.draftId?'передачу на K5':
       (stepAt(first.processId!,first.processStep!)?.nodes.join('+') ?? 'этот этап');
     const params={ids:lines.filter(l=>!g.includes(l)).map(l=>l.id).join(','),selected:'false'};
     return `<button type="button" class="pick-ready" data-testid="pick-ready"
@@ -77,8 +77,9 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
     selectedOf = 0;
     hint = 'Строки находятся на разных этапах. Оставьте одну группу для общего перехода.';
   }
-  const reportLabel = issuing ? 'Строки к выдаче · '+checked.length : warehouse ? 'Задания по строкам · '+checked.length : purchasing ? 'Готовы к закупке · '+eligible.filter(l=>l.purchaseReady).length+' из '+checked.length : drafting ? 'Готовы к оформлению ведомости · '+draftCount+' из '+checked.length : 'Готовы к переходу · '+ready+' из '+checked.length;
-  const concise = !issuing && !warehouse && !purchasing && !drafting;
+  const needsFile = checked.length>0 && checked.every(l=>l.attachmentNeeded && !l.checks!.length);
+  const reportLabel = needsFile ? 'Нужен документ · '+checked.length : issuing ? 'Строки к выдаче · '+checked.length : warehouse ? 'Задания по строкам · '+checked.length : purchasing ? 'Готовы к закупке · '+eligible.filter(l=>l.purchaseReady).length+' из '+checked.length : drafting ? 'Готовы к оформлению ведомости · '+draftCount+' из '+checked.length : 'Готовы к переходу · '+ready+' из '+checked.length;
+  const concise = !needsFile && !issuing && !warehouse && !purchasing && !drafting;
   const report = checked.length ? `<details class="batch-review order-commands">
     <summary title="${esc(reportLabel)}">${concise ? `<span class="order-mini" aria-hidden="true">${icon('tasks')} ${ready}/${checked.length}</span><span class="order-long">${reportLabel}</span>` : reportLabel}</summary>
     <ul class="command-list">${checked.map((l,i)=>`<li>
@@ -97,7 +98,7 @@ export function actionsPanel(lines: MarkedLine[], ctx: ActionsContext = {}): str
       ${supplierLinks}
       ${steps}
       <span class="hint" role="status" data-testid="actions-hint">${selectedOf ? `<span class="order-long">${esc(hint)}</span>` : esc(hint)}</span>
-      ${hidden ? `<a data-testid="reveal-selection" href="/lines?view=${ctx.view==='purchase'?'purchases':'sales'}&amp;tasks=all&amp;marked=true">Показать</a>` : ''}
+      ${hidden ? `<a data-testid="reveal-selection" href="/lines?view=${ctx.view==='purchase'?'purchases':ctx.view==='all'?'all':'sales'}&amp;tasks=all&amp;marked=true">Показать</a>` : ''}
       ${count ? `<button type="button" class="selection-clear" data-testid="unmark-all"
         hx-post="/ui/lines/unmark" hx-include="#lines-filter" hx-target="#lines-panel" hx-swap="outerHTML" title="Снять выбор"><span class="order-mini">${icon('close')}</span><span class="order-long">Снять выбор</span></button>` : ''}
       ${printPanel()}

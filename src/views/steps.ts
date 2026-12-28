@@ -2,8 +2,9 @@ import { commonPlan } from '../domain/shipment-plan.ts';
 import { canConfirmPicking, customerReceiptStep,managerRecords } from '../domain/step-move.ts';
 import { icon } from './icons.ts';
 import { esc } from './html.ts';
-import { stepDocuments } from '../domain/step-documents.ts';
+import { sharedStepDocument, stepDocuments } from '../domain/step-documents.ts';
 import { processById, ROLE_TITLES } from '../domain/process-map.ts';
+import {organizationField} from './purchase.ts';
 import { stepAt, neighbours, type StepInfo } from '../domain/step-move.ts';
 
 import type { MarkedLine } from './chain.ts';
@@ -64,7 +65,11 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
 
   const step = processById(point.processId)?.steps.find(s => s.n === point.step);
   if (!step) return '';
-  if (customerReceiptStep(point.processId,point.step)) return '<span>N2a · Получение отмечает менеджер в карточке строки</span>';
+  const virtual=point.processId==='virtual_buy' && step.nodes.includes('M13');
+  const receipt=customerReceiptStep(point.processId,point.step);
+  if(receipt && role!=='manager' && role!=='admin') return '<span>N2a · Получение отмечает менеджер или администратор</span>';
+  const reserve=lines.some(l=>l.reserveNeeded);
+  const next=stepAt(point.processId,lines[0]!.nextStep??point.step+1);
   const intake = lines.every(l=>l.intake) && (role==='manager' || role==='admin');
   const owned = !role || (role==='manager' && managerRecords(step.nodes)) || role==='admin' || step.roles.includes(role==='mechanic'?'chief_mechanic':role);
   const first = lines[0]!;
@@ -85,12 +90,13 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
     const items=JSON.stringify(lines.map(l=>({id:l.id,version:l.version})));
     const chosen=lines.find(l=>l.vendorId)?.vendorId;
     return `<div class="steps-panel" data-testid="steps-panel">
+      ${organizationField(first.organizations??[],'purchase-organization')}
       <label>Поставщик <select id="purchase-supplier" name="purchaseSupplier" required>
         <option value="">Выберите поставщика</option>
         ${first.vendors.map(v=>`<option value="${esc(v.id)}"${chosen===v.id?' selected':''}>${esc(v.name)}</option>`).join('')}
       </select></label>
       <button type="button" class="primary" data-testid="prepare-purchase"
-        hx-post="/ui/lines/prepare-purchase" hx-include="#lines-filter,#purchase-supplier" hx-validate="true"
+        hx-post="/ui/lines/prepare-purchase" hx-include="#lines-filter,#purchase-supplier,#purchase-organization" hx-validate="true"
         hx-vals="${esc(JSON.stringify({items,orderScope,confirmed:'true'}))}"
         hx-confirm="Создать один заказ выбранному поставщику по строкам № ${esc(lines.map(l=>l.position).join(', '))}? Заказ останется на M4 для проверки."
         hx-disabled-elt="this, .row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">
@@ -114,12 +120,15 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
         hx-disabled-elt="this, .row-mark, .page-mark" hx-target="#lines-panel" hx-swap="outerHTML">
         Сформировать ведомость (${lines.length})</button></div>`;
   }
-  const document=first.purchaseId && lines.every(l=>l.purchaseId===first.purchaseId)
+  const document=point.processId==='cancel_supplier' && step.nodes.includes('M16')
+    ? [...new Map(lines.filter(l=>l.purchaseId).map(l=>[l.purchaseId,l.purchaseNumber])).entries()]
+      .map(([id,number])=>`<a target="_blank" href="/documents/supplier-orders/${esc(id)}">Заказ поставщику № ${esc(number??'')}</a>`).join(' ')
+    : first.purchaseId && lines.every(l=>l.purchaseId===first.purchaseId)
     ? `<a target="_blank" href="/documents/supplier-orders/${esc(first.purchaseId)}">Заказ поставщику № ${esc(first.purchaseNumber??'')}</a>`
     : dispatch && first.draftId && lines.every(l=>l.draftId===first.draftId)
     ? `<a target="_blank" href="/documents/shipments/${esc(first.draftId)}">Ведомость № ${esc(first.draftNumber??'')}</a>
        <a target="_blank" href="/documents/shipments/${esc(first.draftId)}/print">Печать ведомости</a>` : '';
-  const required = intake || dispatch || step.nodes.includes('K5') ? [] : stepDocuments(step.nodes);
+  const required = intake || dispatch || step.nodes.includes('K5') || (point.processId==='cancel_supplier' && step.nodes.includes('M16')) ? [] : stepDocuments(step.nodes);
   const clone = previous && owned && !hidden && lines.every(l=>l.version) ? `
     <details class="order-commands clone-menu">
       <summary aria-label="Вернуться на шаг ${previous.n} в новых строках" title="Вернуться на шаг ${previous.n} · ${esc(stepLabel(previous))}">${icon('back')}</summary>
@@ -139,14 +148,20 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
         <button type="submit" data-testid="create-clones">Начать заново с шага ${previous.n}</button>
       </form>
     </details>` : '';
-  const destination = intake && nb.forward?.nodes.includes('M1')
+  const destination = virtual && role==='manager' ? 'M13 · На согласование администратору' : intake && nb.forward?.nodes.includes('M1')
     ? 'M1 · Регистрация в Vitauto → M2 · Подбор по заказу клиента'
-    : nb.forward ? stepLabel(nb.forward) : '';
+    : next ? stepLabel(next) : '';
   const photo = step?.nodes.includes('K3');
   const allowed = dispatch && role ? role==='manager' : photo && role ? canConfirmPicking(role) : owned || intake;
-  const action = dispatch ? 'Передать кладовщику → K5' : photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Далее → '+destination;
-  const prompt = dispatch ? 'Передать выбранные строки кладовщику без списания товара?' : photo ? 'Подтвердить сборку всех выбранных строк от вашего имени?' : step?.nodes.includes('M9') ? 'Сформировать задание по каждой строке?' : '';
-  const upload = !allowed ? '' : nb.forward && photo && lines.length === 1
+  const action = virtual ? (role==='manager'?'Передать администратору':'Подтвердить закупку')+' ('+lines.length+')' : receipt ? 'Подтвердить получение клиентом ('+lines.length+')' :
+    reserve ? 'Зарезервировать → M3 ('+lines.length+')' : dispatch ? 'Передать кладовщику → K5' : photo ? 'Подтвердить комплектацию' : step?.nodes.includes('M9') ? 'Сформировать задание → K3' : 'Далее → '+destination;
+  const shared=lines.length>1 && sharedStepDocument(point.processId,step.nodes) && lines.some(l=>l.attachmentNeeded);
+  const prompt = virtual ? action+' по всем выбранным строкам?' : shared ? 'Приложить документ ко всем выбранным строкам и выполнить переход?' : receipt ? 'Клиент получил все выбранные позиции по ведомости № '+(first.receiptNumber??'')+'?' :
+    reserve ? 'Зарезервировать товар по всем выбранным строкам?' : dispatch ? 'Передать выбранные строки кладовщику без списания товара?' : photo ? 'Подтвердить сборку всех выбранных строк от вашего имени?' : step?.nodes.includes('M9') ? 'Сформировать задание по каждой строке?' : '';
+  const upload = !allowed ? '' : shared
+    ? `<label class="step-evidence">Общий документ · ${esc(required[0]!.title)} · до 5 МБ
+        <input type="file" name="evidence" id="step-evidence" required></label>`
+    : nb.forward && photo && lines.length === 1
     ? '<label class="step-evidence">Фото до 5 МБ (необязательно)<input type="file" accept="image/jpeg,image/png,image/webp" id="step-evidence" name="evidence"></label>'
     : nb.forward && required.length && !photo
     ? lines.length > 1
@@ -157,9 +172,11 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
     : '';
   const performer = esc(photo?'Кладовщик':step.roles.map(r=>ROLE_TITLES[r] ?? r).join(', '));
   const forward = nb.forward && !allowed ? `<span class="step-owner" title="Выполняет — ${performer}"><span class="order-mini">${icon('user')}</span><span class="order-long">Выполняет — </span><span class="performer">${performer}</span></span>` : nb.forward
-    ? `<button type="button" data-testid="step-next" data-step-warning="${esc(point.processId+'.'+point.step)}" data-warning-key="batch.${esc(point.processId)}.${point.step}" data-action-label="${esc(action)}" data-prompt="${prompt}" data-from="${esc(step?.titles.join(' / ') ?? '')}" data-to="${esc(destination)}"
-        hx-post="/ui/lines/step" hx-encoding="multipart/form-data" hx-include="[id='lines-filter'],[id='step-evidence']"${hidden || lines.some(l=>l.checks?.length) ? ' disabled' : ''}
-        hx-vals="${esc(JSON.stringify({ dir: 'next', orderScope, ids: lines.map(l => l.id).join(','), process: point.processId, step: point.step }))}"
+    ? `<button type="button" data-testid="step-next" data-step-warning="${esc(point.processId+'.'+point.step)}" data-warning-key="batch.${esc(point.processId)}.${point.step}" data-action-label="${esc(action)}" data-prompt="${esc(prompt)}" data-from="${esc(step?.titles.join(' / ') ?? '')}" data-to="${esc(destination)}"
+        hx-post="/ui/lines/step" ${shared?'hx-validate="true"':''} hx-encoding="multipart/form-data" hx-include="[id='lines-filter'],[id='step-evidence']"${hidden || lines.some(l=>l.checks?.length) ? ' disabled' : ''}
+        hx-vals="${esc(JSON.stringify({ dir:'next',orderScope,virtualDecision:virtual?(role==='manager'?'submit':'approve'):undefined,ids:lines.map(l=>l.id).join(','),process:point.processId,step:point.step,
+          versions:lines.every(l=>l.version)?lines.map(l=>l.version).join(','):undefined,
+          reserve:reserve||undefined,receiptShipment:first.receiptShipment }))}"
         hx-target="#lines-panel" hx-swap="outerHTML"
         title="${esc(destination)}">${esc(action)}</button>`
     : '<span class="hint" data-testid="step-end">процесс завершён</span>';
@@ -167,6 +184,6 @@ export function stepsPanel(lines: MarkedLine[], hidden = false, role?:string): s
   return `${document}<div class="steps-panel" data-testid="steps-panel" data-process="${esc(point.processId)}"
    data-step="${point.step}">
  <span class="hint" data-testid="steps-where" title="${esc(step.titles.join(' / '))}">${esc(step.nodes.join(' / '))} · ${point.step}/${nb.total}</span>
- ${back} ${forward} ${clone} ${lines.length===1 ? upload : ''}
+ ${back} ${forward} ${clone} ${lines.length===1 || shared ? upload : ''}
 </div>`;
 }

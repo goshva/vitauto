@@ -94,7 +94,7 @@ fleetCard.openapi(createRoute({
   const body = c.req.valid('json');
 
   const current = await pool.query<{ mileage: number | null }>(
-    `select mileage from car where id = $1 and deleted_at is null`, [id],
+    `select mileage from car where id = $1 and deleted_at is null and customer_id is null`, [id],
   );
   if (current.rowCount === 0) {
     return problemResponse(c, new Problem(404, 'not_found', `ТС ${id} не найдено`));

@@ -33,6 +33,7 @@ const ACTION_TITLES: Record<string, string> = {
 };
 
 const FIELD_TITLES: Record<string, string> = {
+  last_login_at:'Успешный вход',password_changed:'Смена пароля',account_login:'Логин',directory:'Карточка',active:'Активность',
   status: 'состояние',
   process_step: 'шаг процесса',
   sale_price: 'цена продажи',
@@ -55,7 +56,7 @@ const FIELD_TITLES: Record<string, string> = {
 export const fieldTitle = (f: string): string => FIELD_TITLES[f] ?? f;
 const entities:Record<string,string>={line:'Строка',work_order:'Заказ-наряд',supplier_order:'Заказ поставщику',
   shipment:'Отгрузка',return_order:'Возврат',receipt:'Приёмка',invoice:'Счёт',service_kind:'Услуга',
-  supplier_offer:'Предложение поставщика',counterparty:'Контрагент'};
+  supplier_offer:'Предложение поставщика',counterparty:'Контрагент',app_user:'Учётная запись',employee:'Сотрудник'};
 export const entityTitle=(key:string)=>entities[key] ?? key;
 
 function reference(x:AuditView) {

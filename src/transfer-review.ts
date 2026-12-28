@@ -21,7 +21,7 @@ export async function reviewTransfers(c:Context) {
   const parsed=batch.safeParse(items);
   if (!parsed.success || form.confirmed!=='true')
     return problemResponse(c,new Problem(400,'bad_request','Подтвердите просмотр выбранных заданий.'));
-  const op=form.view==='purchases'?'purchase':'sale';
+  const op=form.view==='all'?'all':form.view==='purchases'?'purchase':'sale';
   const filters=filtersOfBody(form);
   const taskRole=filters.tasks==='all'?undefined:filters.tasks&&filters.tasks!=='mine'?filters.tasks:'storekeeper';
   const page=await canonLoadRows(op,filters,taskRole || filters.number ? 500 : 100,actor,taskRole);

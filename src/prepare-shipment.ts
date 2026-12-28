@@ -19,7 +19,7 @@ const request=z.object({
   items:z.array(z.object({id:uuid,version:z.number().int().positive()})).min(1),
 });
 
-const purchaseRequest=request.extend({kind:z.literal('purchase'),supplierId:uuid});
+const purchaseRequest=request.extend({kind:z.literal('purchase'),organizationId:uuid.optional(),supplierId:uuid});
 const shipmentRequest=request.extend({kind:z.literal('shipment'),date:z.iso.date()});
 
 export const prepareShipment=(c:Context)=>prepare(c,'shipment');
@@ -82,13 +82,13 @@ async function prepare(c:Context,kind:'shipment'|'purchase') {
             where o.id=l.supplier_offer_id and o.nomenclature_id=n.id and o.supplier_id=cp.id and o.deleted_at is null))
         for share of cp,n`,[ids,supplierId]);
       if (valid.rowCount!==ids.length) throw changed();
-      const draft=await createSupplierDraft(db,first.id,supplierId,actor);
+      const draft=await createSupplierDraft(db,first.id,supplierId,actor,undefined,parsed.data.organizationId);
       number=draft.number;
       const linked=await db.query(`update line set supplier_order_id=$2,supplier_id=$3,version=version+1,updated_at=now()
         where id=any($1::uuid[]) and supplier_order_id is null`,[ids,draft.orderId,supplierId]);
       if (linked.rowCount!==ids.length) throw changed();
       await record(c,{entity:'supplier_order',entityId:draft.orderId,action:'create',newValue:number,
-        details:{ids,supplierId,confirmed:true}},db,{strict:true});
+        details:{ids,supplierId,organizationId:draft.organizationId,confirmed:true}},db,{strict:true});
       for (const l of rows) await record(c,{entity:'line',entityId:l.id,action:'update',field:'supplier_order_id',
         newValue:draft.orderId,details:{number,supplierId,versionBefore:l.version,confirmed:true}},db,{strict:true});
     } else {
@@ -120,6 +120,6 @@ async function prepare(c:Context,kind:'shipment'|'purchase') {
     c.header('HX-Redirect',currentLinesUrl(c));
     return c.body(null,200);
   }
-  return c.html(await linesPanel('sale',filters,'manager',actor,
+  return c.html(await linesPanel(form.view==='all'?'all':'sale',filters,'manager',actor,
     'Сформирована ведомость № '+number+' · строк '+ids.length+'. Проверьте документ и передайте кладовщику.'));
 }

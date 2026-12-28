@@ -1,5 +1,5 @@
 import {purchaseFacts,availableAnalogs,purchaseCount} from './purchase-facts.ts';
-import { physicalSupplier } from './supplier-draft.ts';
+import { purchaseOrganizations, physicalSupplier } from './supplier-draft.ts';
 import { actorOfId } from './selection.ts';
 import { Hono } from 'hono';
 import { pool } from './db.ts';
@@ -64,6 +64,7 @@ export async function purchaseForm(actorId: string): Promise<string> {
 
   return purchasePanel({
     lineId: line.id,
+    organizations:await purchaseOrganizations(line.id),
     title: line.nomenclature ?? line.fact_name ?? 'Позиция без номенклатуры',
     article: line.article,
     // Без номенклатуры закупать нечего: сначала опознание (K8, A1).
@@ -114,7 +115,7 @@ purchaseUi.post('/ui/supply/purchase', async (c) => {
     method: 'POST',
     // Сессия, а не заголовок x-role: заголовок больше не даёт роль (см. uth.ts).
     headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-    body: JSON.stringify({ supplierId, lineId }),
+    body: JSON.stringify({ supplierId, lineId, organizationId:form.organizationId }),
   });
 
   if (!res.ok) {

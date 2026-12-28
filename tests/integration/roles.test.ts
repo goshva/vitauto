@@ -91,15 +91,15 @@ describe('P1 · admin видит дашборд', () => {
     expect(status).toBe(200);
     expect(body).toContain('data-testid="page-dashboard"');
 
-    for (const id of ['dash-lines', 'dash-fleet-due', 'dash-invoices', 'dash-work-orders']) {
+    for (const id of ['dash-lines', 'dash-fleet', 'dash-invoices', 'dash-work-orders']) {
       expect(body, `нет счётчика ${id}`).toContain(`data-testid="${id}"`);
     }
   });
 
   test('счётчики отражают данные', async () => {
     const { body } = await html('/', 'admin');
-    // На сиде справочников три машины требуют ТО, и это видно на дашборде.
-    expect(body).toContain('data-testid="dash-fleet-due">3<');
+    // В автопарке четыре служебных автомобиля.
+    expect(body).toContain('data-testid="dash-fleet">4<');
   });
 });
 
@@ -230,12 +230,12 @@ describe('механизм ролей', () => {
     expect(Number(rows.rows[0]!.n), 'аноним создал заявку').toBe(0);
   });
 
-  test('неизвестная роль отвергается со списком допустимых', async () => {
+  test('сессия с неизвестной ролью отвергается до проверки прав', async () => {
     // Значение заголовка — латиница: HTTP-заголовок не принимает кириллицу,
     // и попытка прислать «директор» падает до обработчика.
     const { status, body } = await post('/imports', sheet(), 'director' as Role);
-    expect(status).toBe(400);
-    expect(String(body.message)).toContain('storekeeper');
+    expect(status).toBe(401);
+    expect(body.code).toBe('unauthorized');
   });
 
   test('admin делает всё, что делают остальные роли', async () => {

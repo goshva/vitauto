@@ -105,6 +105,33 @@ describe('запчасть в заказ-наряде (закрывает про
   });
 });
 
+test('Закреплённое авто сохраняется в строках детали и выполненной работы при закрытии наряда',async()=>{
+  const emp=crypto.randomUUID();
+  await pool.query("insert into employee(id,full_name,role) values($1,'Ответственный','manager')",[emp]);
+  try {
+    const {rows:[car]}=await pool.query('select version from car where id=$1',[CAR]);
+    const assigned=await request('/ui/fleet/assign',{method:'POST',
+      body:new URLSearchParams({id:CAR,employee:emp,version:String(car.version)})},'manager');
+    expect(assigned.status).toBe(303);
+    await stockUp(NOM,2);
+    const id=await openOrder();
+    expect((await post('/work-orders/'+id+'/part',{nomenclatureId:NOM,quantity:'1',salePrice:'900'})).status).toBe(201);
+    expect((await post('/work-orders/'+id+'/labor',{name:'Замена фильтра',normHours:'1',salePrice:'500',executorId:MECHANIC})).status).toBe(201);
+    for(const to of ['in_work','closed']) {
+      const result=await post('/work-orders/'+id+'/transition',{to});
+      expect(result.status,JSON.stringify(result.body)).toBe(200);
+    }
+    const {rows}=await pool.query(`select l.car_id,c.employee_id,w.status,l.norm_hours is not null labor
+      from line l join work_order w on w.id=l.work_order_id left join car c on c.id=l.car_id
+      where w.id=$1 order by labor`,[id]);
+    expect(rows).toEqual([false,true].map(labor=>({car_id:CAR,employee_id:emp,status:'closed',labor})));
+    expect(await onHand(NOM)).toBe(1);
+  } finally {
+    await pool.query('update car set employee_id=null where employee_id=$1',[emp]);
+    await pool.query('delete from employee where id=$1',[emp]);
+  }
+});
+
 describe('автосписание при закрытии наряда (Q4)', () => {
   test('остаток УМЕНЬШАЕТСЯ на количество списанной запчасти', async () => {
     await stockUp(NOM, 10);

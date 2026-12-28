@@ -10,11 +10,11 @@ import { maintenanceDue, vehicleStatusTitle } from './domain/fleet-state.ts';
 export const LIST_SQL = `
   select c.id, c.code, c.name, c.vin, c.year, c.mileage, c.mileage_at_service,
          c.last_service_at, c.status,
-         d.name as department,
+         d.name as department,c.employee_id,e.full_name employee,
          (select a.value_value from car_attribute a
            where a.car_id = c.id and a.attr_kind = 'plate' and a.deleted_at is null limit 1) as plate,
          r.mileage_interval, r.day_interval
-    from car c
+    from car c left join employee e on e.id=c.employee_id
     left join department d on d.id = c.department_id and d.deleted_at is null
     left join lateral (
       -- Правило для модели важнее общего: сначала ищем подходящее по модели,
@@ -33,11 +33,12 @@ export const LIST_SQL = `
                 r2.code
        limit 1
     ) r on true
-   where c.deleted_at is null`;
+   where c.deleted_at is null and c.customer_id is null`;
 
 export interface CarRow {
   id: string; code: string | null; name: string; vin: string | null; year: number | null;
   mileage: number | null; mileage_at_service: number | null; last_service_at: Date | null;
+  employee_id:string|null; employee:string|null;
   status: string; department: string | null; plate: string | null;
   mileage_interval: number | null; day_interval: number | null;
 }
@@ -47,6 +48,7 @@ export const toItem = (r: CarRow, now: Date) => ({
   id: r.id, code: r.code, name: r.name, vin: r.vin, year: r.year,
   mileage: r.mileage, mileageAtService: r.mileage_at_service,
   status: r.status, statusTitle: vehicleStatusTitle(r.status),
+  employeeId:r.employee_id,employee:r.employee,
   department: r.department, plate: r.plate,
   due: maintenanceDue(
     { mileage: r.mileage, mileageAtService: r.mileage_at_service, lastServiceAt: r.last_service_at },

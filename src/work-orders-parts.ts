@@ -75,11 +75,11 @@ workOrdersParts.openapi(createRoute({
     // и именно по этому признаку автосписание при закрытии наряда отличит
     // запчасть от работы.
     const line = await client.query<{ id: string }>(
-      `insert into line (work_order_id, operation, status, quantity, nomenclature_id,
+      `insert into line (work_order_id, car_id, customer_id, operation, status, quantity, nomenclature_id,
                          sale_price, cost_price, order_date, comment,
                          process_id, process_step, author_id)
-       values ($1, 'sale', 'new', $2, $3, $4, $5, current_date, $6,
-               'car_repair_in', 1, $7)
+       select w.id, w.car_id, w.counterparty_id, 'sale', 'new', $2, $3, $4, $5, current_date, $6,
+               'car_repair_in', 1, $7 from work_order w where w.id=$1
        returning id`,
       [id, body.quantity, body.nomenclatureId, body.salePrice ?? null,
         body.costPrice ?? null, body.comment ?? null, userIdOf(c)],

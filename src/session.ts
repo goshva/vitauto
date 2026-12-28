@@ -2,10 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // Сессия: кто вошёл и в какой роли.
 //
-// РЕШЕНИЕ: роль и идентификатор едут В ПОДПИСАННОЙ КУКЕ, без обращения к базе на
-// каждом запросе. Плата известна и записана: если роль в учётной записи поменяют,
-// вошедший останется в прежней до повторного входа. Для прототипа это приемлемо, а
-// запрос в базу на каждый запрос списка — нет.
+// Подпись защищает идентификатор, роль, срок и версию сессии.
+// Перед доступом к данным session-guard сверяет их с действующей учётной записью.
 //
 // Подпись обязательна. Без неё куку можно переписать руками и стать администратором:
 // тогда весь смысл учётных записей пропадает, и мы вернулись бы к заголовку `X-Role`,
@@ -52,6 +50,7 @@ export const SESSION_COOKIE = COOKIE;
 interface Session {
   userId: string;
   role: string;
+  sessionVersion?: number;
 }
 
 const sign = (payload: string): string =>
@@ -60,7 +59,7 @@ const sign = (payload: string): string =>
 /** Подписывает сессию в значение куки. Срок — часть подписанных данных. */
 export function encodeSession(s: Session): string {
   const until = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
-  const payload = `${s.userId}:${s.role}:${until}`;
+  const payload = `${s.userId}:${s.role}:${until}:${s.sessionVersion ?? 0}`;
   return `${Buffer.from(payload, 'utf8').toString('base64url')}.${sign(payload)}`;
 }
 
@@ -95,10 +94,12 @@ export function decodeSession(raw: string | undefined): Session | null {
   const second = payload.indexOf(':', first + 1);
   if (first <= 0 || second <= first) return null;
 
-  const until = Number(payload.slice(second + 1));
+  const [expires,version,...extra]=payload.slice(second+1).split(':');
+  if(extra.length || !/^\d+$/.test(version??'')) return null;
+  const until = Number(expires);
   if (!Number.isFinite(until) || until * 1000 <= Date.now()) return null;
 
-  return { userId: payload.slice(0, first), role: payload.slice(first + 1, second) };
+  return { userId: payload.slice(0, first), role: payload.slice(first + 1, second), sessionVersion:Number(version) };
 }
 
 export type { Session };

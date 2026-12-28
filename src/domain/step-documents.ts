@@ -11,7 +11,14 @@ const requirements: Record<string, [string, string?]> = {
   G1: ['Заказ-наряд', 'work'], G3: ['Заказ-наряд', 'work'], G9: ['Комплект документов на выдачу'],
 };
 
-export function stepDocuments(nodes: string[]) {
+// Эти документы относятся к выбранным позициям одного заказа.
+export function sharedStepDocument(process:string,nodes:string[]) {
+  return (process==='return' && nodes.includes('M19')) ||
+    (process==='cancel_supplier' && nodes.includes('M15'));
+}
+
+export function stepDocuments(nodes: string[], cancellation=false) {
+  if(cancellation && nodes.includes('M16')) return [{title:'Отмена заказа поставщику',link:'supplier'}];
   return [...new Map(nodes.filter(node => requirements[node]).map(node => {
     const [title, link] = requirements[node]!;
     return [title, { title, link }] as const;

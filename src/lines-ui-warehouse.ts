@@ -1,4 +1,4 @@
-﻿import { Hono } from 'hono';
+import { Hono } from 'hono';
 import { roleOf, userIdOf } from './auth.ts';
 import { actorOfId } from './selection.ts';
 import { pool } from './db.ts';
@@ -13,7 +13,7 @@ import { esc } from './views/html.ts';
 
 export const linesUiWarehouse = new Hono();
 
-const opOf = (v: unknown): string => (v === 'purchases' ? 'purchase' : 'sale');
+import {operationOf as opOf} from './lines-view.ts';
 
 /** Отмеченные строки в порядке обработки — так же, как их видит оператор. */
 async function markedIds(): Promise<{ id: string; status: string }[]> {

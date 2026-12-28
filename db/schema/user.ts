@@ -16,6 +16,9 @@ export const appUser = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     /** Логин. Уникален среди активных: двух «admin» быть не должно. */
     login: text('login').notNull(),
+    employeeId: uuid('employee_id').unique(),
+    lastLoginAt: timestamp('last_login_at',{withTimezone:true}),
+    sessionVersion: integer('session_version').notNull().default(0),
     /**
      * Хеш пароля. Никогда не сам пароль: в базе прототипа лежат демонстрационные
      * учётки, но привычка «хранить пароль как есть» переносится в продакшн.

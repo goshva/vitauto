@@ -25,10 +25,10 @@ const NOM = '77777777-7777-7777-7777-777777777702';
 
 const manager = '11111111-aaaa-1111-1111-111111111102';
 const store = '11111111-aaaa-1111-1111-111111111103';
-const admin = '11111111-aaaa-1111-1111-111111111101';
+const otherManager = '11111111-aaaa-1111-1111-111111111187';
 
 const asManager = `arm_session=${encodeSession({ userId: manager, role: 'manager' })}`;
-const asOtherManager = `arm_session=${encodeSession({ userId: admin, role: 'manager' })}`;
+const asOtherManager = `arm_session=${encodeSession({ userId: otherManager, role: 'manager' })}`;
 const asStore = `arm_session=${encodeSession({ userId: store, role: 'storekeeper' })}`;
 
 // ПО УМОЛЧАНИЮ — СЕССИЯ МЕНЕДЖЕРА. Раньше пустая кука означала «роль admin по
@@ -84,6 +84,7 @@ async function readyLine(status: string): Promise<string> {
 
 beforeEach(async () => {
   await seedRefs();
+  await pool.query("insert into app_user(id,login,password_hash,full_name,role) values($1,'doc-manager-2','disabled','Менеджер 2','manager') on conflict(id) do nothing",[otherManager]);
   await seedExtra.clear();
   await seedProcess('happy');
   await pool.query('update customer_order set author_id=$1 where number=$2',[manager,'TEST-HAPPY-001']);

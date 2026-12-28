@@ -22,7 +22,7 @@
 .catalog-options button:disabled { background:var(--surface-2); cursor:default; }
 #line-card:has(.m2-catalog) { --card-base-width:min(979.44px,94vw); }
 .m2-results tr:has(:disabled), .catalog-options button:disabled { opacity:.65; cursor:not-allowed; }
-#line-card:has(.m2-only) :is(.card-comparison,.card-reserve,.card-returns,.card-fields,.m2-catalog-actions a) { display:none !important; }
+#line-card:has(.m2-only) :is(.card-comparison,.card-reserve,.card-returns,.m2-catalog-actions a) { display:none !important; }
 .m2-only .m2-catalog-actions { display:flex; flex-wrap:wrap; gap:8px; }
 #line-card .m2-results { max-height:44vh; overflow:auto; margin-top:10px; }
 .m2-results table { width:100%; min-width:750px; border-collapse:separate; border-spacing:0; font-size:13px; }

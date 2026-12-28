@@ -90,7 +90,7 @@ export const LIST_SQL = listSql();
 // исходной версии).
 export function composeListQuery(operation: string, filters: FilterValues = {}, limit = 100, actorId?: string | null, taskRole?: string, queueIds?:string[]): { sql: string; params: unknown[] } {
   const all = { ...filters, view: operation === 'purchase' ? 'purchases' : 'sales', limit, cursor: 0 } as LineFilters;
-  const filter = buildFilter(all);
+  const filter = buildFilter(operation==='all' ? {...all,view:'all'} : all);
   const params = filter.params;
   if (filters.queue) filter.where+=' and v.id=any($'+params.push(queueIds ?? [])+'::uuid[])';
   let where = actorId && filters.marked !== undefined

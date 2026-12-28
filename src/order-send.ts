@@ -21,7 +21,10 @@ export async function sendOrderGroups(c:Context) {
     let moved=0;
     for (const group of chosen) {
       const first=group.lines[0]!;
-      const response=await moveLines(c,{dir:'next',confirmed:true,selection:{
+      const response=await moveLines(c,{dir:'next',confirmed:true,
+        reserve:group.lines.some(l=>l.reserveNeeded),
+        customerReceipt:first.receiptShipment?{received:true}:undefined,
+        selection:{receiptShipment:first.receiptShipment,
         ids:group.lines.map(l=>l.id),process:first.processId,step:first.processStep,
         orderScope:[key,first.activeCount].join('/'),
       }},new Map(group.lines.map(l=>[l.id,l.version])));

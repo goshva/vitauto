@@ -1,5 +1,13 @@
 import { esc } from './html.ts';
 
+export type PurchaseOrganization = {id:string;name:string;preferred:boolean};
+export function organizationField(options:PurchaseOrganization[],id='') {
+  return `<label>Организация <select name="organizationId" ${id?'id="'+id+'"':''} required>
+    <option value="">Выберите организацию</option>
+    ${options.map(o=>`<option value="${esc(o.id)}"${o.preferred || options.length===1?' selected':''}>${esc(o.name)}</option>`).join('')}
+  </select></label>`;
+}
+
 export function newPurchaseButton(disabled = false): string {
   return `<button type="button" data-testid="chain-purchase"${disabled ? ' disabled' : ''}
     hx-get="/ui/supply/new-purchase" hx-target="#purchase-panel" hx-swap="outerHTML"
@@ -40,6 +48,7 @@ export interface PurchaseFormProps {
   title: string;
   article: string | null;
   identified: boolean;
+  organizations?: PurchaseOrganization[];
   suppliers: SupplierOption[];
   history: PurchaseHistoryRow[];
   analogs: AnalogOption[];
@@ -108,6 +117,7 @@ export function purchasePanel(p: PurchaseFormProps): string {
   <form class="purchase-form" data-testid="purchase-form"
         hx-post="/ui/supply/purchase" hx-target="#purchase-panel" hx-swap="outerHTML">
     <input type="hidden" name="lineId" value="${esc(p.lineId)}">
+    ${organizationField(p.organizations??[])}
     <label>Поставщик
       <select name="supplierId" data-testid="purchase-supplier">
         <option value="">— выберите —</option>

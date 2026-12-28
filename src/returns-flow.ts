@@ -1,3 +1,4 @@
+import {finishDocument} from './finish-document.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { pool } from './db.ts';
 import {advanceReceiptReturn} from './receipt-return.ts';
@@ -141,6 +142,7 @@ function addTransition(path: string, to: ReturnStatus, title: string, summary: s
       );
       if (to==='accepted') for (const l of lines.rows) if (l.process_id && l.process_step)
         await scheduleTransfer(c,client,l.id,l.process_id,l.process_step,['K6','M16']);
+      if(to==='closed') await finishDocument(c,client,'return_id',source);
       await client.query('commit');
       return c.json({ id, status: to, lines: lines.rowCount ?? 0 }, 200);
     } catch (e) {

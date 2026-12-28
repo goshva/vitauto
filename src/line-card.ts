@@ -1,3 +1,4 @@
+import {purchaseOrganizations} from './supplier-draft.ts';
 import {canEditLineType,lineTypes,setLineType} from './line-service-type.ts';
 import { bindWorkOrder, needsWorkOrder, workOrderChoices } from './line-work-order.ts';
 import { canPlanShipment } from './domain/shipment-plan.ts';
@@ -88,6 +89,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     ${lineStock('v')}, (select author_id from customer_order where id=l.customer_order_id) as "orderAuthor",
     demo.examples as "demoExamples",n.full_name as "partFullName",n.id as "partId",n.analog_code as "analogCode",n.kind as "itemKind",l.shipment_doc_id,
     l.planned_shipment_date::text as "plannedShipmentDate",l.planned_shipment_number as "plannedShipmentNumber",l.car_id as "carId",
+    coalesce(l.customer_id,(select counterparty_id from customer_order where id=l.customer_order_id)) as "carCustomerId",
     case when ${linkedPurchase} then l.parent_line_id end as "pairedSale",
     case when l.process_id='mixed_order' and l.process_step in (5,12) then
       (select case when old_value ~ '^[0-9]+$' then old_value::int
@@ -168,6 +170,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const purchase = point === 'M4' && facts ? await cardPurchase(facts,row) : null;
   const vendors=route?.mixed && !route.mixed.existing && facts?.part && ['manager','admin'].includes(role)
     ? await mixedSuppliers(facts.part) : undefined;
+  const organizations=vendors?.length || (purchase && 'suppliers' in purchase) ? await purchaseOrganizations(id.data) : undefined;
   const supplierOrder = (role === 'admin' || role === 'manager')
     ? (await pool.query(`select so.id,so.number,so.status,so.version from line l join supplier_order so on so.id=l.supplier_order_id
         where l.id=$1 and so.deleted_at is null`,[id.data])).rows[0] : null;
@@ -195,7 +198,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
   const received=step?.nodes.includes('M15') && ['manager','storekeeper','admin'].includes(role)
     ? (await pool.query(`select at,login,details->'customerReceipt'->>'method' as method,
         details->'customerReceipt'->>'comment' as comment from audit_log
-        where entity='line' and entity_id=$1 and field='process_step' and role='manager'
+        where entity='line' and entity_id=$1 and field='process_step' and role in ('manager','admin')
           and details->>'process'=$2 and details->'customerReceipt'->>'received'='true'
         order by at desc limit 1`,[id.data,row.processId])).rows[0] : null;
   const documentControl=role==='admin' && step?.nodes.includes('M15') && row.status==='shipped'
@@ -208,7 +211,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
       order by z.sort`)).rows : [];
   const carId = row.carId ?? (await pool.query(`select sh.car_id from line l left join shipment sh on sh.id=l.shipment_doc_id and sh.deleted_at is null where l.id=$1`,[id.data])).rows[0]?.car_id ?? null;
   const canBindCar = ['admin','manager'].includes(role);
-  const cars = canBindCar ? (await pool.query(`select c.id, c.code, c.name,
+  const cars = canBindCar ? (await pool.query(`select c.id, c.code, c.name, c.customer_id as "customerId",
       max(a.value_value) filter (where a.attr_kind='brand') as brand,
       max(a.value_value) filter (where a.attr_kind='model') as model,
       max(a.value_value) filter (where a.attr_kind='aggregate') as aggregate,
@@ -217,7 +220,8 @@ lineCard.get('/ui/lines/:id/card', async c => {
       max(a.value_value) filter (where a.attr_kind='vin') as vin,
       max(a.value_value) filter (where a.attr_kind='engine') as engine
     from car c left join car_attribute a on a.car_id=c.id and a.deleted_at is null
-    where c.deleted_at is null and not c.inactive group by c.id order by c.code,c.name,c.id`)).rows : [];
+    where c.deleted_at is null and not c.inactive and (c.customer_id is null or c.customer_id=$1)
+    group by c.id order by c.customer_id nulls last,c.code,c.name,c.id`,[row.carCustomerId])).rows : [];
   const reservation=actor && ['admin','manager'].includes(role) ? await reservationCard(id.data,actor,role==='admin') : null;
   const reserveHint=!reservation && row.operation==='sale' && ['admin','manager'].includes(role)
       && ['new','ordered','reserve'].includes(row.status) && row.itemKind!=='service'
@@ -227,7 +231,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     : '';
   const returnsHtml=((row.operation==='sale' && Number(row.shippedQty)>0) || Number(row.receivedQty)>0) && ['admin','manager','storekeeper'].includes(role)
     ? await cardReturns(id.data) : '';
-  return c.json({id:id.data,workOrderLink,returnsHtml,reserveHint,reservation,zones,serviceReserve,pairedSale:row.pairedSale,vendors,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
+  return c.json({id:id.data,workOrderLink,returnsHtml,reserveHint,reservation,zones,serviceReserve,pairedSale:row.pairedSale,vendors,organizations,documentControl,customerReceipt,received,virtualBuy,dispatch,nodes:step?.nodes??[],links,comparison:row.operation==='sale' && (row.factName || row.factArticle) ? {
     client:[row.factArticle,row.factName], internal:[row.nomenclatureArticle,row.nomenclature],
   } : null,partId:row.itemKind==='good' && ['admin','manager'].includes(role) ? row.partId : null,
     category,services,work,transfer,receipt:receipt?.posted ? receipt : null,
@@ -235,7 +239,7 @@ lineCard.get('/ui/lines/:id/card', async c => {
     timeline:row.previousStep ? {...processTimeline(row.processId),previous:row.previousStep} : processTimeline(row.processId),
     shipment,number:row.internalOrderNumber ?? row.clientOrderNumber,statusTitle:row.toOrder && row.status==='new'?'К дозаказу':statusTitle(row.status),
     process:row.processId,step:row.processStep,version:row.version,cells,position:row.order,itemCount:row.itemCount,
-    carId, cars, canBindCar, directCarId:row.carId,
+    carId, cars, carCustomerId:row.carCustomerId, canBindCar, directCarId:row.carId,
     item:{name:row.nomenclature ?? row.factName,article:row.nomenclatureArticle ?? row.factArticle,
       quantity:row.quantity ?? row.factQty,unit:row.nomenclatureUnit ?? row.factUnit}});
 });

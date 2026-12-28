@@ -2,7 +2,8 @@ import { loginReturnPath } from './login-return.ts';
 import { Hono } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { pool } from './db.ts';
-import { esc } from './views/html.ts';
+import { record } from './audit';
+import { esc, layout } from './views/html.ts';
 import { actorOf } from './auth.ts';
 import { encodeSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from './session.ts';
 
@@ -45,9 +46,12 @@ const DEMO = [
 const demoEnabled = (): boolean => Bun.env.NODE_ENV !== 'production';
 
 /** Форма входа. `error` — причина, если вход не удался. */
-function loginPage(error?: string, target?:string|null): string {
+async function loginPage(error?: string, target?:string|null): Promise<string> {
+  const available=demoEnabled()?new Set((await pool.query(
+    'select login from app_user where active and deleted_at is null and session_version=0 and login=any($1)',
+    [DEMO.map(d=>d.login)])).rows.map(r=>r.login)):new Set<string>();
   const destination = `<input type="hidden" name="returnTo" value="${esc(target ?? '')}">`;
-  const buttons = DEMO.map((d) => `<form method="post" action="/login" class="demo-login">
+  const buttons = DEMO.filter(d=>available.has(d.login)).map((d) => `<form method="post" action="/login" class="demo-login">
       ${destination}
       <input type="hidden" name="login" value="${esc(d.login)}">
       <input type="hidden" name="password" value="${esc(d.password)}">
@@ -93,7 +97,7 @@ function loginPage(error?: string, target?:string|null): string {
       </div>
       <button type="submit" data-testid="login-submit">Войти</button>
     </form>
-    ${demoEnabled() ? `<section class="demo-logins" data-testid="demo-logins">
+    ${buttons ? `<section class="demo-logins" data-testid="demo-logins">
       <h2>Демо-вход по роли</h2>
       <div class="roles">${buttons}</div>
       <p data-testid="demo-note">Вход в один клик · проверка пароля включена</p>
@@ -104,7 +108,7 @@ function loginPage(error?: string, target?:string|null): string {
 }
 
 // --- GET /login ----------------------------------------------------------------------
-loginUi.get('/login', (c) => c.html(loginPage(undefined, loginReturnPath(c.req.query('returnTo')))));
+loginUi.get('/login', async (c) => c.html(await loginPage(undefined, loginReturnPath(c.req.query('returnTo')))));
 
 // --- POST /login ---------------------------------------------------------------------
 loginUi.post('/login', async (c) => {
@@ -123,12 +127,21 @@ loginUi.post('/login', async (c) => {
   // подсказали бы, какие логины существуют.
   const wrong = 'Неверный логин или пароль.';
   const user = r.rows[0];
-  if (!user) return c.html(loginPage(wrong,target), 401);
+  if (!user) return c.html(await loginPage(wrong,target), 401);
 
   const ok = await Bun.password.verify(password, user.password_hash);
-  if (!ok) return c.html(loginPage(wrong,target), 401);
+  if (!ok) return c.html(await loginPage(wrong,target), 401);
 
-  setCookie(c, SESSION_COOKIE, encodeSession({ userId: user.id, role: user.role }), {
+  const session=await pool.query(`with logged as (
+    update app_user set last_login_at=clock_timestamp()
+      where id=$1 and active and deleted_at is null and password_hash=$2
+      returning id,login,role,last_login_at,session_version
+    ), entry as (
+      insert into audit_log(user_id,login,role,entity,entity_id,action,field,new_value)
+      select id,login,role,'app_user',id,'update','last_login_at',last_login_at::text from logged
+    ) select session_version from logged`,[user.id,user.password_hash]);
+  if(!session.rowCount) return c.html(await loginPage(wrong,target),401);
+  setCookie(c, SESSION_COOKIE, encodeSession({ userId: user.id, role: user.role,sessionVersion:session.rows[0].session_version }), {
     httpOnly: true,           // из скрипта куку не прочесть: XSS не украдёт сессию
     sameSite: 'Lax',
     path: '/',
@@ -155,6 +168,45 @@ loginUi.get('/api/whoami', async (c) => {
   const user = await currentUser(c);
   if (!user) return c.json({ authenticated: false }, 401);
   return c.json({ authenticated: true, fullName: user.fullName, role: user.role }, 200);
+});
+
+function passwordPage(error='') {
+  return layout({title:'Смена пароля',testId:'account-password',body:`<section class="card" style="max-width:480px;margin:auto">
+    <h2>Смена пароля</h2>
+    ${error?`<p role="alert">${esc(error)}</p>`:''}
+    <form method="post" action="/account/password" style="display:grid;gap:14px">
+      <label>Текущий пароль<input required type="password" name="current" autocomplete="current-password"></label>
+      <label>Новый пароль, от 12 символов<input required type="password" name="next" minlength="12" maxlength="256" autocomplete="new-password"></label>
+      <label>Повторите новый пароль<input required type="password" name="repeat" minlength="12" maxlength="256" autocomplete="new-password"></label>
+      <p>После смены пароля войдите заново на всех устройствах.</p>
+      <button class="primary">Сменить пароль</button>
+    </form></section>`});
+}
+loginUi.get('/account/password',c=>c.html(passwordPage()));
+loginUi.post('/account/password',async c=>{
+  const id=actorOf(c).userId;
+  const form=await c.req.parseBody();
+  const current=String(form.current??''), next=String(form.next??'');
+  if(next.length<12 || next.length>256 || !next.trim() || next!==form.repeat || current===next)
+    return c.html(passwordPage('Введите новый пароль от 12 до 256 символов и повторите его.'),400);
+  const old=(await pool.query('select password_hash from app_user where id=$1 and active and deleted_at is null',[id])).rows[0];
+  if(!old || !id || !await Bun.password.verify(current,old.password_hash))
+    return c.html(passwordPage('Неверный текущий пароль.'),400);
+  const hash=await Bun.password.hash(next,{algorithm:'argon2id'});
+  const db=await pool.connect();
+  try {
+    await db.query('begin');
+    const changed=await db.query(`update app_user set password_hash=$2,session_version=session_version+1,
+      updated_at=now(),version=version+1 where id=$1 and password_hash=$3 and active and deleted_at is null`,[id,hash,old.password_hash]);
+    if(!changed.rowCount) {
+      await db.query('rollback');
+      return c.html(passwordPage('Учётная запись изменилась. Войдите заново.'),409);
+    }
+    await record(c,{entity:'app_user',entityId:id,action:'update',field:'password_changed',comment:'Пароль изменён пользователем'},db,{strict:true});
+    await db.query('commit');
+  } catch(e) {await db.query('rollback');throw e;} finally {db.release();}
+  deleteCookie(c,SESSION_COOKIE,{path:'/'});
+  return c.redirect('/login',303);
 });
 
 // --- POST /logout --------------------------------------------------------------------

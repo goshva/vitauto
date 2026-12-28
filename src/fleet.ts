@@ -26,6 +26,7 @@ const CarSchema = z.object({
   mileage: z.number().nullable(), mileageAtService: z.number().nullable(),
   status: z.string(), statusTitle: z.string(),
   department: z.string().nullable(), plate: z.string().nullable(),
+  employeeId: z.string().nullable(), employee:z.string().nullable(),
   due: DueSchema,
 });
 

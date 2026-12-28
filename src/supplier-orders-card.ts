@@ -77,7 +77,7 @@ supplierOrdersCard.openapi(createRoute({
   const includeDeleted = c.req.valid('query').includeDeleted === '1';
 
   const head = await pool.query(
-    `select s.id, s.number, s.date, s.status, s.counterparty_id, s.customer_order_id,
+    `select s.id, s.number, s.date, s.status, s.organization_id, s.counterparty_id, s.customer_order_id,
             s.receipt_date, s.total, s.version, s.deleted_at, cp.name as supplier
        from supplier_order s left join counterparty cp on cp.id = s.counterparty_id
       where s.id = $1 and ($2 or s.deleted_at is null)`,

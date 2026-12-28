@@ -40,6 +40,7 @@ export const cell = (v: unknown): string => {
 
 export interface LayoutProps {
   title: string;
+  documentTitle?: string;
   /** Содержимое страницы. */
   body: string;
   /** Идентификатор страницы для Playwright. */
@@ -78,7 +79,7 @@ const ROLE_TITLES: Record<string, string> = {
 // РАСКРЫТИЕ СДЕЛАНО НА "details", БЕЗ СКРИПТА: меню должно открываться и там, где скрипт
 // ещё не загрузился, и это надёжнее обработчика на клиенте. Закрывается повторным нажатием
 // и переходом по ссылке внутри.
-export function layout({ title, body, testId, active, role }: LayoutProps): string {
+export function layout({ title, documentTitle = title, body, testId, active, role }: LayoutProps): string {
   const context = tryGetContext();
   const who = context ? roleOf(context) : role;
   const whoTitle = who ? (ROLE_TITLES[who] ?? who) : '…';
@@ -91,7 +92,7 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2563eb">
-  <title>${esc(title)}</title>
+  <title>${esc(documentTitle)}</title>
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <script>${UI_SCRIPT}</script>
@@ -102,17 +103,17 @@ export function layout({ title, body, testId, active, role }: LayoutProps): stri
   <script src="/static/registerSW.js" defer></script>
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/ui-feedback.js?v=progress-10" defer></script>
-  ${active === 'directories' || active === 'client-import' ? '<link rel="stylesheet" href="/static/directories.css?v=customers-2">' : ''}
+  ${active === 'directories' || active === 'client-import' ? '<link rel="stylesheet" href="/static/directories.css?v=vehicles-2">' : ''}
   ${active==='directories'||active==='client-import'?'<script src="/static/customer-details.js?v=1" defer></script>':''}
   ${active === 'client-import' ? '<link rel="stylesheet" href="/static/order-parties.css?v=edit-2"><script defer src="/static/order-parties.js?v=edit-3"></script><script defer src="/static/manual-order.js?v=unified-1"></script>' : ''}
   ${['lines','unidentified','supply'].includes(active ?? '')?'<script src="/static/catalog-label.js" defer></script>':''}
   ${(active === 'unidentified'||active==='supply') ? '<script src="/static/part-search.js?v=stock-1" defer></script>' : ''}
   ${active === 'supply' ? '<script src="/static/supply.js?v=compact-5" defer></script>' : ''}
-  ${(active === 'lines' || (active === 'unidentified' && who === 'admin')) ? '<script src="/static/line-confirm.js?v=route-11" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js?v=card-15" defer></script><script src="/static/line-catalog.js?v=analogs-5" defer></script><link rel="stylesheet" href="/static/inline-catalog.css?v=analogs-6"><script src="/static/inline-catalog.js?v=analogs-3" defer></script><script src="/static/line-process.js?v=work-28" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=work-32" defer></script>' : ''}
+  ${(active === 'lines' || (active === 'unidentified' && who === 'admin')) ? '<script src="/static/line-confirm.js?v=route-11" defer></script><script src="/static/line-offers.js" defer></script><script src="/static/order-grid.js?v=card-15" defer></script><script src="/static/line-catalog.js?v=analogs-5" defer></script><link rel="stylesheet" href="/static/inline-catalog.css?v=cars-1"><script src="/static/inline-catalog.js?v=analogs-3" defer></script><script src="/static/line-process.js?v=work-28" defer></script><script src="/static/line-services.js" defer></script><script src="/static/line-card.js?v=cars-1" defer></script>' : ''}
   <link rel="stylesheet" href="/static/action-icons.css">
   <link rel="stylesheet" href="/static/section-filters.css">
-  <script defer src="/static/section-filters.js?v=invoices-2"></script>
-  <script defer src="/static/action-icons.js?v=customers-1"></script>
+  <script defer src="/static/section-filters.js?v=vehicles-1"></script>
+  <script defer src="/static/action-icons.js?v=vehicles-2"></script>
 </head>
 <body data-testid="${esc(testId)}">
 <template id="section-filter-toggle"><button type="button" class="section-filter-toggle" title="Фильтры">${icon('filter')} Фильтры <span></span></button></template>
@@ -178,6 +179,7 @@ ${/*
     (<span data-testid="user-menu-role-code">${esc(who ?? '')}</span>)</p>
 
   ${active === 'lines' ? '<button type="button" id="restore-line-warnings" hidden>Вернуть предупреждения</button>' : ''}
+  <a href="/account/password" class="modal-secondary">Сменить пароль</a>
   <form method="post" action="/logout" data-testid="logout-form">
     <button type="submit" data-testid="logout" class="modal-primary">Выйти</button>
   </form>

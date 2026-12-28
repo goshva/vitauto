@@ -14,7 +14,7 @@ import {record} from './audit.ts';
 import {notifyStatus} from './notices.ts';
 
 export const mixedBuySchema=z.object({
-  stock:z.number().nonnegative(),buy:z.number().positive(),supplierId:uuid,
+  stock:z.number().nonnegative(),buy:z.number().positive(),organizationId:uuid.optional(),supplierId:uuid,
   price:z.string().regex(/^\d{1,13}(\.\d{1,2})?$/).refine(v=>Number(v)>0),
   offerId:uuid.nullable(),days:z.number().int().nonnegative().nullable(),
 });
@@ -57,7 +57,7 @@ export async function buyShortage(db:PoolClient,c:Context,actor:string,id:string
       sale_price=l.sale_price,rrc=l.rrc,coefficient=l.coefficient
       from line l where b.id=$1 and l.id=$2`,[purchaseLine,id,step]);
   }
-  const draft=await createSupplierDraft(db,purchaseLine,supplierId,actor);
+  const draft=await createSupplierDraft(db,purchaseLine,supplierId,actor,undefined,choice.organizationId);
   if (offerId && days!=null) await db.query(`update supplier_order set receipt_date=
     (now() at time zone 'Europe/Moscow')::date+$2::int where id=$1`,[draft.orderId,days]);
   const linked=await db.query(`update line set supplier_order_id=$2,supplier_id=$3,supplier_offer_id=$4,cost_price=$5

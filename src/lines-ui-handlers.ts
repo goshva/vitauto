@@ -16,6 +16,7 @@ import { cloneSelection } from './line-clone.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { pool } from './db.ts';
+import {operationOf as operation} from './lines-view.ts';
 import { roleOf, userIdOf } from './auth.ts';
 import { clearSelection, selectedLinesOf } from './selection.ts';
 import { linesPanel, filtersOfBody } from './lines-ui.ts';
@@ -35,7 +36,7 @@ async function selectRows(actor:string,ids:string[],op:string,filters:FilterValu
 }
 
 export function registerLinesUiActions(ui: Hono): void {
-  const operation = (view: string | undefined): string => (view === 'purchases' ? 'purchase' : 'sale');
+
   const PROTO_ACTOR = '00000000-0000-0000-0000-000000000001';
 const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
 
@@ -45,10 +46,12 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const html = `<div id="lines-panel" data-testid="lines-panel" data-error="1">
       <p class="hint arm-error" data-testid="arm-error" role="alert">${esc(message)}</p>
       <form class="filter" data-testid="view-filter">
+        <label><input type="radio" name="view" value="all" data-testid="view-all" ${op==='all'?'checked':''}
+          hx-get="/ui/lines/panel" hx-vals='{"rememberView":"1","view":"all"}' hx-target="#lines-panel" hx-swap="outerHTML"> Все</label>
         <label><input type="radio" name="view" value="sales" data-testid="view-sales" ${op === 'sale' ? 'checked' : ''}
-          hx-get="/ui/lines/panel" hx-vals='{"view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи</label>
+          hx-get="/ui/lines/panel" hx-vals='{"rememberView":"1","view":"sales"}' hx-target="#lines-panel" hx-swap="outerHTML"> Продажи</label>
         <label><input type="radio" name="view" value="purchases" data-testid="view-purchases" ${op === 'purchase' ? 'checked' : ''}
-          hx-get="/ui/lines/panel" hx-vals='{"view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
+          hx-get="/ui/lines/panel" hx-vals='{"rememberView":"1","view":"purchases"}' hx-target="#lines-panel" hx-swap="outerHTML"> Закупки</label>
       </form>
       <p class="hint"><a href="/lines">Вернуть список</a></p>
     </div>`;
@@ -165,7 +168,11 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const res = await app.request('/lines/step', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...sessionHeaders(c) },
-      body: JSON.stringify({ dir, attachment, confirmed:form.confirmed === 'true', selection: { orderScope:form.orderScope, ids: String(form.ids ?? '').split(','), process: String(form.process ?? ''), step: Number(form.step) } }),
+      body: JSON.stringify({ dir, attachment, virtualDecision:form.virtualDecision, confirmed:form.confirmed === 'true',
+        reserve:form.reserve==='true',
+        customerReceipt:form.receiptShipment ? {received:true} : undefined,
+        selection: { orderScope:form.orderScope, receiptShipment:form.receiptShipment,
+          versions:typeof form.versions==='string'?form.versions.split(',').map(Number):undefined, ids: String(form.ids ?? '').split(','), process: String(form.process ?? ''), step: Number(form.step) } }),
     });
     if (!res.ok) {
       const problem = await res.json() as { message?: string };
@@ -174,7 +181,7 @@ const actorFor = (c: Context): string => userIdOf(c) ?? PROTO_ACTOR;
     const result = await res.json() as { step: number; files: string[]; };
     const panel = await linesPanel(op, filters, roleOf(c), actorId);
     const notify = JSON.stringify({ 'vitauto:notify': {
-      message: `Выполнен переход на шаг ${result.step}.`,
+      message: form.virtualDecision==='submit'?'Закупка передана администратору.':`Выполнен переход на шаг ${result.step}.`,
       links: result.files.map(id => ({ href: `/lines/step/evidence/${encodeURIComponent(id)}`, label: 'Скачать приложенный документ' })),
     } }).replace(/[^\x00-\x7F]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
     c.header('HX-Trigger', notify);

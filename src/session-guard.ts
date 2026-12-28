@@ -1,3 +1,4 @@
+import { pool } from './db';
 import { loginLocation } from './login-return.ts';
 import type { MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -34,9 +35,16 @@ const isOpen = (path: string): boolean =>
   || path.startsWith('/pwa/')
   || (Bun.env.PROTO_TEST_HOOKS === '1' && path.startsWith('/__test__/'));
 
+export async function activeSession(raw?:string) {
+  const session=decodeSession(raw);
+  if(!session) return false;
+  return !!(await pool.query(`select 1 from app_user where id=$1 and role=$2
+    and active and deleted_at is null and session_version=$3`,
+    [session.userId,session.role,session.sessionVersion])).rowCount;
+}
+
 export const requireSession: MiddlewareHandler = async (c, next) => {
-  if (decodeSession(getCookie(c, SESSION_COOKIE))) return next();
-  if (isOpen(c.req.path)) return next();
+  if (isOpen(c.req.path) || await activeSession(getCookie(c, SESSION_COOKIE))) return next();
 
   // HTMX-запрос: обычный редирект он вставит ФРАГМЕНТОМ в страницу, и получится
   // «форма входа внутри таблицы». Правильный ответ для него — заголовок HX-Redirect:

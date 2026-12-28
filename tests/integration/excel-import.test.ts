@@ -48,6 +48,7 @@ test('Excel загружает все позиции заказа длиннее
 });
 
 test('Excel сохраняет артикул и дробное количество, не округляет ошибочные значения', async () => {
+  await seedRefs();
   const response = await request('/ui/lines/template?format=xlsx');
   const template = new File([await response.arrayBuffer()], 'template.xlsx');
   expect((await readOrder(template)).rows).toMatchObject([

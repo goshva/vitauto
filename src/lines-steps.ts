@@ -1,4 +1,6 @@
 import { canConfirmCustomerReceipt, canConfirmPicking, customerReceiptStep, managerRecords } from './domain/step-move.ts';
+import {applyVirtualDecision} from './virtual-buy.ts';
+import {sharedStepDocument} from './domain/step-documents.ts';
 import { lockOrder } from './order-scope.ts';
 import { checkDispatch } from './shipment-dispatch.ts';
 import type { Context } from 'hono';
@@ -49,8 +51,11 @@ lineSteps.get('/lines/step/evidence/:id', async c => {
   const id = z.string().uuid().safeParse(c.req.param('id'));
   if (!id.success) return c.notFound();
   const { rows } = await pool.query(
-    `select filename, contents from step_evidence where id=$1 and contents is not null
-       and (actor_id=$2 or $3='admin' or (document_title in ('Фото комплектации','Поступление (УПД)') and $3 in ('manager','storekeeper')))`, [id.data, userIdOf(c), roleOf(c)]);
+    `select f.filename,f.contents from step_evidence e
+       join step_evidence f on f.id=case when e.reference like 'evidence:%' then substr(e.reference,10)::uuid else e.id end
+        and f.actor_id=e.actor_id and f.document_title=e.document_title
+      where e.id=$1 and f.contents is not null
+       and (e.actor_id=$2 or $3='admin' or (e.document_title in ('Фото комплектации','Поступление (УПД)') and $3 in ('manager','storekeeper')))`, [id.data, userIdOf(c), roleOf(c)]);
   if (!rows[0]) return c.notFound();
   return new Response(new Uint8Array(rows[0].contents), { headers: {
     'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
@@ -67,9 +72,10 @@ const StepBody = z.object({
     comment:z.string().trim().max(500).optional(),
   }).optional(),
   reserve: z.boolean().optional(),
+  virtualDecision:z.enum(['submit','approve']).optional(),
   mixedBuy:mixedBuySchema.optional(),
   attachment: attachmentSchema.optional(),
-  selection: z.object({ orderScope:z.string().optional(), ids: z.array(uuid).min(1), process: z.string(), step: z.number().int() }).optional(),
+  selection: z.object({ versions:z.array(z.number().int().positive()).optional(), receiptShipment:uuid.optional(), orderScope:z.string().optional(), ids: z.array(uuid).min(1), process: z.string(), step: z.number().int() }).optional(),
   dir: z.enum(['next']).describe('next — на следующий шаг; движение назад запрещено (DEC-OWNER-16)'),
 });
 
@@ -80,6 +86,9 @@ interface MarkedStep {
   process_id: string | null;
   process_step: number | null;
   version: number;
+  nomenclature_id:string|null;
+  shipment_doc_id:string|null;
+  customer_id:string|null;
   intake: boolean;
   operation: string;
   name: string;
@@ -126,7 +135,7 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     const args:unknown[] = versions ? [[...versions.keys()]] : single ? [single.id] : selection ? [actorId] : [];
     const intake = role === 'manager' || role === 'admin' ? incomingRequest(args) : 'false';
     const marked = await client.query<MarkedStep>(
-      `select l.id, l.version, l.operation, ${intake} as intake, l.status, l.process_id, l.process_step,
+      `select l.id, l.version, l.operation, l.nomenclature_id, l.shipment_doc_id, l.customer_id, ${intake} as intake, l.status, l.process_id, l.process_step,
               coalesce(f.fact_name, l.id::text) as name
          from line l
          ${versions || single ? '' : selection ? 'join line_selection s on s.line_id = l.id and s.actor_id = $1' : 'join line_mark m on m.id = l.id and m.marked'}
@@ -149,7 +158,10 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
       || single.step !== rows[0]!.process_step)) throw new Problem(409,'version_conflict','Строка изменилась. Откройте карточку заново.');
     if (selection) {
       const expected = new Set(selection.ids);
-      if (versions && rows.some(r=>versions.get(r.id)!==r.version) || expected.size !== rows.length || rows.some(r => !expected.has(r.id)
+      const shown=selection.versions;
+      const snapshot=versions ?? (shown && new Map(selection.ids.map((id,i)=>[id,shown[i]])));
+      if ((shown && shown.length!==selection.ids.length) || (snapshot && rows.some(r=>snapshot.get(r.id)!==r.version))
+        || expected.size!==selection.ids.length || expected.size !== rows.length || rows.some(r => !expected.has(r.id)
         || r.process_id !== selection.process || r.process_step !== selection.step)) {
         await client.query('rollback');
         return problemResponse(c, new Problem(409, 'selection_changed', 'Выбор или шаг изменился. Обновите список.'));
@@ -190,11 +202,22 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     const process = first.process_id!;
     const step = processById(process)!.steps.find(s => s.n === first.process_step)!;
     const receivingByClient=customerReceiptStep(process,step.n);
+    const group=!!selection && !single;
+    if (group && (reserve || receivingByClient) && !versions && !selection.versions)
+      throw new Problem(409,'selection_changed','Обновите список и подтвердите актуальный состав.');
+    if (group && reserve) {
+      if (!confirmed || !step.nodes.includes('M2') || !target.nodes.includes('M3') ||
+          !['manager','admin'].includes(role) || rows.some(l=>l.operation!=='sale'))
+        throw new Problem(409,'reserve_required','Подтвердите резерв выбранных позиций на M2.');
+    }
     if (receivingByClient) {
       if (!canConfirmCustomerReceipt(role) || !userIdOf(c))
         throw new Problem(403,'step_role','Получение клиентом отмечает менеджер или администратор.');
-      if (!single || !confirmed || !input.customerReceipt || attachment || reserve || first.operation!=='sale')
-        throw new Problem(409,'review_required','Подтвердите получение клиентом в карточке строки.');
+      if ((!single && !group) || !confirmed || !input.customerReceipt || attachment || reserve || first.operation!=='sale')
+        throw new Problem(409,'review_required','Подтвердите получение клиентом.');
+      if (group && (!selection.receiptShipment || rows.some(l=>l.operation!=='sale' ||
+          l.shipment_doc_id!==selection.receiptShipment || l.customer_id!==first.customer_id)))
+        throw new Problem(409,'shipment_changed','Выберите строки одного клиента и одной ведомости.');
     } else if (input.customerReceipt) throw new Problem(409,'wrong_step','Строка уже не на этапе получения.');
     if (step.nodes.includes('M12') && target.nodes.includes('K5')) {
       if (!['manager','admin'].includes(role) || !userIdOf(c))
@@ -227,7 +250,10 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
     if (!(role==='manager' && managerRecords(step.nodes)) && !receivingByClient && !accepting && role !== 'admin' && !step.roles.includes(role === 'mechanic' ? 'chief_mechanic' : role)) {
       throw new Problem(403, 'step_role', 'Этот шаг выполняет другая роль. Обратитесь к администратору.');
     }
-    if (attachment && rows.length !== 1) throw new Problem(409, 'attachment_scope', 'Для приложения файла выберите одну строку.');
+    const shared=!!attachment && rows.length>1;
+    if (shared && (!selection || !selection.versions || !confirmed || !sharedStepDocument(process,step.nodes) ||
+        rows.some(l=>l.customer_id!==first.customer_id || l.shipment_doc_id!==first.shipment_doc_id)))
+      throw new Problem(409,'attachment_scope','Общий документ допустим только для подтверждённого выбора одного клиента и одной ведомости на M19 возврата или M15 отмены закупки.');
     await assertNoTransfer(client,rows.map(r=>r.id));
     const orderKey = await lockOrder(client,rows.map(r=>r.id),selection?.orderScope);
     // Право ПО АВТОРУ ЗАКАЗА (W1-02): шаг двигает коммерческое состояние строки.
@@ -239,6 +265,20 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
         return problemResponse(c, denial);
       }
     }
+    if(input.virtualDecision){
+      if(!group || !selection.versions || !confirmed || process!=='virtual_buy' || !step.nodes.includes('M13') ||
+          attachment || reserve || input.customerReceipt || input.mixedBuy)
+        throw new Problem(409,'virtual_scope','Подтвердите выбранные строки виртуальной закупки на M13.');
+      for(const row of rows) await applyVirtualDecision(c,client,row.id,{
+        decision:input.virtualDecision,version:row.version,confirmed:true,comment:''
+      },true);
+      await client.query('commit');
+      const sent=input.virtualDecision==='submit';
+      return c.json({orderKey,processed:rows.length,total:rows.length,completed:sent?0:rows.length,
+        step:sent?step.n:target.n,status:sent?first.status:target.status,files:[]},200);
+    }
+    if(group && (reserve || process==='mixed_order'))
+      await lockNomenclatures(client,rows.flatMap(l=>l.nomenclature_id?[l.nomenclature_id]:[]));
     const files: string[] = [];
     let status = target.status;
     let mixedOrder;
@@ -248,17 +288,19 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
       ? new Map((await batchFacts(client, rows.map(line => line.id))).map(f => [f.id, f]))
       : undefined;
     for (const line of rows) {
-      if (process==='mixed_order' && line.operation==='sale' && step.nodes.some(n=>['M2','P2','K2','M3','M8','M9'].includes(n))) {
-        const {rows:[item]}=await client.query('select nomenclature_id from line where id=$1',[line.id]);
-        if (item.nomenclature_id) await lockNomenclatures(client,[item.nomenclature_id]);
-      }
+      if (!group && process==='mixed_order' && line.operation==='sale' && line.nomenclature_id &&
+          step.nodes.some(n=>['M2','P2','K2','M3','M8','M9'].includes(n)))
+        await lockNomenclatures(client,[line.nomenclature_id]);
       const facts = initialFacts?.get(line.id) ?? await stepFacts(client,line.id);
       if(process==='stock' && step.nodes.includes('M3') && Number(facts.held)!==Number(facts.qty))
         throw new Problem(409,'reserve_changed','Перед комплектацией проверьте резерв строки.');
       if (accepting && !facts.customer) throw new Problem(409,'missing_order','Заказ клиента больше не доступен.');
       const review = reviewProcess(process,step.n,line.status,facts);
+      if (group && review.mixed)
+        throw new Problem(409,'mixed_route','При нехватке товара оформите закупку в карточке строки.');
       if (review.next && review.next.n!==target.n) {
-        if (process!=='mixed_order' || !single || !confirmed)
+        const toPicking=group && line===first && step.nodes.includes('M3') && review.next.nodes.includes('M9');
+        if (process!=='mixed_order' || (!single && !toPicking) || !confirmed)
           throw new Problem(409,'mixed_route','Подтвердите переход в карточке строки смешанного заказа.');
         const destination=stepAt(process,review.next.n);
         if (!destination || destination.n<=step.n) throw new Problem(409,'mixed_route','Проверьте маршрут.');
@@ -268,7 +310,7 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
         throw new Problem(409,'different_results','Связанные документы требуют разных статусов. Переведите строки отдельно.');
       status = review.result;
       if (review.blocks.length) throw new Problem(409,'linked_action',line.name + ' — ' + review.blocks.join(' '));
-      if (review.reserve && (!single || !reserve)) throw new Problem(409,'reserve_required','Подтвердите резерв в карточке строки.');
+      if (review.reserve && ((!single && !group) || !reserve)) throw new Problem(409,'reserve_required','Подтвердите резерв перед переходом.');
       if (role === 'admin' && !confirmed && (single || review.warnings.length > 0))
         throw new Problem(409,'review_required','Подтвердите переход. ' + review.warnings.join(' '));
       if (input.mixedBuy) {
@@ -285,8 +327,9 @@ export async function moveLines(c:Context, input:z.infer<typeof StepBody>, versi
         if (!held.ok) throw new Problem(409,'reserve_failed',held.reason ?? 'Не удалось создать резерв.');
         await logReserve(c,client,line.id,0,held.reservedQty,'Поставлен резерв на M3');
       }
-      const evidence = await saveStepEvidence(client, line.id, process, step.n, step.nodes, actorId, facts, attachment);
-      if (attachment) files.push(...(assembly ? evidence.slice(0,1) : evidence));
+      const evidence = await saveStepEvidence(client, line.id, process, step.n, step.nodes, actorId, facts, attachment,
+        shared ? files[0] : undefined);
+      if (attachment && (!shared || !files.length)) files.push(...(assembly ? evidence.slice(0,1) : evidence));
       await client.query(
         `update line set status = $2, process_step = $3, version = version + $4,
                 updated_at = now()
